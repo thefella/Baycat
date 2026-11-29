@@ -1,0 +1,299 @@
+// ==UserScript==
+// @name           Baycat Workspaces
+// @description    Workspace registry, per-tab attribution (baycat-workspace-id),
+//                 visibility filtering on the native Nova tab strip, and
+//                 session persistence via SessionStore custom tab values
+//                 (setCustomTabValue -> extData). Normal tabs of foreign
+//                 workspaces are hidden with gBrowser.hideTab/showTab; pinned
+//                 tabs are NEVER pinned/unpinned or hidden natively - foreign
+//                 pins get the baycat-workspace-hidden attribute and are
+//                 hidden by CSS (workspaces.css). Selection always stays
+//                 inside the active workspace.
+// @author         Conor
+// @license        MPL-2.0
+// @include        main
+// @version        0.1.0
+// ==/UserScript==
+
+(() => {
+  "use strict";
+  if (window.BaycatWorkspaces) return;
+
+  const TAG         = "[Baycat][Workspaces]";
+  const ATTR        = "baycat-workspace-id";
+  const HIDDEN_ATTR = "baycat-workspace-hidden";
+  const SS_KEY      = "baycatWorkspace";
+  const PREF_STORE  = "baycat.workspaces.store";
+  const PREF_ACTIVE = "baycat.workspaces.active";
+  const KEEP_MS     = 500;
+
+  const log = (...a) => console.log(TAG, ...a);
+
+  // ---------------- registry (pref-backed JSON) -----------------------------
+  let store = (() => {
+    try {
+      const raw = Services.prefs.getStringPref(PREF_STORE, "");
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && Array.isArray(parsed.workspaces) && parsed.workspaces.length) {
+        return parsed;
+      }
+    } catch (e) { /* fall through to fresh store */ }
+    const fresh = {
+      workspaces: [{ id: "default", name: "Default" }],
+      defaultID: "default",
+    };
+    Services.prefs.setStringPref(PREF_STORE, JSON.stringify(fresh));
+    return fresh;
+  })();
+
+  const save   = () => Services.prefs.setStringPref(PREF_STORE, JSON.stringify(store));
+  const byId   = id => store.workspaces.find(w => w.id === id) || null;
+  const newId  = () => "ws-" + Date.now().toString(36) + "-" + Math.round(Math.random() * 1e6).toString(36);
+
+  // ---------------- current workspace ----------------------------------------
+  let current = Services.prefs.getStringPref(PREF_ACTIVE, "");
+  if (!byId(current)) current = store.defaultID;
+
+  // True until session restore has finished; TabOpen stamping is suppressed
+  // during that window so restored tabs are attributed from their saved
+  // custom tab values instead of being stamped with the active workspace.
+  let restoring = true;
+
+  // Close keep-alive state (Floorp-Tweaks v5.3.1 pattern).
+  let keepWS = null;
+  let keepUntil = 0;
+  let correctionTimer = null;
+
+  const setCurrent = id => {
+    current = byId(id) ? id : store.defaultID;
+    Services.prefs.setStringPref(PREF_ACTIVE, current);
+  };
+
+  // ---------------- sessionstore custom tab values ----------------------------
+  // Primary path: SessionStore custom tab values (extData), which persist
+  // through save/restore. Fallbacks guard against API renames.
+  const ssGet = tab => {
+    const ss = window.SessionStore;
+    try {
+      if (ss?.getCustomTabValue) return ss.getCustomTabValue(tab, SS_KEY);
+      if (ss?.getTabValue)       return ss.getTabValue(tab, SS_KEY);
+    } catch (e) { /* tab may be closing */ }
+    return null;
+  };
+  const ssSet = (tab, value) => {
+    const ss = window.SessionStore;
+    try {
+      if (ss?.setCustomTabValue) ss.setCustomTabValue(tab, SS_KEY, value);
+      else if (ss?.setTabValue)  ss.setTabValue(tab, SS_KEY, value);
+    } catch (e) { log("could not persist workspace id:", e); }
+  };
+
+  // ---------------- attribution ------------------------------------------------
+  const workspaceOf = tab => tab.getAttribute(ATTR) || store.defaultID;
+
+  const setWorkspaceOf = (tab, id) => {
+    if (!byId(id)) return false;
+    tab.setAttribute(ATTR, id);
+    ssSet(tab, id);
+    return true;
+  };
+
+  const restoreAttribution = () => {
+    restoring = false;
+    for (const tab of gBrowser.tabs) {
+      if (tab.hasAttribute(ATTR) || tab.closing) continue;
+      const id = ssGet(tab);
+      if (id && byId(id)) {
+        tab.setAttribute(ATTR, id);
+      } else {
+        // Unknown or unrecorded tab: attribute to the default workspace.
+        tab.setAttribute(ATTR, store.defaultID);
+        ssSet(tab, store.defaultID);
+      }
+    }
+    api.updateVisibility();
+    log("Attribution restored.");
+  };
+
+  const whenRestored = () => {
+    const ss = window.SessionStore;
+    const p = ss?.promiseAllWindowsRestored;
+    if (p && typeof p.then === "function") {
+      p.then(() => restoreAttribution(), () => restoreAttribution());
+    } else {
+      restoreAttribution();
+    }
+  };
+
+  // ---------------- visibility --------------------------------------------------
+  const updateVisibility = () => {
+    for (const tab of gBrowser.tabs) {
+      if (tab.closing) continue;
+      const mine = workspaceOf(tab) === current;
+      if (tab.pinned) {
+        // Pin state is never mutated; foreign pins are filtered by CSS.
+        tab.toggleAttribute(HIDDEN_ATTR, !mine);
+      } else if (mine) {
+        if (tab.hidden) {
+          try { gBrowser.showTab(tab); } catch (e) { /* already visible */ }
+        }
+      } else if (!tab.hidden) {
+        try { gBrowser.hideTab(tab); } catch (e) { /* selected tab guard */ }
+      }
+    }
+    try { gBrowser.tabContainer._invalidateCachedVisibleTabs(); } catch (e) {}
+  };
+
+  // ---------------- selection discipline -----------------------------------------
+  const lastAccessedOf = t => t.lastAccessed ?? t._lastAccessed ?? 0;
+
+  const mostRecentTabOf = ws =>
+    gBrowser.tabs
+      .filter(t => !t.closing && workspaceOf(t) === ws)
+      .sort((a, b) => lastAccessedOf(b) - lastAccessedOf(a))[0] || null;
+
+  const openFallbackTab = ws => {
+    let tab;
+    try { tab = gBrowser.addTrustedTab("about:newtab", { skipAnimation: true }); }
+    catch (e) { tab = gBrowser.addTab(); }
+    setWorkspaceOf(tab, ws);
+    gBrowser.selectedTab = tab;
+    log("Opened fallback tab in workspace", ws);
+    return tab;
+  };
+
+  const enforceKeepWS = (ws, reason) => {
+    if (!ws) return false;
+    const remaining = gBrowser.tabs.filter(
+      t => !t.closing && workspaceOf(t) === ws);
+    if (!remaining.length) { keepWS = null; return false; }
+    const sel = gBrowser.selectedTab;
+    if (sel && !sel.closing && workspaceOf(sel) === ws) { keepWS = null; return false; }
+    const succ = remaining.sort((a, b) => lastAccessedOf(b) - lastAccessedOf(a))[0];
+    gBrowser.selectedTab = succ;
+    log("Kept selection in workspace", ws, `(${reason})`);
+    return true;
+  };
+
+  // ---------------- events ----------------------------------------------------------
+  window.addEventListener("TabOpen", ev => {
+    const tab = ev.target;
+    if (restoring) return; // restore pass attributes saved tabs itself
+    if (!tab.hasAttribute(ATTR)) setWorkspaceOf(tab, current);
+  });
+
+  window.addEventListener("TabClose", ev => {
+    const tab = ev.target;
+    if (!tab || tab.pinned) return;
+    const ws = workspaceOf(tab);
+    if (ws !== current) return;
+
+    // Capture the workspace NOW, before Firefox's post-close selection
+    // can jump into a foreign workspace; defend it for KEEP_MS.
+    keepWS = ws;
+    keepUntil = Date.now() + KEEP_MS;
+
+    if (!gBrowser._removingTabs || gBrowser._removingTabs.length <= 1) {
+      try { enforceKeepWS(keepWS, "sync pass"); } catch (e) {}
+    }
+    if (correctionTimer) clearTimeout(correctionTimer);
+    correctionTimer = setTimeout(() => {
+      correctionTimer = null;
+      if (keepWS && Date.now() <= keepUntil) {
+        try { enforceKeepWS(keepWS, "deferred pass"); } catch (e) {}
+      }
+    }, 0);
+  });
+
+  // Select-follow: a tab selected from another workspace switches the
+  // active workspace - EXCEPT while the keep-alive is armed, when a
+  // foreign selection is exactly the transient we must not chase.
+  window.addEventListener("TabSelect", () => {
+    const tab = gBrowser.selectedTab;
+    if (!tab) return;
+    const ws = workspaceOf(tab);
+    if (keepWS && Date.now() <= keepUntil && ws !== keepWS) {
+      try { enforceKeepWS(keepWS, "select guard"); } catch (e) {}
+      updateVisibility();
+      return;
+    }
+    if (ws !== current) {
+      setCurrent(ws);
+      updateVisibility();
+    }
+  });
+
+  // ---------------- public API (window.BaycatWorkspaces) -----------------------
+  const api = {
+    ATTR,
+    HIDDEN_ATTR,
+
+    get currentWorkspace() { return current; },
+    get defaultWorkspace() { return store.defaultID; },
+
+    listWorkspaces() {
+      return store.workspaces.map(w => ({ ...w }));
+    },
+
+    createWorkspace(name) {
+      const id = newId();
+      store.workspaces.push({ id, name: String(name || "Workspace") });
+      save();
+      updateVisibility();
+      log("Created workspace", id, name);
+      return id;
+    },
+
+    renameWorkspace(id, name) {
+      const ws = byId(id);
+      if (!ws) return false;
+      ws.name = String(name);
+      save();
+      return true;
+    },
+
+    deleteWorkspace(id) {
+      if (!byId(id) || id === store.defaultID) return false;
+      for (const tab of gBrowser.tabs) {
+        if (workspaceOf(tab) === id) setWorkspaceOf(tab, store.defaultID);
+      }
+      store.workspaces = store.workspaces.filter(w => w.id !== id);
+      if (current === id) setCurrent(store.defaultID);
+      save();
+      updateVisibility();
+      return true;
+    },
+
+    switchWorkspace(id) {
+      if (!byId(id)) return false;
+      setCurrent(id);
+      updateVisibility();
+      const sel = gBrowser.selectedTab;
+      if (!sel || sel.closing || workspaceOf(sel) !== current) {
+        const succ = mostRecentTabOf(current);
+        if (succ) gBrowser.selectedTab = succ;
+        else openFallbackTab(current);
+      }
+      log("Switched to workspace", current);
+      return true;
+    },
+
+    moveTabToWorkspace(tab, id) {
+      if (!tab || !setWorkspaceOf(tab, id)) return false;
+      updateVisibility();
+      // If the moved tab was selected, follow it across (selection drives
+      // the active workspace in this model).
+      if (tab === gBrowser.selectedTab) {
+        setCurrent(id);
+        updateVisibility();
+      }
+      return true;
+    },
+
+    updateVisibility,
+  };
+
+  window.BaycatWorkspaces = api;
+  whenRestored();
+  log("Ready. Active workspace:", current);
+})();

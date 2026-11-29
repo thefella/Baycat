@@ -1,0 +1,337 @@
+#!/bin/bash
+#
+# install-baycat.sh
+#
+#   1. fx-autoconfig (MrOtherGuy/fx-autoconfig) program + profile halves.
+#   2. Baycat (thefella/Baycat, fetched from GitHub:
+#        scripts/baycat-loader.uc.js -> <profile>/chrome/JS/
+#        scripts/baycat/*.js         -> <profile>/chrome/JS/baycat/
+#        css/baycat.css              -> <profile>/chrome/CSS/
+#        css/baycat/*.css            -> <profile>/chrome/CSS/baycat/
+#      and appends ONE @import line for baycat.css into userChrome.css
+#      (idempotent). Subfolders are refreshed wholesale.
+#
+# Platforms:
+#   - macOS:  Firefox.app bundle (Resources inside the bundle).
+#   - Linux:  standard installs (/usr/lib/firefox, /usr/lib64/firefox,
+#             /opt/firefox) and the user-local ~/firefox; profiles under
+#             ~/.mozilla/firefox.
+#   - Windows: run from Git Bash / MSYS2 (or WSL with the Windows dirs
+#             mounted). Default install dirs under /c/Program Files/;
+#             profiles under %APPDATA%/Mozilla/Firefox.
+#
+# Usage:
+#   ./install-baycat.sh                          # autodetect everything
+#   ./install-baycat.sh /path/to/firefox-install # app dir or bundle first
+#   ./install-baycat.sh <app> <profile-name-or-path>
+#   PROFILE_PATH=/path/to/profile ./install-baycat.sh
+#
+# NOTE: app-side files (config.js) are wiped by Firefox updates on every
+# platform - re-run this script after every Firefox update. Profile-side
+# files survive updates.
+#
+set -euo pipefail
+
+FX_RAW_REPO="MrOtherGuy/fx-autoconfig"
+FX_BRANCH="master"
+BAYCAT_REPO="thefella/Baycat"
+BAYCAT_BRANCH="main"
+LOADER="baycat-loader.uc.js"
+SRC_SCRIPTS_DIR="scripts"
+SRC_CSS_DIR="css"
+JS_DIR="baycat"
+CSS_DIR="baycat"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+# ----------------------------------------------------------- OS detection --
+OS_NAME="$(uname -s)"
+case "$OS_NAME" in
+  Darwin)               PLATFORM="macos" ;;
+  Linux)                PLATFORM="linux" ;;
+  MINGW*|MSYS*|CYGWIN*) PLATFORM="windows" ;;
+  *) echo "ERROR: Unsupported platform: $OS_NAME (macOS/Linux/Windows only)"; exit 1 ;;
+esac
+echo "Platform   : $PLATFORM"
+
+# ---------------------------------------------------- platform app paths ---
+find_app_dir() {
+    # Echoes the Firefox installation directory (the dir that receives
+    # config.js), i.e. Contents/Resources on macOS, the top dir elsewhere.
+    local -a candidates=()
+
+    if [[ "$PLATFORM" == "macos" ]]; then
+        candidates=(
+            "${1:-/Applications/Firefox.app}"
+            "${HOME}/Applications/Firefox.app"
+        )
+    elif [[ "$PLATFORM" == "linux" ]]; then
+        candidates=(
+            "${1:-}"
+            "/usr/lib/firefox"
+            "/usr/lib64/firefox"
+            "/opt/firefox"
+            "${HOME}/firefox"
+            "${HOME}/.local/opt/firefox"
+        )
+        for fp in /var/lib/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox \
+                  "${HOME}/.local/share/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox"; do
+            candidates+=("$fp")
+        done
+    else # windows
+        candidates=(
+            "${1:-}"
+            "/c/Program Files/Mozilla Firefox"
+            "/c/Program Files (x86)/Mozilla Firefox"
+        )
+        if [[ -n "${APPDATA:-}" ]]; then
+            candidates+=("$(cygpath -u "$APPDATA" 2>/dev/null || echo "$APPDATA")/../Local/Mozilla Firefox")
+        fi
+    fi
+
+    for c in "${candidates[@]:-}"; do
+        [[ -z "$c" ]] && continue
+        if [[ "$PLATFORM" == "macos" ]]; then
+            if [[ -d "$c" && -d "$c/Contents/Resources" ]]; then
+                echo "$c/Contents/Resources"; return 0
+            fi
+            if [[ -d "$c" && -f "$c/application.ini" ]]; then
+                echo "$c"; return 0
+            fi
+            if [[ -d "${c}.app" && -d "${c}.app/Contents/Resources" ]]; then
+                echo "${c}.app/Contents/Resources"; return 0
+            fi
+        else
+            if [[ -d "$c" && -f "$c/application.ini" ]]; then
+                echo "$c"; return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+APP_RES_DIR=""
+if ! APP_RES_DIR="$(find_app_dir "${1:-${APP_PATH:-}}")"; then
+    echo "ERROR: Could not locate a Firefox installation."
+    if [[ "$PLATFORM" == "macos" ]]; then
+        echo "Expected /Applications/Firefox.app (or pass its path)."
+    elif [[ "$PLATFORM" == "linux" ]]; then
+        echo "Checked /usr/lib/firefox, /usr/lib64/firefox, /opt/firefox,"
+        echo "~/firefox and Flatpak installs; or pass the install dir."
+    else
+        echo "Checked /c/Program Files/Mozilla Firefox and (x86); or pass"
+        echo "the install dir, e.g.: ./install-baycat.sh '/c/Program Files/Mozilla Firefox'"
+    fi
+    exit 1
+fi
+if [[ ! -f "$APP_RES_DIR/application.ini" ]]; then
+    echo "ERROR: '$APP_RES_DIR' does not look like a Firefox installation dir."
+    exit 1
+fi
+echo "Install dir: $APP_RES_DIR"
+
+# --------------------------------------------------- profile data root -----
+case "$PLATFORM" in
+  macos)   DATA_DIR="$HOME/Library/Application Support/Firefox" ;;
+  linux)   DATA_DIR="$HOME/.mozilla/firefox" ;;
+  windows)
+      if [[ -n "${APPDATA:-}" ]]; then
+          DATA_DIR="$(cygpath -u "$APPDATA" 2>/dev/null || echo "$APPDATA")/Mozilla/Firefox"
+      else
+          DATA_DIR="$HOME/AppData/Roaming/Mozilla/Firefox"
+      fi
+      ;;
+esac
+PROFILES_INI="$DATA_DIR/profiles.ini"
+
+# ------------------------------------------------------ profile discovery --
+pick_profile() {
+    local given="${2:-${PROFILE_PATH:-}}"
+    if [[ -n "$given" ]]; then
+        if [[ -d "$given" ]]; then
+            PROFILE_DIR="$given"
+        elif [[ -d "$DATA_DIR/Profiles/$given" ]]; then
+            PROFILE_DIR="$DATA_DIR/Profiles/$given"
+        else
+            echo "ERROR: Profile not found: $given"
+            exit 1
+        fi
+        return
+    fi
+
+    local -a paths=()
+    if [[ -f "$PROFILES_INI" ]]; then
+        while IFS= read -r p; do
+            [[ -n "$p" ]] && paths+=("$p")
+        done < <(grep -E '^Path=' "$PROFILES_INI" | cut -d= -f2- | sed 's|^/||')
+    fi
+
+    for p in "${paths[@]:-}"; do
+        [[ "$p" == *.default-* ]] && { PROFILE_DIR="$DATA_DIR/$p"; return; }
+    done
+
+    if [[ -t 0 && ${#paths[@]} -gt 0 ]]; then
+        echo
+        echo "Multiple Firefox profiles found - pick one:"
+        local i=1
+        for p in "${paths[@]}"; do
+            echo "  [$i] $p"
+            ((i++))
+        done
+        printf "Choice [%d]: " "${#paths[@]}"
+        local choice
+        read -r choice || choice=""
+        if [[ -z "$choice" ]]; then choice="${#paths[@]}"; fi
+        if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 1 && choice <= ${#paths[@]} )); then
+            PROFILE_DIR="$DATA_DIR/${paths[$((choice-1))]}"
+            return
+        fi
+        echo "ERROR: Invalid choice: $choice"
+        exit 1
+    fi
+
+    echo "ERROR: Could not determine a Firefox profile."
+    echo "Pass one explicitly, e.g.:  $0 \"$APP_RES_DIR\" <profile-name-or-path>"
+    echo "Available candidates:"
+    for p in "${paths[@]:-none}"; do echo "  $p"; done
+    exit 1
+}
+PROFILE_DIR=""
+pick_profile "$@"
+CHROME_DIR="$PROFILE_DIR/chrome"
+
+echo "Profile    : $PROFILE_DIR"
+echo
+
+# --------------------------------------------------------------- download --
+fetch_tarball() {
+    local repo="$1" branch="$2" dest="$3"
+    local url="https://codeload.github.com/$repo/tar.gz/refs/heads/$branch"
+    echo "Downloading $repo ($branch) ..."
+    if ! curl -fsSL --retry 3 -o "$dest" "$url"; then
+        echo "ERROR: Download failed: $url"; exit 1
+    fi
+    if ! tar -tzf "$dest" >/dev/null 2>&1; then
+        echo "ERROR: Downloaded archive is corrupt: $url"; exit 1
+    fi
+}
+fetch_tarball "$FX_RAW_REPO"  "$FX_BRANCH"     "$TMP/fx.tar.gz"
+fetch_tarball "$BAYCAT_REPO"  "$BAYCAT_BRANCH" "$TMP/baycat.tar.gz"
+tar -xzf "$TMP/fx.tar.gz"     -C "$TMP"
+tar -xzf "$TMP/baycat.tar.gz" -C "$TMP"
+FX_SRC="$TMP/${FX_RAW_REPO#*/}-$FX_BRANCH"
+BC_SRC="$TMP/${BAYCAT_REPO#*/}-$BAYCAT_BRANCH"
+for d in "$FX_SRC" "$BC_SRC"; do
+    if [[ ! -d "$d" ]]; then echo "ERROR: Extracted folder missing: $d"; exit 1; fi
+done
+echo
+
+# ------------------------------------------------------- repo sanity -------
+for f in "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" \
+         "$BC_SRC/$SRC_CSS_DIR/baycat.css"; do
+    if [[ ! -f "$f" ]]; then
+        echo "ERROR: $BAYCAT_REPO@$BAYCAT_BRANCH does not contain: ${f#$BC_SRC/}"
+        exit 1
+    fi
+done
+for d in "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR" "$BC_SRC/$SRC_CSS_DIR/$CSS_DIR"; do
+    if [[ ! -d "$d" ]]; then
+        echo "ERROR: $BAYCAT_REPO@$BAYCAT_BRANCH does not contain the ${d#$BC_SRC/}/ folder."
+        exit 1
+    fi
+done
+
+# ------------------------------------------------- 1. app-side (program) ---
+echo "== Installing fx-autoconfig program files =="
+mkdir -p "$APP_RES_DIR/defaults/pref"
+if [[ -f "$APP_RES_DIR/config.js" ]]; then
+    BK="$APP_RES_DIR/config.js.bak.$(date +%Y%m%d-%H%M%S)"
+    cp "$APP_RES_DIR/config.js" "$BK"
+    echo "  backed up existing config.js -> $(basename "$BK")"
+fi
+cp "$FX_SRC/program/config.js"                     "$APP_RES_DIR/config.js"
+cp "$FX_SRC/program/defaults/pref/config-prefs.js" "$APP_RES_DIR/defaults/pref/config-prefs.js"
+echo "  $APP_RES_DIR/config.js"
+echo "  $APP_RES_DIR/defaults/pref/config-prefs.js"
+echo
+
+if [[ "$PLATFORM" == "linux" && ! -w "$APP_RES_DIR" ]]; then
+    echo "  NOTE: Install dir is not writable by this user - re-run with sudo:"
+    echo "    sudo $0 \"$APP_RES_DIR\" \"$PROFILE_DIR\""
+    echo
+fi
+
+# ----------------------------------------------- 2. profile-side (chrome) ---
+echo "== Installing fx-autoconfig profile files =="
+mkdir -p "$CHROME_DIR"
+for sub in JS resources utils; do
+    if [[ -d "$FX_SRC/profile/chrome/$sub" ]]; then
+        mkdir -p "$CHROME_DIR/$sub"
+        cp -R "$FX_SRC/profile/chrome/$sub/." "$CHROME_DIR/$sub/"
+        echo "  chrome/$sub/  ($(find "$CHROME_DIR/$sub" -type f | wc -l | tr -d ' ') files)"
+    fi
+done
+
+# --------------------------------------------------------- 3. Baycat -------
+echo "== Installing Baycat =="
+mkdir -p "$CHROME_DIR/JS" "$CHROME_DIR/CSS"
+
+cp "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" "$CHROME_DIR/JS/"
+echo "  chrome/JS/$LOADER"
+
+rm -rf "$CHROME_DIR/JS/$JS_DIR"
+mkdir -p "$CHROME_DIR/JS/$JS_DIR"
+cp -R "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR/." "$CHROME_DIR/JS/$JS_DIR/"
+echo "  chrome/JS/$JS_DIR/  ($(find "$CHROME_DIR/JS/$JS_DIR" -type f | wc -l | tr -d ' ') files)"
+
+cp "$BC_SRC/$SRC_CSS_DIR/baycat.css" "$CHROME_DIR/CSS/"
+echo "  chrome/CSS/baycat.css"
+rm -rf "$CHROME_DIR/CSS/$CSS_DIR"
+mkdir -p "$CHROME_DIR/CSS/$CSS_DIR"
+cp -R "$BC_SRC/$SRC_CSS_DIR/$CSS_DIR/." "$CHROME_DIR/CSS/$CSS_DIR/"
+echo "  chrome/CSS/$CSS_DIR/  ($(find "$CHROME_DIR/CSS/$CSS_DIR" -type f | wc -l | tr -d ' ') files)"
+
+UC="$CHROME_DIR/userChrome.css"
+[[ -f "$UC" ]] || touch "$UC"
+IMPORT="@import url(\"./CSS/baycat.css\");"
+if ! grep -qF "CSS/baycat.css" "$UC"; then
+    printf '\n/* Baycat */\n%s\n' "$IMPORT" >> "$UC"
+    echo "    + imported baycat.css in userChrome.css"
+else
+    echo "    (already imported in userChrome.css)"
+fi
+echo
+
+# ------------------------------------------------------------ wrap-up ------
+PLATFORM_NOTE=""
+if [[ "$PLATFORM" == "windows" ]]; then
+    PLATFORM_NOTE="
+Windows notes:
+  - Run this script from Git Bash/MSYS2. WSL also works if you point it at
+    the Windows install and profile directories explicitly.
+  - Quit Firefox fully before re-running after an update (a running
+    firefox.exe can hold config.js open).
+"
+fi
+
+cat <<NEXT
+Done. Remaining manual steps:
+
+  1. In about:config, set:
+       toolkit.legacyUserProfileCustomizations.stylesheets = true
+  2. Clear the startup cache: about:support -> "Clear startup cache..."
+     and let Firefox restart.
+  3. Verify in the Browser Console that fx-autoconfig's banner appears and
+     [Baycat][Loader] reports the three suite scripts loaded, then
+     "[Baycat][Workspaces] Ready."
+$PLATFORM_NOTE
+Quick test in the Browser Console:
+  BaycatWorkspaces.createWorkspace("Work")
+  BaycatWorkspaces.switchWorkspace("<id printed above>")
+  - pin a tab in each workspace, switch, and check only the active
+    workspace's pins show; restart Firefox and check attribution survived.
+
+Remember: app-side files (config.js) are wiped by Firefox updates - re-run
+this script after every Firefox update.
+NEXT

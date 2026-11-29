@@ -1,0 +1,7 @@
+/* Baycat - Per-workspace pinned tab filtering.
+   Pinned tabs in other workspaces are tagged with the "baycat-workspace-hidden" attribute and are hidden purely visually.
+*/
+
+tab[baycat-workspace-hidden] {
+    display: none !important;
+}
