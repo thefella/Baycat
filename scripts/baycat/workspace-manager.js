@@ -9,10 +9,19 @@
 //                 pins get the baycat-workspace-hidden attribute and are
 //                 hidden by CSS (workspaces.css). Selection always stays
 //                 inside the active workspace.
+//
+//                 Sequencing rules learned from Nova's strip machinery
+//                 (both guards fail SILENTLY, so ordering is load-bearing):
+//                   - hideTab refuses to hide a tab when it is the window's
+//                     only visible tab -> updateVisibility SHOWS first,
+//                     then HIDES.
+//                   - hideTab refuses to hide the currently SELECTED tab ->
+//                     switchWorkspace (and moveTabToWorkspace) fix selection
+//                     BEFORE running the visibility pass.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {
@@ -59,7 +68,7 @@
   // custom tab values instead of being stamped with the active workspace.
   let restoring = true;
 
-  // Close keep-alive state (Floorp-Tweaks v5.3.1 pattern).
+  // Close keep-alive state.
   let keepWS = null;
   let keepUntil = 0;
   let correctionTimer = null;
@@ -127,19 +136,32 @@
 
   // ---------------- visibility --------------------------------------------------
   const updateVisibility = () => {
+    // TWO PASSES, SHOWS FIRST: Firefox's hideTab refuses to hide a tab
+    // when it is the window's only visible tab (it needs at least one
+    // visible tab to maintain the session). If we interleaved shows and
+    // hides in one pass, a foreign tab sitting before the workspace's
+    // tabs in the strip would be the sole visible tab at its turn and
+    // the hide would be silently refused. Showing our own tabs first
+    // guarantees the guard can never fire during the hide pass.
     for (const tab of gBrowser.tabs) {
-      if (tab.closing) continue;
-      const mine = workspaceOf(tab) === current;
-      if (tab.pinned) {
-        // Pin state is never mutated; foreign pins are filtered by CSS.
-        tab.toggleAttribute(HIDDEN_ATTR, !mine);
-      } else if (mine) {
-        if (tab.hidden) {
-          try { gBrowser.showTab(tab); } catch (e) { /* already visible */ }
-        }
-      } else if (!tab.hidden) {
-        try { gBrowser.hideTab(tab); } catch (e) { /* selected tab guard */ }
+      if (tab.closing || tab.pinned) continue;
+      if (workspaceOf(tab) === current && tab.hidden) {
+        try { gBrowser.showTab(tab); }
+        catch (e) { log("showTab failed:", e); }
       }
+    }
+    for (const tab of gBrowser.tabs) {
+      if (tab.closing || tab.pinned) continue;
+      if (workspaceOf(tab) !== current && !tab.hidden) {
+        try { gBrowser.hideTab(tab); }
+        catch (e) { log("hideTab failed:", e); }
+      }
+    }
+    // Pinned tabs are never hidden natively; foreign pins are filtered
+    // by CSS via the baycat-workspace-hidden attribute.
+    for (const tab of gBrowser.tabs) {
+      if (tab.closing || !tab.pinned) continue;
+      tab.toggleAttribute(HIDDEN_ATTR, workspaceOf(tab) !== current);
     }
     try { gBrowser.tabContainer._invalidateCachedVisibleTabs(); } catch (e) {}
   };
@@ -208,6 +230,9 @@
   // Select-follow: a tab selected from another workspace switches the
   // active workspace - EXCEPT while the keep-alive is armed, when a
   // foreign selection is exactly the transient we must not chase.
+  // NOTE: selection changes made by switchWorkspace/moveTabToWorkspace
+  // fire TabSelect synchronously; the new selection always matches the
+  // already-updated `current`, so this handler no-ops for them.
   window.addEventListener("TabSelect", () => {
     const tab = gBrowser.selectedTab;
     if (!tab) return;
@@ -267,23 +292,37 @@
     switchWorkspace(id) {
       if (!byId(id)) return false;
       setCurrent(id);
-      updateVisibility();
+
+      // Fix selection BEFORE hiding: hideTab refuses to hide the selected
+      // tab, so the previous workspace's selected tab must already have
+      // handed over selection by the time the visibility pass runs.
+      // (Setting selectedTab fires TabSelect synchronously; the select-
+      // follow handler sees the new selection matching `current` and
+      // no-ops, so there is no double-switch.)
       const sel = gBrowser.selectedTab;
       if (!sel || sel.closing || workspaceOf(sel) !== current) {
         const succ = mostRecentTabOf(current);
         if (succ) gBrowser.selectedTab = succ;
         else openFallbackTab(current);
       }
+
+      updateVisibility();
       log("Switched to workspace", current);
       return true;
     },
 
     moveTabToWorkspace(tab, id) {
       if (!tab || !setWorkspaceOf(tab, id)) return false;
-      updateVisibility();
-      // If the moved tab was selected, follow it across (selection drives
-      // the active workspace in this model).
+
+      // If the moved tab was selected, hand selection over BEFORE the
+      // visibility pass (same selected-tab hideTab guard as above).
       if (tab === gBrowser.selectedTab) {
+        setCurrent(id);
+      }
+      updateVisibility();
+      // Selection drives the active workspace in this model: a selected
+      // tab moving into another workspace switches the active workspace.
+      if (tab === gBrowser.selectedTab && current !== id) {
         setCurrent(id);
         updateVisibility();
       }
