@@ -67,9 +67,10 @@
   // The suite, in dependency order. Consumers depend on the manager.
   const LOAD_ORDER = [
     "workspace-manager.js",   // 1. defines window.BaycatWorkspaces
-    "workspace-pins.js",      // 2. depends on the manager
-    "workspace-keys.js",      // 3. depends on the manager
-    "workspace-ui.js",        // 4. Needs workspace-manager
+    "workspace-pins.js",      // 2. depends on workspace-manager
+    "workspace-keys.js",      // 3. depends on workspace-manager
+    "i18n.js",                // 4. defines window.BaycatI18n (async fetch)
+    "workspace-ui.js",        // 5. depends on the workspace-manager + i18n
   ];
 
   try {

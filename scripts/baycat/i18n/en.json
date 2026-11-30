@@ -1,0 +1,12 @@
+{
+  "toolbarButtonLabel": "Workspaces",
+  "newWorkspace": "New workspace…",
+  "renameCurrent": "Rename current workspace…",
+  "deleteCurrent": "Delete current workspace…",
+  "moveTo": "Move to workspace",
+  "deleteConfirmTitle": "Delete workspace",
+  "deleteConfirmMsg": "Are you sure you want to delete “{{name}}”? This cannot be undone.",
+  "nameTakenTitle": "Workspace already exists",
+  "nameTakenMsg": "A workspace named “{{name}}” already exists. Please choose another name.",
+  "noOtherWorkspaces": "(no other workspaces)"
+}
