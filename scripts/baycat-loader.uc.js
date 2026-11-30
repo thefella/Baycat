@@ -69,6 +69,7 @@
     "workspace-manager.js",   // 1. defines window.BaycatWorkspaces
     "workspace-pins.js",      // 2. depends on the manager
     "workspace-keys.js",      // 3. depends on the manager
+    "workspace-ui.js",        // 4. Needs workspace-manager
   ];
 
   try {

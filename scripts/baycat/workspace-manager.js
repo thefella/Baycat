@@ -18,10 +18,24 @@
 //                   - hideTab refuses to hide the currently SELECTED tab ->
 //                     switchWorkspace (and moveTabToWorkspace) fix selection
 //                     BEFORE running the visibility pass.
+//
+//                 v0.1.2: deleteWorkspace now DELETES the workspace's tabs
+//                 (closed via gBrowser.removeTabs, pins included) instead
+//                 of relocating them. Deleting the workspace that owns
+//                 every tab in the window first opens a fallback tab in
+//                 the default workspace so the window stays alive. The
+//                 close keep-alive is disarmed for the bulk removal -
+//                 those closes are intentional, not accidents to defend
+//                 against.
+//                 v0.1.3: isNameTaken(name, exceptId) exposes the
+//                 workspace-name uniqueness rule (case-insensitive) so all
+//                 callers - UI now, side panel later - share one definition.
+//                 The API itself does not reject duplicate names; callers
+//                 decide how to enforce (the UI re-prompts).
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -68,7 +82,7 @@
   // custom tab values instead of being stamped with the active workspace.
   let restoring = true;
 
-  // Close keep-alive state.
+  // Close keep-alive state (Floorp-Tweaks v5.3.1 pattern).
   let keepWS = null;
   let keepUntil = 0;
   let correctionTimer = null;
@@ -260,6 +274,20 @@
       return store.workspaces.map(w => ({ ...w }));
     },
 
+    /**
+     * Whether any workspace other than `exceptId` already uses `name`
+     * (trimmed, case-insensitive). Exposed so every caller shares one
+     * uniqueness rule; enforcement policy belongs to the caller.
+     */
+    isNameTaken(name, exceptId = null) {
+      const needle = String(name).trim().toLowerCase();
+      if (!needle) return false;
+      return store.workspaces.some(
+        w => w.id !== exceptId &&
+             String(w.name).trim().toLowerCase() === needle
+      );
+    },
+
     createWorkspace(name) {
       const id = newId();
       store.workspaces.push({ id, name: String(name || "Workspace") });
@@ -279,12 +307,44 @@
 
     deleteWorkspace(id) {
       if (!byId(id) || id === store.defaultID) return false;
-      for (const tab of gBrowser.tabs) {
-        if (workspaceOf(tab) === id) setWorkspaceOf(tab, store.defaultID);
-      }
+
+      const doomed = gBrowser.tabs.filter(
+        t => !t.closing && workspaceOf(t) === id);
+      const survivors = gBrowser.tabs.filter(
+        t => !t.closing && workspaceOf(t) !== id);
+
+      // If the doomed workspace owns every tab in the window, open a
+      // fallback tab in the default workspace FIRST so the bulk close
+      // cannot be mistaken for "last tab closed".
+      if (!survivors.length) openFallbackTab(store.defaultID);
+
+      // Remove the workspace from the registry before closing tabs: the
+      // TabClose keep-alive keys off workspace membership, and we WANT
+      // this bulk removal to flow through unimpeded - these closes are
+      // intentional, not something to defend the workspace against.
       store.workspaces = store.workspaces.filter(w => w.id !== id);
       if (current === id) setCurrent(store.defaultID);
       save();
+      keepWS = null;
+      keepUntil = 0;
+
+      if (doomed.length) {
+        try {
+          gBrowser.removeTabs(doomed, {
+            animate: false,
+            suppressWarnAboutClosingWindow: true,
+          });
+        } catch (e) {
+          log("removeTabs failed, falling back to per-tab close:", e);
+          for (const t of doomed) {
+            try { gBrowser.removeTab(t, { animate: false }); } catch (e2) {}
+          }
+        }
+        log(`Deleted workspace ${id} and closed ${doomed.length} tab(s).`);
+      } else {
+        log(`Deleted workspace ${id} (no tabs).`);
+      }
+
       updateVisibility();
       return true;
     },
