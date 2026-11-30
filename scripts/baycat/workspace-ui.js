@@ -30,8 +30,39 @@
 //                      caused by sitting outside that body.
 //                      The section is marked with data-baycat-item and
 //                      rebuilt fresh on every view open.
-//                   2. A toolbarbutton with a menupopup next to the tab
-//                      strip: menuseparator + radio-type workspace
+//                   2. A Workspaces button in the tabs toolbar, registered
+//                      with CustomizableUI as a real toolbar widget:
+//                      draggable/rearrangeable in Customize mode, placement
+//                      persisted by Firefox.
+//                      Widget lifecycle lessons (v0.3.0..v0.3.4):
+//                        - the per-window construction callback for
+//                          type="custom" widgets is onBuild (NOT "build",
+//                          which CUI silently ignores - v0.3.0);
+//                        - a widget registered AFTER the toolbars have
+//                          built needs its node materialised into each
+//                          already-built window via
+//                          ensureWidgetPlacedInWindow(aWidgetId, aWindow) -
+//                          ID FIRST, WINDOW SECOND (v0.3.0/v0.3.2 passed
+//                          them reversed; v0.3.3 fixed);
+//                        - REGISTRATION GUARD: never guard createWidget on
+//                          truthiness of CUI.getWidget(id) alone. Once a
+//                          placement for the id has been saved, CUI's
+//                          public getWidget() returns a wrapper object
+//                          (provider "xul", isGroup true) for ANY id with
+//                          a saved placement - registered or not. Guard on
+//                          the returned widget carrying OUR onBuild
+//                          instead (v0.3.3 fix);
+//                        - DEFAULT POSITION (v0.3.4): on FIRST placement
+//                          only (no saved placement exists), the widget is
+//                          inserted just LEFT of the native View All Tabs
+//                          button (widget id "alltabs-button", confirmed
+//                          against gTabsPanel.kElements), via
+//                          getWidgetIdsInArea(AREA_TABSTRIP) +
+//                          addWidgetToArea(id, area, position). Falls back
+//                          to plain append if alltabs-button is absent.
+//                          Never runs once a placement is saved, so user
+//                          customisations always win.
+//                      Menupopup: menuseparator + radio-type workspace
 //                      menuitems (native one-of-N checkmarks) + separator
 //                      + New/Rename/Delete.
 //                   3. A "Move to workspace" submenu in the tab context
@@ -61,7 +92,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.9
+// @version        0.3.4
 // ==/UserScript==
 
 (() => {
@@ -85,6 +116,9 @@
   // All user-visible text resolves through i18n; see scripts/baycat/i18n/en.json.
   const msg = (key, vars) =>
     I18N ? I18N.format(key, vars) : key;
+
+  const WIDGET_ID = "baycat-workspaces-button";
+  const ALLTABS_BUTTON_ID = "alltabs-button"; // native View All Tabs button
 
   // ---------------- helpers --------------------------------------------------
 
@@ -328,10 +362,20 @@
     log("All-tabs section installed.");
   };
 
-  // 2. Tabs-toolbar button with menupopup -------------------------------------
-  const setupToolbarButton = () => {
-    if (document.getElementById("baycat-workspaces-button")) return;
-
+  // 2. Tabs-toolbar Workspaces button ------------------------------------------
+  // Registered with CustomizableUI as a REAL toolbar widget: draggable in
+  // Customize mode, placement persisted by Firefox.
+  //
+  // Registration rules (all learned from CUI's source/tests; see header):
+  //   1. createWidget with onBuild (NOT "build") and defaultArea.
+  //   2. GUARD on the returned widget carrying OUR onBuild - getWidget()
+  //      truthiness is meaningless once a placement for the id is saved.
+  //   3. ensureWidgetPlacedInWindow(ID, window) - id first - materialises
+  //      the node in this already-built window; no-op if present.
+  //   4. Default position: first placement only, inserted just left of
+  //      alltabs-button; saved user placements are never touched.
+  // Fallback to direct DOM insertion only if CUI is absent.
+  const buildToolbarButton = () => {
     const popup = el("menupopup", { id: "baycat-workspaces-popup" });
     popup.addEventListener("popupshowing", () => {
       while (popup.firstChild) popup.firstChild.remove();
@@ -340,7 +384,7 @@
 
     // No icon here by design: css/baycat/ provides one via stylesheet.
     const button = el("toolbarbutton", {
-      id: "baycat-workspaces-button",
+      id: WIDGET_ID,
       class: "toolbarbutton-1 chromeclass-toolbar-additional",
       label: msg("toolbarButtonLabel"),
       tooltip: "dynamic-shortcut-tooltip",
@@ -349,13 +393,69 @@
     button.addEventListener("command", e => {
       popup.openPopup(button, "after_start", 0, 0, true, null, e);
     });
+    return button;
+  };
 
-    const tabs = document.getElementById("tabbrowser-tabs");
-    if (tabs?.parentNode) {
-      tabs.after(button);
-      log("Toolbar button installed after #tabbrowser-tabs.");
-    } else {
-      log("#tabbrowser-tabs not found - toolbar button not installed.");
+  const setupToolbarWidget = () => {
+    const CUI = window.CustomizableUI;
+
+    if (typeof CUI?.createWidget !== "function") {
+      // Very unlikely; keep a plain DOM insertion as the fallback.
+      if (document.getElementById(WIDGET_ID)) return;
+      const tabs = document.getElementById("tabbrowser-tabs");
+      if (tabs?.parentNode) {
+        tabs.after(buildToolbarButton());
+        log("Toolbar button installed (direct DOM - no CustomizableUI).");
+      } else {
+        log("#tabbrowser-tabs not found - toolbar button not installed.");
+      }
+      return;
+    }
+
+    // Guard on OUR onBuild, not on getWidget truthiness (see header).
+    const registered = CUI.getWidget(WIDGET_ID);
+    if (!registered?.onBuild) {
+      try {
+        CUI.createWidget({
+          id: WIDGET_ID,
+          type: "custom",
+          defaultArea: CUI.AREA_TABSTRIP,
+          onBuild: buildToolbarButton, // invoked per browser window by CUI
+        });
+        log("CustomizableUI widget registered:", WIDGET_ID);
+      } catch (e) {
+        log("createWidget failed:", e);
+      }
+    }
+
+    // Default position, FIRST PLACEMENT ONLY: just left of the native
+    // View All Tabs button. A saved placement (user's own arrangement)
+    // always wins and this block is then skipped entirely.
+    if (!CUI.getPlacementOfWidget(WIDGET_ID)) {
+      try {
+        const ids = CUI.getWidgetIdsInArea(CUI.AREA_TABSTRIP);
+        const allTabsIdx = ids.indexOf(ALLTABS_BUTTON_ID);
+        CUI.addWidgetToArea(
+          WIDGET_ID,
+          CUI.AREA_TABSTRIP,
+          allTabsIdx >= 0 ? allTabsIdx : undefined
+        );
+        log(allTabsIdx >= 0
+          ? `Widget placed left of ${ALLTABS_BUTTON_ID} (position ${allTabsIdx}).`
+          : `${ALLTABS_BUTTON_ID} not found - widget appended to tabstrip.`);
+      } catch (e) {
+        log("Default placement failed:", e);
+      }
+    }
+
+    // Materialise the node in THIS window (toolbars already built by the
+    // time this script runs). Arguments: WIDGET ID FIRST, window second.
+    // No-op if the node already exists here; never alters placement.
+    try {
+      CUI.ensureWidgetPlacedInWindow(WIDGET_ID, window);
+      log("Widget materialised in window:", WIDGET_ID);
+    } catch (e) {
+      log("ensureWidgetPlacedInWindow failed:", e);
     }
   };
 
@@ -407,7 +507,7 @@
   // button and tab menu install immediately after i18n resolves; the
   // all-tabs section stamps its template and attaches in the same pass.
   const boot = () => {
-    setupToolbarButton();
+    setupToolbarWidget();
     setupTabContextMenu();
     setupAllTabsSection();
     log("UI ready.");
