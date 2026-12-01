@@ -71,6 +71,7 @@
     "workspace-keys.js",      // 3. depends on workspace-manager
     "i18n.js",                // 4. defines window.BaycatI18n (async fetch)
     "workspace-ui.js",        // 5. depends on the workspace-manager + i18n
+    "side-panel-manager.js",  // 6. side panel subsystem manager (web panels);
   ];
 
   try {
