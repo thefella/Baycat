@@ -3,8 +3,10 @@
  *
  * Mechanism (from browser/themes/shared/toolbarbuttons.css): Nova paints
  * the hover on the CHILD .toolbarbutton-icon (background + border-radius)
- * using :root design tokens for colours. Geometry is explicit pixels;
- * tokens are colours only.
+ * using :root design tokens for colours. Tokens are colours only; GEOMETRY
+ * is our own density-aware variables (this build exposes uidensity on the
+ * root element - verified in toolbarbuttons.css - so the rail responds
+ * live to View > Density > Compact/Touch with no JS).
  *
  * KEY FINDINGS this file encodes:
  *   - -moz-default-appearance: none detaches XUL widgets from the
@@ -14,175 +16,220 @@
  *   - The workspace ICON PICKER is a panel (menupopups zero-sized).
  */
 
- :root {
-    --baycat-small: 2px; /* 2px */
-    --baycat-medium: 4px; /* 4px */
+:root {
+     --baycat-small: 2px;
+     --baycat-medium: 4px;
 
-    /* --sidebar-max-width: 75vw; */
+     /* ---- density-aware geometry (derived, not duplicated) ----
+        Native formula (toolbarbuttons.css):
+          icon-box = 2 * --toolbarbutton-padding-inner + 16px glyph
+        --toolbarbutton-padding-inner is set per density AND per window
+        width by the theme itself (8px std / 6px compact / 9px touch,
+        shrinking in narrow windows), so the rail now tracks BOTH
+        density and window-width scaling with zero overrides of ours. */
 
+     --baycat-rail-button-size:
+         calc(2 * var(--toolbarbutton-padding-inner, 8px) +
+              var(--icon-size-small, 16px));
+     --baycat-rail-icon-pad: var(--toolbarbutton-padding-inner, 8px);
+
+     --baycat-header-button-size:
+         calc(2 * var(--toolbarbutton-padding-inner, 8px) +
+              var(--icon-size-small, 16px) - 4px);
+     --baycat-header-icon-pad: var(--toolbarbutton-padding-inner, 8px);
+
+     --baycat-rail-min-width: calc(var(--baycat-rail-button-size) + 8px);
+     --baycat-rail-button-margin: var(--toolbarbutton-padding-outer, 2px);
+     --baycat-rail-section-pad-block: 2px;
+     --baycat-header-pad: 4px 4px 4px 8px;
+     --baycat-header-gap: 2px;
+     --baycat-picker-icon-size: calc(var(--baycat-rail-button-size) - 8px);
+     --baycat-picker-icon-pad: calc(var(--toolbarbutton-padding-inner, 8px) / 2);
  }
 
+/* COMPACT: tighter rail, smaller hit targets. Covers both ways this
+   build may expose the density attribute (root-level or toolbox-level
+   with :has()). */
+:root[uidensity="compact"],
+:root:has(#navigator-toolbox[uidensity="compact"]) {
+    --baycat-rail-min-width: 34px;
+    --baycat-rail-button-size: 26px;
+    --baycat-rail-icon-pad: 5px;
+    --baycat-rail-button-margin: 1px;
+    --baycat-header-button-size: 24px;
+    --baycat-header-icon-pad: 4px;
+    --baycat-picker-icon-size: 20px;
+    --baycat-picker-icon-pad: 2px;
+}
 
+/* TOUCH: roomier rail, bigger hit targets. */
+:root[uidensity="touch"],
+:root:has(#navigator-toolbox[uidensity="touch"]) {
+    --baycat-rail-min-width: 46px;
+    --baycat-rail-button-size: 38px;
+    --baycat-rail-icon-pad: 11px;
+    --baycat-rail-button-margin: 3px;
+    --baycat-header-button-size: 32px;
+    --baycat-header-icon-pad: 8px;
+    --baycat-header-pad: 6px 6px 6px 10px;
+    --baycat-picker-icon-size: 28px;
+    --baycat-picker-icon-pad: 6px;
+}
 
-
-
-
-
-
+/* --sidebar-max-width: 75vw; */
 
 #baycat-sidepanel-rail {
     color: var(--toolbar-text-color);
-  min-width: 40px;
-  padding: 4px 0;
-  /* background-color: var(--toolbar-bgcolor, var(--toolbar-background-color)); */
-  border-inline-end: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
+    min-width: var(--baycat-rail-min-width);
+    padding: 4px 0;
+    /* background-color: var(--toolbar-bgcolor, var(--toolbar-background-color)); */
+    border-inline-end: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
 
 #baycat-sidepanel-rail .baycat-rail-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 2px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--baycat-rail-section-pad-block) 0;
 }
 
 #baycat-rail-workspaces {
-  padding-top: 4px;
+    padding-top: 4px;
 }
 
 #baycat-rail-panels {
-  padding-top: 6px;
-  /* border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1)); */
+    padding-top: 6px;
+    /* border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1)); */
 }
 
 #baycat-rail-bottom {
-  padding-bottom: 4px;
-  /* border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1)); */
+    padding-bottom: 4px;
+    /* border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1)); */
 }
 
 #baycat-sidepanel-rail .baycat-rail-spacer {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 
 /* ---- buttons ---- */
 
 toolbarbutton.baycat-rail-button,
 toolbarbutton.baycat-header-button {
-  -moz-default-appearance: none;
-  appearance: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  outline: none !important;
-  -moz-context-properties: fill, fill-opacity;
-  fill: currentColor;
+    -moz-default-appearance: none;
+    appearance: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
 }
 
 toolbarbutton.baycat-rail-button:focus-visible > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button:focus-visible > .toolbarbutton-icon {
-  outline: var(--focus-outline, 1px solid);
-  outline-offset: 0px;
+    outline: var(--focus-outline, 1px solid);
+    outline-offset: 0px;
 }
 
 toolbarbutton.baycat-rail-button > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button > .toolbarbutton-icon {
-  -moz-default-appearance: none;
-  width: 32px !important;
-  height: 32px !important;
-  padding: 8px !important;
-  border: none !important;
-  box-shadow: none !important;
-  outline: none !important;
-  border-radius: var(--toolbarbutton-border-radius, 4px);
-  background-color: transparent !important;
-  -moz-context-properties: fill, fill-opacity;
+    -moz-default-appearance: none;
+    width: var(--baycat-rail-button-size) !important;
+    height: var(--baycat-rail-button-size) !important;
+    padding: var(--baycat-rail-icon-pad) !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border-radius: var(--toolbarbutton-border-radius, 4px);
+    background-color: transparent !important;
+    -moz-context-properties: fill, fill-opacity;
 }
 
 toolbarbutton.baycat-header-button > .toolbarbutton-icon {
-  width: 28px !important;
-  height: 28px !important;
-  padding: 6px !important;
+    width: var(--baycat-header-button-size) !important;
+    height: var(--baycat-header-button-size) !important;
+    padding: var(--baycat-header-icon-pad) !important;
 }
 
 toolbarbutton.baycat-rail-button:not([disabled]):hover > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button:not([disabled]):hover > .toolbarbutton-icon {
-  background-color: var(--toolbarbutton-background-color-hover) !important;
+    background-color: var(--toolbarbutton-background-color-hover) !important;
 }
 
 toolbarbutton.baycat-rail-button:not([disabled]):is(:hover:active, [open]) > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button:not([disabled]):is(:hover:active, [open]) > .toolbarbutton-icon {
-  background-color: var(--toolbarbutton-background-color-active) !important;
+    background-color: var(--toolbarbutton-background-color-active) !important;
 }
 
 toolbarbutton.baycat-rail-button:not([disabled])[checked="true"] > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button:not([disabled])[checked="true"] > .toolbarbutton-icon {
-  background-color: var(--toolbarbutton-background-color-active) !important;
+    background-color: var(--toolbarbutton-background-color-active) !important;
 }
 
 #baycat-rail-workspaces toolbarbutton.baycat-rail-button:not([disabled])[checked="true"] > .toolbarbutton-icon {
     background-color: rgb(from var(--toolbarbutton-background-color-active) r g b / calc(alpha / 2.5)) !important;
 }
 
-
 toolbarbutton.baycat-header-button[baycat-dim="true"] > .toolbarbutton-icon {
-  opacity: var(--toolbarbutton-opacity-disabled, 0.4);
+    opacity: var(--toolbarbutton-opacity-disabled, 0.4);
 }
 
 toolbarbutton.baycat-rail-button[disabled],
 toolbarbutton.baycat-header-button[disabled] {
-  opacity: var(--toolbarbutton-opacity-disabled, 0.4) !important;
+    opacity: var(--toolbarbutton-opacity-disabled, 0.4) !important;
 }
 
 toolbarbutton.baycat-rail-button > .toolbarbutton-text,
 toolbarbutton.baycat-header-button > .toolbarbutton-text {
-  display: none !important;
+    display: none !important;
 }
 
 toolbarbutton.baycat-rail-button {
-  width: 32px;
-  height: 32px;
-  margin: 2px auto !important;
+    width: var(--baycat-rail-button-size);
+    height: var(--baycat-rail-button-size);
+    margin: var(--baycat-rail-button-margin) auto !important;
 }
 
 /* ---- panel box ---- */
 
 #baycat-sidepanel-box {
-  flex: 0 0 auto;
-  min-width: 200px;
-  max-width: 800px;
-  background-color: var(--toolbar-bgcolor, var(--toolbar-background-color));
+    flex: 0 0 auto;
+    min-width: 200px;
+    max-width: 800px;
+    background-color: var(--toolbar-bgcolor, var(--toolbar-background-color));
 }
 
 /* ---- header bar ---- */
 
 #baycat-sidepanel-header {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 4px 4px 8px;
-  border-bottom: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
+    display: flex;
+    align-items: center;
+    gap: var(--baycat-header-gap);
+    padding: var(--baycat-header-pad);
+    border-bottom: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
 
 #baycat-sidepanel-header .baycat-panel-title {
-  flex: 1 1 auto;
-  margin: 0;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    flex: 1 1 auto;
+    margin: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 toolbarbutton.baycat-header-button {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
+    width: var(--baycat-header-button-size);
+    height: var(--baycat-header-button-size);
+    flex: 0 0 auto;
 }
 
 /* ---- browser host ---- */
 
 #baycat-sidepanel-box > .baycat-webpanel-browser {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 
 /* ---- header nav icons ---- */
@@ -196,22 +243,22 @@ toolbarbutton.baycat-header-button {
 /* ---- workspace icon picker (a PANEL, not menupopup) ---- */
 
 panel#baycat-ws-picker {
-  background-color: var(--arrowpanel-background, -moz-field);
-  color: var(--arrowpanel-color, FieldText);
-  border: 1px solid var(--arrowpanel-border-color, ThreeDShadow);
-  border-radius: var(--panel-border-radius, 4px);
-  padding: 4px;
+    background-color: var(--arrowpanel-background, -moz-field);
+    color: var(--arrowpanel-color, FieldText);
+    border: 1px solid var(--arrowpanel-border-color, ThreeDShadow);
+    border-radius: var(--panel-border-radius, 4px);
+    padding: 4px;
 }
 
 panel#baycat-ws-picker .baycat-picker-row {
-  display: flex;
-  justify-content: center;
+    display: flex;
+    justify-content: center;
 }
 
 panel#baycat-ws-picker toolbarbutton.baycat-picker-icon > .toolbarbutton-icon {
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  border-radius: var(--toolbarbutton-border-radius, 4px);
-  -moz-context-properties: fill, fill-opacity;
+    width: var(--baycat-picker-icon-size);
+    height: var(--baycat-picker-icon-size);
+    padding: var(--baycat-picker-icon-pad);
+    border-radius: var(--toolbarbutton-border-radius, 4px);
+    -moz-context-properties: fill, fill-opacity;
 }
