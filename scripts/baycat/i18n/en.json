@@ -23,5 +23,8 @@
     "sidePanelForward": "Go forward",
     "sidePanelReload": "Reload",
     "sidePanelHome": "Go to panel home",
-    "sidePanelInvalidURL": "That doesn't look like a valid web address."
+    "sidePanelInvalidURL": "That doesn't look like a valid web address.",
+    "sidePanelChangeIcon": "Change icon…",
+    "sidePanelResetIcon": "Reset icon",
+    "sidePanelPickIcon": "Choose an icon"
 }

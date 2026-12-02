@@ -1,22 +1,15 @@
 // ==UserScript==
 // @name           Baycat Side Panel Manager
-// @description    Baycat side panel (separate from the native sidebar).
-//                 v0.6.0: URL normalisation in the add flow - bare domains
-//                 get https:// prepended ("thefella.com" ->
-//                 "https://thefella.com"), validated, alert on garbage.
-//                 Favicons self-heal: the rail button's image is re-set
-//                 from page-icon: + currentURI on first load, so
-//                 never-visited sites gain their real icon without a
-//                 restart. Applied in both the add prompt and the public
-//                 addWebPanel API.
-//                 Carried: 300ms dim poller, never-disabled always-logging
-//                 nav, original header order, live titles, 3 rail sections,
-//                 side pref + live flip, keep-alive, currentURL + per-panel
-//                 width persistence, i18n gate.
+// @description    Baycat side panel. v0.6.3: workspace icons with a
+//                 PANEL-based picker (menupopups zero-sized; a panel
+//                 sizes to content). Call-time pack resolution,
+//                 XUL-safe disabled, URL normalisation, favicon heal,
+//                 dim poller, never-disabled nav, keep-alive, per-panel
+//                 width, currentURL persistence, i18n gate.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.0
+// @version        0.6.3
 // ==/UserScript==
 
 (() => {
@@ -35,6 +28,7 @@
     return out;
   };
   const BW = window.BaycatWorkspaces;
+  const pack = () => window.BaycatIconPack;
 
   const DATA_PREF      = "baycat.sidePanel.panels";
   const ENABLED_PREF   = "baycat.sidePanel.enabled";
@@ -47,31 +41,26 @@
   const MIN_WIDTH     = 200;
   const MAX_WIDTH     = 800;
   const DIM_POLL_MS   = 300;
+  const PICKER_COLS   = 5;
 
   const doc = window.document;
 
   // ---------------- URL normalisation ----------------
-    // Trim; prepend https:// when no scheme; validate with the plain URL
-    // parser (uriFixup was unavailable in the window scope and rejected
-    // EVERYTHING - that is why valid domains came back "invalid").
-    // Returns the normalised spec string, or null for garbage input.
 
   const normaliseURL = input => {
-      if (typeof input !== "string") return null;
-      let s = input.trim();
-      if (!s) return null;
-      if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = "https://" + s;
-      let u;
-      try {
-        u = new URL(s);
-      } catch (e) {
-        return null;
-      }
-      if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-      // No hostname means it parsed but isn't a real web address ("https:foo").
-      if (!u.hostname || !u.hostname.includes(".")) return null;
-      // Canonical: no trailing slash, but keep any path/query intact.
-      return u.href.replace(/\/$/, "");
+    if (typeof input !== "string") return null;
+    let s = input.trim();
+    if (!s) return null;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = "https://" + s;
+    let u;
+    try {
+      u = new URL(s);
+    } catch (e) {
+      return null;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (!u.hostname || !u.hostname.includes(".")) return null;
+    return u.href.replace(/\/$/, "");
   };
 
   // ---------------- panel store ----------------
@@ -137,8 +126,10 @@
   const wsSection     = el("vbox", { id: "baycat-rail-workspaces", class: "baycat-rail-section" });
   const panelSection  = el("vbox", { id: "baycat-rail-panels",    class: "baycat-rail-section" });
   const railSpacer    = el("spacer", { class: "baycat-rail-spacer", flex: "1" });
+  const railSpacer2    = el("spacer", { class: "baycat-rail-spacer", flex: "1" });
   const bottomSection = el("vbox", { id: "baycat-rail-bottom",    class: "baycat-rail-section" });
   rail.appendChild(wsSection);
+  rail.appendChild(railSpacer2);
   rail.appendChild(panelSection);
   rail.appendChild(railSpacer);
   rail.appendChild(bottomSection);
@@ -194,7 +185,7 @@
     return b;
   };
 
-  // ---------------- header buttons (original order) ----------------
+  // ---------------- header buttons ----------------
 
   const btnBack = navButton("baycat-nav-back", () => doNav("back"));
   const btnForward = navButton("baycat-nav-forward", () => doNav("forward"));
@@ -209,9 +200,6 @@
   const btnClose = navButton("baycat-nav-close", () => hidePanel());
 
   // ---------------- navigation ----------------
-  // Arrows are NEVER [disabled]; clicks always fire and navigate or log
-  // why not. baycat-dim is VISUAL-ONLY, poll-refreshed every 300ms while
-  // a panel is open (load/DOMTitleChanged proved unreliable alone).
 
   const refreshDim = () => {
     let back = false, fwd = false;
@@ -274,7 +262,15 @@
 
   // ---------------- workspaces section ----------------
 
-  const WS_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
+  const DEFAULT_WS_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
+
+  const wsIconURL = ws => {
+    const P = pack();
+    if (P?.urlFor) {
+      try { return P.urlFor(ws); } catch (e) {}
+    }
+    return DEFAULT_WS_ICON;
+  };
 
   const updateWorkspaceChecks = () => {
     if (!BW) return;
@@ -292,9 +288,10 @@
       const btn = el("toolbarbutton", {
         class: "baycat-rail-button",
         label: ws.name,
-        image: WS_ICON,
+        image: wsIconURL(ws),
         tooltiptext: ws.name,
         "data-baycat-ws": ws.id,
+        context: "baycat-ws-context",
       });
       btn.addEventListener("command", () => BW.switchWorkspace(ws.id));
       wsSection.appendChild(btn);
@@ -323,202 +320,299 @@
     updateWorkspaceChecks();
   };
 
-  // ---------------- panel host ----------------
+  // ---------------- workspace icon picker ----------------
 
-  const browsers = new Map();
+  let ctxWsId = null;
+  let ctxTargetId = null;
 
-  const pruneBrowsers = keepIds => {
-    for (const [id, b] of browsers) {
-      if (!keepIds.has(id)) {
-        try { b.remove(); } catch (e) {}
-        browsers.delete(id);
+  const buildPickerRows = () => {
+    wsPickerBody.replaceChildren();
+    const P = pack();
+    const icons = P ? P.all() : [];
+    if (!icons.length) return;
+    const ws = BW ? BW.listWorkspaces().find(w => w.id === ctxWsId) : null;
+    const currentIcon = ws?.icon || null;
+    for (let i = 0; i < icons.length; i += PICKER_COLS) {
+      const row = el("hbox", { class: "baycat-picker-row" });
+      for (const icon of icons.slice(i, i + PICKER_COLS)) {
+        const btn = el("toolbarbutton", {
+          class: "baycat-rail-button baycat-picker-icon",
+          image: icon.url,
+          tooltiptext: icon.label,
+          ...(currentIcon === icon.id ? { checked: "true" } : {}),
+        });
+        btn.addEventListener("command", () => {
+          if (BW.setWorkspaceIcon(ctxWsId, icon.id)) {
+            log("Workspace", ctxWsId, "icon ->", icon.id);
+          } else {
+            log("setWorkspaceIcon rejected", icon.id);
+          }
+          wsPicker.hidePopup();
+        });
+        row.appendChild(btn);
       }
+      wsPickerBody.appendChild(row);
     }
   };
 
-  const applyWidth = panel => {
-    const width = Math.min(MAX_WIDTH,
-      Math.max(MIN_WIDTH, panel.width || DEFAULT_WIDTH));
-    panelBox.style.width = width + "px";
-  };
+  // XUL booleans: setAttribute(x,"true") / removeAttribute(x), never "false".
+  const wsMenu = el("menupopup", { id: "baycat-ws-context" });
+  const wsChangeIcon = el("menuitem");
+  const wsResetIcon  = el("menuitem");
+  const wsSep        = el("menuseparator");
+  wsMenu.appendChild(wsChangeIcon);
+  wsMenu.appendChild(wsResetIcon);
+  wsMenu.appendChild(wsSep);
+  rail.appendChild(wsMenu);
 
-  const loadInto = (b, panel, url) => {
-    if (panel.kind === "chrome") {
-      b.setAttribute("src", url);
-      return;
+  // PICKER IS A PANEL (not menupopup): popups zero-sized, panels size to
+  // their content. Lives at rail level with its own vbox body.
+  const wsPicker = el("panel", { id: "baycat-ws-picker" });
+  const wsPickerBody = el("vbox", { id: "baycat-ws-picker-body" });
+  wsPicker.appendChild(wsPickerBody);
+  rail.appendChild(wsPicker);
+
+  wsMenu.addEventListener("popupshowing", () => {
+    const P = pack();
+    const packReady = !!(P?.all && BW?.setWorkspaceIcon);
+    const ws = BW
+      ? BW.listWorkspaces().find(w => w.id === ctxWsId) : null;
+    log("ws menu: packReady=", packReady,
+      "iconPack=", !!P,
+      "setWorkspaceIcon=", typeof BW?.setWorkspaceIcon,
+      "ctxWsId=", ctxWsId,
+      "wsFound=", !!ws);
+    wsChangeIcon.setAttribute("label", msg("sidePanelChangeIcon"));
+    wsResetIcon.setAttribute("label", msg("sidePanelResetIcon"));
+    if (packReady && ws) {
+      wsChangeIcon.removeAttribute("disabled");
+    } else {
+      wsChangeIcon.setAttribute("disabled", "true");
     }
-    const uri = Services.io.newURI(url);
-    b.fixupAndLoadURIString(url, {
-      triggeringPrincipal:
-        Services.scriptSecurityManager.createContentPrincipal(uri, {}),
-    });
-  };
+    if (packReady && ws && ws.icon) {
+      wsResetIcon.removeAttribute("disabled");
+    } else {
+      wsResetIcon.setAttribute("disabled", "true");
+    }
+  });
 
-  let navSaveTimer = null;
-  const persistCurrentURL = panelId => {
-    if (navSaveTimer) clearTimeout(navSaveTimer);
-    navSaveTimer = setTimeout(() => {
-      const b = browsers.get(panelId);
-      if (!b) return;
-      let url = null;
-      try { url = b.currentURI?.spec; } catch (e) {}
-      if (!url || url === "about:blank") return;
-      const panels = parsePanels();
-      const p = panels.find(x => x.id === panelId);
-      if (p && p.currentURL !== url) {
-        p.currentURL = url;
-        writePanels(panels);
+  wsChangeIcon.addEventListener("command", () => {
+    if (!ctxWsId) return;
+    buildPickerRows();
+    const wsBtn =
+      wsSection.querySelector(`[data-baycat-ws="${ctxWsId}"]`);
+    log("Opening icon picker for", ctxWsId,
+      "row count:", wsPickerBody.childElementCount,
+      "anchor:", !!wsBtn);
+    setTimeout(() => {
+      // Defer one tick so the closing wsMenu cannot suppress the open.
+      const r = wsBtn ? wsBtn.getBoundingClientRect() : null;
+      const x = r
+        ? Math.round(window.mozInnerScreenX + r.right + 4)
+        : -1;
+      const y = r
+        ? Math.round(window.mozInnerScreenY + r.top)
+        : -1;
+      wsPicker.openPopupAtScreen(x, y, false);
+      log("picker state:", wsPicker.state,
+        "children:", wsPickerBody.childElementCount,
+        "rect:", JSON.stringify(wsPicker.getBoundingClientRect()));
+    }, 0);
+  });
+
+  wsResetIcon.addEventListener("command", () => {
+    if (!ctxWsId) return;
+    if (BW.setWorkspaceIcon(ctxWsId, null)) {
+      log("Workspace", ctxWsId, "icon reset to default.");
+    }
+  });
+
+
+    // ---------------- panel host ----------------
+
+    const browsers = new Map();
+
+    const pruneBrowsers = keepIds => {
+      for (const [id, b] of browsers) {
+        if (!keepIds.has(id)) {
+          try { b.remove(); } catch (e) {}
+          browsers.delete(id);
+        }
       }
-    }, 500);
-  };
-
- // FAVICON HEAL v4: Places association is an async pipeline (visit commit,
-   // icon fetch/store, page<->icon link) that can take well over a minute on
-   // a first visit - v3's 1.5/3/6s schedule always fired too early (restart
-   // "fixed" it because the DB was fully populated by then). v4 polls up to
-   // ~2 minutes; if the service STILL reports nothing, it falls back to
-   // fetching the page HTML with the system-principal fetch (chrome context
-   // - no CORS bar), extracting <link rel="icon"> and pointing the button
-   // at that network URL. Covers oversized-SVG sites too (>64KiB, which
-   // Places refuses per MAX_FAVICON_BUFFER_SIZE).
-
-   const getPlacesUtils = () => {
-     try {
-       if (typeof PlacesUtils !== "undefined") return PlacesUtils;
-     } catch (e) {}
-     try {
-       return ChromeUtils.importESModule(
-         "resource://gre/modules/PlacesUtils.sys.mjs").PlacesUtils;
-     } catch (e) {
-       return null;
-     }
-   };
-
-   const FAVICON_RETRY_DELAYS = [2000, 5000, 10000, 20000, 40000, 60000];
-
-   const buttonForPanel = id =>
-     panelSection.querySelector(`[data-baycat-panel="${id}"]`);
-
-   const fallbackNetworkIcon = (panelId, pageURI, pageSpec) => {
-     const btn = buttonForPanel(panelId);
-     if (!btn) return;
-     // System-principal fetch from the chrome window: no CORS wall.
-     window.fetch(pageSpec, { credentialless: true })
-       .then(resp => resp.text())
-       .then(html => {
-         const linkMatch = html.match(
-           /<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>/i);
-         if (!linkMatch) {
-           log("favicon fallback: no <link rel=icon> found on", pageSpec);
-           return;
-         }
-         const hrefMatch = linkMatch[0].match(
-           /\bhref\s*=\s*["']([^"']+)["']/i);
-         if (!hrefMatch) {
-           log("favicon fallback: link tag had no href on", pageSpec);
-           return;
-         }
-         const resolved = new URL(hrefMatch[1], pageSpec).href;
-         btn.setAttribute("image", resolved);
-         log("favicon fallback set for", pageSpec, "->", resolved);
-       })
-       .catch(e => log("favicon fallback failed for", pageSpec, ":", e));
-   };
-
-   const healFavicon = (panelId, b) => {
-     const btn = buttonForPanel(panelId);
-     if (!btn) return;
-     let spec = null;
-     try { spec = b.currentURI?.spec; } catch (e) {}
-     if (!spec || spec === "about:blank") return;
-
-     let uri;
-     try { uri = Services.io.newURI(spec); } catch (e) { return; }
-
-     const PU = getPlacesUtils();
-     if (!PU) { log("favicon heal: PlacesUtils unavailable."); return; }
-
-     const attempt = step => {
-       // Section rebuilt / panel removed while we waited? Stop.
-       if (!buttonForPanel(panelId)) return;
-       try {
-         PU.favicons.getFaviconURLForPage(uri, iconURI => {
-           if (iconURI) {
-             btn.setAttribute("image", iconURI.spec);
-             log("favicon set for", spec, "->", iconURI.spec);
-           } else if (step < FAVICON_RETRY_DELAYS.length) {
-             log("favicon heal: no icon yet for", spec,
-               "(attempt", step + 1, "of", FAVICON_RETRY_DELAYS.length + ")");
-             setTimeout(() => attempt(step + 1), FAVICON_RETRY_DELAYS[step]);
-           } else {
-             log("favicon heal: Places has no icon for", spec,
-               "after all retries - trying network fallback.");
-             fallbackNetworkIcon(panelId, uri, spec);
-           }
-         });
-       } catch (e) {
-         log("favicon heal failed:", e);
-       }
-     };
-     attempt(0);
-   };
-
-  const getBrowserFor = panel => {
-    if (browsers.has(panel.id)) return browsers.get(panel.id);
-    const attrs = {
-      class: "baycat-webpanel-browser",
-      flex: "1",
-      nodefaultsrc: "true",
-      hidden: "true",
-      type: "content",
     };
-    if (panel.kind === "web") {
-      Object.assign(attrs, { maychangeremoteness: "true", remote: "true" });
-    }
-    const b = el("browser", attrs);
 
-    b.addEventListener("DOMTitleChanged", () => {
+    const applyWidth = panel => {
+      const width = Math.min(MAX_WIDTH,
+        Math.max(MIN_WIDTH, panel.width || DEFAULT_WIDTH));
+      panelBox.style.width = width + "px";
+    };
+
+    const loadInto = (b, panel, url) => {
+      if (panel.kind === "chrome") {
+        b.setAttribute("src", url);
+        return;
+      }
+      const uri = Services.io.newURI(url);
+      b.fixupAndLoadURIString(url, {
+        triggeringPrincipal:
+          Services.scriptSecurityManager.createContentPrincipal(uri, {}),
+      });
+    };
+
+    let navSaveTimer = null;
+    const persistCurrentURL = panelId => {
+      if (navSaveTimer) clearTimeout(navSaveTimer);
+      navSaveTimer = setTimeout(() => {
+        const b = browsers.get(panelId);
+        if (!b) return;
+        let url = null;
+        try { url = b.currentURI?.spec; } catch (e) {}
+        if (!url || url === "about:blank") return;
+        const panels = parsePanels();
+        const p = panels.find(x => x.id === panelId);
+        if (p && p.currentURL !== url) {
+          p.currentURL = url;
+          writePanels(panels);
+        }
+      }, 500);
+    };
+
+    // ---------------- favicon heal ----------------
+
+    const getPlacesUtils = () => {
+      try {
+        if (typeof PlacesUtils !== "undefined") return PlacesUtils;
+      } catch (e) {}
+      try {
+        return ChromeUtils.importESModule(
+          "resource://gre/modules/PlacesUtils.sys.mjs").PlacesUtils;
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const FAVICON_RETRY_DELAYS = [2000, 5000, 10000, 20000, 40000, 60000];
+
+    const buttonForPanel = id =>
+      panelSection.querySelector(`[data-baycat-panel="${id}"]`);
+
+    const fallbackNetworkIcon = (panelId, pageURI, pageSpec) => {
+      const btn = buttonForPanel(panelId);
+      if (!btn) return;
+      window.fetch(pageSpec, { credentialless: true })
+        .then(resp => resp.text())
+        .then(html => {
+          const linkMatch = html.match(
+            /<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>/i);
+          if (!linkMatch) {
+            log("favicon fallback: no <link rel=icon> found on", pageSpec);
+            return;
+          }
+          const hrefMatch = linkMatch[0].match(/\bhref\s*=\s*["']([^"']+)["']/i);
+          if (!hrefMatch) {
+            log("favicon fallback: link tag had no href on", pageSpec);
+            return;
+          }
+          const resolved = new URL(hrefMatch[1], pageSpec).href;
+          btn.setAttribute("image", resolved);
+          log("favicon fallback set for", pageSpec, "->", resolved);
+        })
+        .catch(e => log("favicon fallback failed for", pageSpec, ":", e));
+    };
+
+    const healFavicon = (panelId, b) => {
+      const btn = buttonForPanel(panelId);
+      if (!btn) return;
+      let spec = null;
+      try { spec = b.currentURI?.spec; } catch (e) {}
+      if (!spec || spec === "about:blank") return;
+
+      let uri;
+      try { uri = Services.io.newURI(spec); } catch (e) { return; }
+
+      const PU = getPlacesUtils();
+      if (!PU) { log("favicon heal: PlacesUtils unavailable."); return; }
+
+      const attempt = step => {
+        if (!buttonForPanel(panelId)) return;
+        try {
+          PU.favicons.getFaviconURLForPage(uri, iconURI => {
+            if (iconURI) {
+              btn.setAttribute("image", iconURI.spec);
+              log("favicon set for", spec, "->", iconURI.spec);
+            } else if (step < FAVICON_RETRY_DELAYS.length) {
+              log("favicon heal: no icon yet for", spec,
+                "(attempt", step + 1, "of", FAVICON_RETRY_DELAYS.length + ")");
+              setTimeout(() => attempt(step + 1), FAVICON_RETRY_DELAYS[step]);
+            } else {
+              log("favicon heal: Places has no icon for", spec,
+                "after all retries - trying network fallback.");
+              fallbackNetworkIcon(panelId, uri, spec);
+            }
+          });
+        } catch (e) {
+          log("favicon heal failed:", e);
+        }
+      };
+      attempt(0);
+    };
+
+    const getBrowserFor = panel => {
+      if (browsers.has(panel.id)) return browsers.get(panel.id);
+      const attrs = {
+        class: "baycat-webpanel-browser",
+        flex: "1",
+        nodefaultsrc: "true",
+        hidden: "true",
+        type: "content",
+      };
+      if (panel.kind === "web") {
+        Object.assign(attrs, { maychangeremoteness: "true", remote: "true" });
+      }
+      const b = el("browser", attrs);
+
+      b.addEventListener("DOMTitleChanged", () => {
+        updateTitleFromBrowser(b);
+        refreshDim();
+      });
+      b.addEventListener("load", () => {
+        updateTitleFromBrowser(b);
+        refreshDim();
+        healFavicon(panel.id, b);
+        persistCurrentURL(panel.id);
+      }, { capture: true });
+
+      panelBox.appendChild(b);
+      browsers.set(panel.id, b);
+      return b;
+    };
+
+    const showPanel = panel => {
+      for (const b of browsers.values()) b.hidden = true;
+      const b = getBrowserFor(panel);
+      b.hidden = false;
+      activeBrowser = b;
+
+      applyWidth(panel);
       updateTitleFromBrowser(b);
+
+      panelBox.hidden = true === false && true; // placeholder never true
+      panelBox.hidden = false;
+      splitter.hidden = false;
+      panelBox.setAttribute("data-active-panel", panel.id);
+
+      let loaded = false;
+      try {
+        loaded = b.currentURI && b.currentURI.spec !== "about:blank";
+      } catch (e) {}
+      if (!loaded) loadInto(b, panel, panel.currentURL);
+
       refreshDim();
-    });
-    b.addEventListener("load", () => {
-      updateTitleFromBrowser(b);
-      refreshDim();
-      healFavicon(panel.id, b);
-      persistCurrentURL(panel.id);
-    }, { capture: true });
+      startDimPoller();
+      updatePanelChecks();
+    };
 
-    panelBox.appendChild(b);
-    browsers.set(panel.id, b);
-    return b;
-  };
-
-  const showPanel = panel => {
-    for (const b of browsers.values()) b.hidden = true;
-    const b = getBrowserFor(panel);
-    b.hidden = false;
-    activeBrowser = b;
-
-    applyWidth(panel);
-    updateTitleFromBrowser(b);
-
-    panelBox.hidden = false;
-    splitter.hidden = false;
-    panelBox.setAttribute("data-active-panel", panel.id);
-
-    // KEEP-ALIVE: only load if this browser has never shown a page.
-    let loaded = false;
-    try {
-      loaded = b.currentURI && b.currentURI.spec !== "about:blank";
-    } catch (e) {}
-    if (!loaded) loadInto(b, panel, panel.currentURL);
-
-    refreshDim();
-    startDimPoller();
-    updatePanelChecks();
-  };
-
-  const hidePanel = () => {
+    const hidePanel = () => {
       stopDimPoller();
       activeBrowser = null;
       panelBox.hidden = true;
@@ -627,10 +721,11 @@
     panelMenu.addEventListener("popupshowing", () => {
       ctxRemove.setAttribute("label", msg("sidePanelRemoveTitle"));
     });
-    let ctxTargetId = null;
     rail.addEventListener("contextmenu", e => {
-      const btn = e.target.closest("[data-baycat-panel]");
-      ctxTargetId = btn ? btn.getAttribute("data-baycat-panel") : null;
+      const wsBtn = e.target.closest("[data-baycat-ws]");
+      ctxWsId = wsBtn ? wsBtn.getAttribute("data-baycat-ws") : null;
+      const pBtn = e.target.closest("[data-baycat-panel]");
+      ctxTargetId = pBtn ? pBtn.getAttribute("data-baycat-panel") : null;
     });
     ctxRemove.addEventListener("command", () => {
       if (!ctxTargetId) return;
@@ -744,7 +839,8 @@
       refreshDim();
 
       log("Ready.", parsePanels().length, "web panel(s); side:",
-        side(), "; workspaces:", BW ? "yes" : "no");
+        side(), "; workspaces:", BW ? "yes" : "no",
+        "; icon pack:", pack() ? "yes" : "no");
     };
 
     if (window.BaycatI18n?.ready &&

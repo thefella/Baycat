@@ -32,10 +32,15 @@
 //                 callers - UI now, side panel later - share one definition.
 //                 The API itself does not reject duplicate names; callers
 //                 decide how to enforce (the UI re-prompts).
+//                 v0.1.4: setWorkspaceIcon(id, iconId) stores an optional
+//                 `icon` field per workspace (a BaycatIconPack registry id;
+//                 null resets to the default glyph). Validated against the
+//                 pack when it is loaded; stored as-is otherwise so the
+//                 manager never hard-depends on the pack.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.1.4
 // ==/UserScript==
 
 (() => {
@@ -301,6 +306,27 @@
       const ws = byId(id);
       if (!ws) return false;
       ws.name = String(name);
+      save();
+      return true;
+    },
+
+    /**
+     * Store or clear a workspace's icon (a BaycatIconPack registry id).
+     * iconId null/undefined resets to the default glyph. Validated against
+     * the pack when loaded; accepted as-is otherwise (the pack may load
+     * after this script without breaking the store).
+     */
+    setWorkspaceIcon(id, iconId) {
+      const ws = byId(id);
+      if (!ws) return false;
+      if (iconId == null) {
+        delete ws.icon;
+        save();
+        return true;
+      }
+      const pack = window.BaycatIconPack;
+      if (pack && !pack.byId(String(iconId))) return false;
+      ws.icon = String(iconId);
       save();
       return true;
     },

@@ -3,27 +3,38 @@
  *
  * Mechanism (from browser/themes/shared/toolbarbuttons.css): Nova paints
  * the hover on the CHILD .toolbarbutton-icon (background + border-radius)
- * using :root design tokens for colours. Geometry is explicit pixels here;
+ * using :root design tokens for colours. Geometry is explicit pixels;
  * tokens are colours only.
  *
- * ROOT CAUSE OF THE PERSISTENT RING/BACKGROUND (found by inspection):
- * the UA stylesheet gives XUL toolbarbuttons `-moz-default-appearance:
- * toolbarbutton`, which hands painting to the PLATFORM THEME - native
- * borders/backgrounds that no ordinary CSS (appearance:none, outline:none,
- * even !important) can override. Fix: -moz-default-appearance: none on
- * button and icon, detaching them from the theme painter. All previous
- * neutralisers are kept as belt-and-braces.
- *
- * Other fixes carried: [checked="true"] selectors (bare [checked] matched
- * the checked="false" written on inactive workspace buttons); explicit
- * pixel geometry (rail 32px / header 28px, 16px glyphs); transparent rest
- * state; keyboard focus ring via :focus-visible.
+ * KEY FINDINGS this file encodes:
+ *   - -moz-default-appearance: none detaches XUL widgets from the
+ *     platform theme painter (native borders/backgrounds that ignore
+ *     ALL ordinary CSS including !important).
+ *   - XUL booleans: setAttribute(x,"true") / removeAttribute(x).
+ *   - The workspace ICON PICKER is a panel (menupopups zero-sized).
  */
 
+ :root {
+    --baycat-small: 2px; /* 2px */
+    --baycat-medium: 4px; /* 4px */
+
+    /* --sidebar-max-width: 75vw; */
+
+ }
+
+
+
+
+
+
+
+
+
 #baycat-sidepanel-rail {
+    color: var(--toolbar-text-color);
   min-width: 40px;
   padding: 4px 0;
-  background-color: var(--toolbar-bgcolor, var(--toolbar-background-color));
+  /* background-color: var(--toolbar-bgcolor, var(--toolbar-background-color)); */
   border-inline-end: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
 
@@ -40,23 +51,23 @@
 
 #baycat-rail-panels {
   padding-top: 6px;
-  border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
+  /* border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1)); */
 }
 
 #baycat-rail-bottom {
   padding-bottom: 4px;
-  border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
+  /* border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1)); */
 }
 
 #baycat-sidepanel-rail .baycat-rail-spacer {
   flex: 1 1 auto;
 }
 
-/* ==== buttons: detached from the platform theme painter ==== */
+/* ---- buttons ---- */
 
 toolbarbutton.baycat-rail-button,
 toolbarbutton.baycat-header-button {
-  -moz-default-appearance: none; /* THE fix: kills native theme painting */
+  -moz-default-appearance: none;
   appearance: none !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -68,19 +79,11 @@ toolbarbutton.baycat-header-button {
   fill: currentColor;
 }
 
-/* Pseudo-elements on the button itself can also paint boxes. */
-toolbarbutton.baycat-rail-button::before,
-toolbarbutton.baycat-rail-button::after,
-toolbarbutton.baycat-header-button::before,
-toolbarbutton.baycat-header-button::after {
-  content: none !important;
-  border: none !important;
-  outline: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
+toolbarbutton.baycat-rail-button:focus-visible > .toolbarbutton-icon,
+toolbarbutton.baycat-header-button:focus-visible > .toolbarbutton-icon {
+  outline: var(--focus-outline, 1px solid);
+  outline-offset: 0px;
 }
-
-/* ==== icon children: bare at rest, explicit geometry ==== */
 
 toolbarbutton.baycat-rail-button > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button > .toolbarbutton-icon {
@@ -102,10 +105,6 @@ toolbarbutton.baycat-header-button > .toolbarbutton-icon {
   padding: 6px !important;
 }
 
-/* ==== state colours: tokens, hover/active/checked only ====
-   NOTE [checked="true"]: a bare [checked] matches the checked="false"
-   written on inactive buttons, which painted every workspace button. */
-
 toolbarbutton.baycat-rail-button:not([disabled]):hover > .toolbarbutton-icon,
 toolbarbutton.baycat-header-button:not([disabled]):hover > .toolbarbutton-icon {
   background-color: var(--toolbarbutton-background-color-hover) !important;
@@ -121,14 +120,14 @@ toolbarbutton.baycat-header-button:not([disabled])[checked="true"] > .toolbarbut
   background-color: var(--toolbarbutton-background-color-active) !important;
 }
 
-/* Keyboard users keep a ring; pointer users never see one. */
-toolbarbutton.baycat-rail-button:focus-visible > .toolbarbutton-icon,
-toolbarbutton.baycat-header-button:focus-visible > .toolbarbutton-icon {
-  outline: var(--focus-outline, 1px solid) !important;
-  outline-offset: var(--toolbarbutton-outline-offset, 0px) !important;
+#baycat-rail-workspaces toolbarbutton.baycat-rail-button:not([disabled])[checked="true"] > .toolbarbutton-icon {
+    background-color: rgb(from var(--toolbarbutton-background-color-active) r g b / calc(alpha / 2.5)) !important;
 }
 
-/* ==== disabled ==== */
+
+toolbarbutton.baycat-header-button[baycat-dim="true"] > .toolbarbutton-icon {
+  opacity: var(--toolbarbutton-opacity-disabled, 0.4);
+}
 
 toolbarbutton.baycat-rail-button[disabled],
 toolbarbutton.baycat-header-button[disabled] {
@@ -140,20 +139,13 @@ toolbarbutton.baycat-header-button > .toolbarbutton-text {
   display: none !important;
 }
 
-/* Visual-only dim: mirrors canGoBack/canGoForward via baycat-dim.
-   The buttons stay clickable - this only fades the glyph. */
-toolbarbutton.baycat-header-button[baycat-dim="true"] > .toolbarbutton-icon {
-  opacity: var(--toolbarbutton-opacity-disabled, 0.4);
-}
-
-/* Rail buttons sit in a vertical rail: centre them. */
 toolbarbutton.baycat-rail-button {
   width: 32px;
   height: 32px;
   margin: 2px auto !important;
 }
 
-/* ---- panel box: explicit sizing ---- */
+/* ---- panel box ---- */
 
 #baycat-sidepanel-box {
   flex: 0 0 auto;
@@ -193,12 +185,33 @@ toolbarbutton.baycat-header-button {
   flex: 1 1 auto;
 }
 
-/* ---- header nav icons (paths verified in firefox-main) ----
-   back/forward/home: browser/themes/shared/icons/ -> chrome://browser/skin/
-   reload/close:      toolkit/themes/shared/icons/ -> chrome://global/skin/icons/ */
+/* ---- header nav icons ---- */
 
 #baycat-nav-back    { list-style-image: url("chrome://browser/skin/back.svg"); }
 #baycat-nav-forward { list-style-image: url("chrome://browser/skin/forward.svg"); }
 #baycat-nav-reload  { list-style-image: url("chrome://global/skin/icons/reload.svg"); }
 #baycat-nav-home    { list-style-image: url("chrome://browser/skin/home.svg"); }
 #baycat-nav-close   { list-style-image: url("chrome://global/skin/icons/close.svg"); }
+
+/* ---- workspace icon picker (a PANEL, not menupopup) ---- */
+
+panel#baycat-ws-picker {
+  background-color: var(--arrowpanel-background, -moz-field);
+  color: var(--arrowpanel-color, FieldText);
+  border: 1px solid var(--arrowpanel-border-color, ThreeDShadow);
+  border-radius: var(--panel-border-radius, 4px);
+  padding: 4px;
+}
+
+panel#baycat-ws-picker .baycat-picker-row {
+  display: flex;
+  justify-content: center;
+}
+
+panel#baycat-ws-picker toolbarbutton.baycat-picker-icon > .toolbarbutton-icon {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: var(--toolbarbutton-border-radius, 4px);
+  -moz-context-properties: fill, fill-opacity;
+}
