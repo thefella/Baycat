@@ -40,7 +40,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.5
+// @version        0.1.6
 // ==/UserScript==
 
 (() => {
@@ -328,6 +328,21 @@
       if (!ws) return false;
       ws.name = String(name);
       save();
+      return true;
+    },
+
+    moveWorkspaceRelative(id, delta) {
+      // v0.1.6: swap with the neighbour `delta` positions away (delta -1
+      // = up, +1 = down). No-ops at the array bounds; the UI disables the
+      // item there anyway, but the API defends itself independently.
+      const idx = store.workspaces.findIndex(w => w.id === id);
+      if (idx < 0) return false;
+      const target = idx + delta;
+      if (target < 0 || target >= store.workspaces.length) return false;
+      const [moved] = store.workspaces.splice(idx, 1);
+      store.workspaces.splice(target, 0, moved);
+      save();
+      log("Moved workspace", id, delta < 0 ? "up" : "down");
       return true;
     },
 

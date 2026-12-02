@@ -16,7 +16,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.7.6
+// @version        0.7.7
 // ==/UserScript==
 
 (() => {
@@ -550,10 +550,18 @@
   const wsMenu = el("menupopup", { id: "baycat-ws-context" });
   const wsChangeIcon = el("menuitem");
   const wsSep        = el("menuseparator");
-  const wsDelete     = el("menuitem");          // v0.7.5: delete workspace
+  const wsRename     = el("menuitem");
+  const wsMoveUp     = el("menuitem");
+  const wsMoveDown   = el("menuitem");
+  const wsSep2       = el("menuseparator");
+  const wsDelete     = el("menuitem");
   wsMenu.appendChild(wsChangeIcon);
   wsMenu.appendChild(wsSep);
-  wsMenu.appendChild(wsDelete);                 // v0.7.5: grouped at foot
+  wsMenu.appendChild(wsRename);
+  wsMenu.appendChild(wsMoveUp);
+  wsMenu.appendChild(wsMoveDown);
+  wsMenu.appendChild(wsSep2);
+  wsMenu.appendChild(wsDelete);
   rail.appendChild(wsMenu);
 
   // PICKER IS A PANEL (not menupopup): popups zero-sized, panels size to
@@ -579,6 +587,21 @@
     } else {
       wsChangeIcon.setAttribute("disabled", "true");
     }
+
+
+    wsRename.setAttribute("label", msg("sidePanelRenameWorkspace"));
+    wsRename.removeAttribute("disabled");
+
+    const list = BW ? BW.listWorkspaces() : [];
+    const pos = list.findIndex(w => w.id === ctxWsId);
+    wsMoveUp.setAttribute("label", msg("sidePanelMoveUp"));
+    wsMoveDown.setAttribute("label", msg("sidePanelMoveDown"));
+    if (pos > 0) wsMoveUp.removeAttribute("disabled");
+    else wsMoveUp.setAttribute("disabled", "true");
+    if (pos >= 0 && pos < list.length - 1) wsMoveDown.removeAttribute("disabled");
+    else wsMoveDown.setAttribute("disabled", "true");
+
+
     // v0.7.5: delete is offered for any non-default workspace (the
     // manager refuses to remove the default). Disabled, not hidden,
     // on Default so the menu's shape stays stable.
@@ -634,6 +657,42 @@
              : `Workspace ${ctxWsId} could not be deleted.`);
     }
   });
+
+
+  wsRename.addEventListener("command", () => {
+    if (!ctxWsId || !BW) return;
+    const ws = BW.listWorkspaces().find(w => w.id === ctxWsId);
+    if (!ws) return;
+    let name = null;
+    // Seed with the current name; re-prompt on clash (exceptId so the
+    // workspace's own name never counts as taken).
+    const ask = initial => {
+      const input = { value: initial || "" };
+      const ok = Services.prompt.prompt(
+        window, msg("sidePanelRenameWorkspace"),
+        msg("sidePanelNamePrompt"), input, null, {});
+      return ok ? input.value.trim() : null;
+    };
+    name = ask(ws.name);
+    while (name && BW.isNameTaken(name, ctxWsId)) {
+      Services.prompt.alert(window,
+        msg("nameTakenTitle"), msg("nameTakenMsg", { name }));
+      name = ask(name);
+    }
+    if (!name || name === ws.name.trim()) return; // cancel or unchanged
+    BW.renameWorkspace(ctxWsId, name);
+  });
+
+  wsMoveUp.addEventListener("command", () => {
+    if (!ctxWsId) return;
+    BW.moveWorkspaceRelative(ctxWsId, -1);
+  });
+
+  wsMoveDown.addEventListener("command", () => {
+    if (!ctxWsId) return;
+    BW.moveWorkspaceRelative(ctxWsId, 1);
+  });
+
 
   // ---------------- panel host ----------------
     //

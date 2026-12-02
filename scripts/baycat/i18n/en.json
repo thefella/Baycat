@@ -31,5 +31,9 @@
     "stockPanelDownloads": "Downloads",
     "stockPanelSyncedTabs": "Synced Tabs",
     "stockPanelOpenTabs": "Open Tabs",
-    "sidePanelDeleteWorkspace": "Delete workspace"
+    "sidePanelDeleteWorkspace": "Delete workspace",
+    "sidePanelRenameWorkspace": "Rename workspace",
+    "sidePanelNamePrompt": "Name",
+    "sidePanelMoveUp": "Move up",
+    "sidePanelMoveDown": "Move down"
 }
