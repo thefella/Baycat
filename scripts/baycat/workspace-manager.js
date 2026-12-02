@@ -295,10 +295,31 @@
 
     createWorkspace(name) {
       const id = newId();
-      store.workspaces.push({ id, name: String(name || "Workspace") });
+      const ws = { id, name: String(name || "Workspace") };
+
+      // v0.1.5: new workspaces are born with a pack icon - prefer one
+      // no other workspace uses, else random. Lazy pack access keeps the
+      // manager decoupled (icon-pack.js may not be loaded at boot, but
+      // creation is a runtime user action, by which time it is).
+      const pack = window.BaycatIconPack;
+      if (pack?.all) {
+        try {
+          const icons = pack.all();
+          if (icons.length) {
+            const used = new Set(
+              store.workspaces.map(w => w.icon).filter(Boolean));
+            const free = icons.filter(i => !used.has(i.id));
+            const pool = free.length ? free : icons;
+            ws.icon = pool[Math.floor(Math.random() * pool.length)].id;
+          }
+        } catch (e) { /* pack present but unhappy - ship uniconned */ }
+      }
+
+      store.workspaces.push(ws);
       save();
       updateVisibility();
-      log("Created workspace", id, name);
+      log("Created workspace", id, name,
+        ws.icon ? "- icon " + ws.icon : "- no icon pack available");
       return id;
     },
 

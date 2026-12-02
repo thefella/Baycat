@@ -1,16 +1,16 @@
 {
     "toolbarButtonLabel": "Workspaces",
-    "newWorkspace": "New workspace…",
-    "renameCurrent": "Rename current workspace…",
-    "deleteCurrent": "Delete current workspace…",
+    "newWorkspace": "New workspace",
+    "renameCurrent": "Rename current workspace",
+    "deleteCurrent": "Delete current workspace",
     "moveTo": "Move to workspace",
     "deleteConfirmTitle": "Delete workspace",
-    "deleteConfirmMsg": "Are you sure you want to delete “{{name}}”? This cannot be undone.",
+    "deleteConfirmMsg": "Are you sure you want to delete “{{name}}”? All its tabs will be closed. This cannot be undone.",
     "nameTakenTitle": "Workspace already exists",
     "nameTakenMsg": "A workspace named “{{name}}” already exists. Please choose another name.",
     "noOtherWorkspaces": "(No other workspaces)",
     "sidePanelAddTitle": "Add web panel",
-    "sidePanelAddPrompt": "Web address (https://…)",
+    "sidePanelAddPrompt": "Web page URL",
     "sidePanelNamePrompt": "Name",
     "sidePanelRemoveTitle": "Remove web panel",
     "sidePanelRemoveMsg": "Remove “{{name}}” from the sidebar?",
@@ -31,5 +31,6 @@
     "stockPanelBookmarks": "Bookmarks",
     "stockPanelDownloads": "Downloads",
     "stockPanelSyncedTabs": "Synced Tabs",
-    "stockPanelOpenTabs": "Open Tabs"
+    "stockPanelOpenTabs": "Open Tabs",
+    "sidePanelDeleteWorkspace": "Delete workspace"
 }
