@@ -16,7 +16,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.7.5
+// @version        0.7.6
 // ==/UserScript==
 
 (() => {
@@ -549,11 +549,9 @@
   // XUL booleans: setAttribute(x,"true") / removeAttribute(x), never "false".
   const wsMenu = el("menupopup", { id: "baycat-ws-context" });
   const wsChangeIcon = el("menuitem");
-  const wsResetIcon  = el("menuitem");
   const wsSep        = el("menuseparator");
   const wsDelete     = el("menuitem");          // v0.7.5: delete workspace
   wsMenu.appendChild(wsChangeIcon);
-  wsMenu.appendChild(wsResetIcon);
   wsMenu.appendChild(wsSep);
   wsMenu.appendChild(wsDelete);                 // v0.7.5: grouped at foot
   rail.appendChild(wsMenu);
@@ -576,16 +574,10 @@
       "ctxWsId=", ctxWsId,
       "wsFound=", !!ws);
     wsChangeIcon.setAttribute("label", msg("sidePanelChangeIcon"));
-    wsResetIcon.setAttribute("label", msg("sidePanelResetIcon"));
     if (packReady && ws) {
       wsChangeIcon.removeAttribute("disabled");
     } else {
       wsChangeIcon.setAttribute("disabled", "true");
-    }
-    if (packReady && ws && ws.icon) {
-      wsResetIcon.removeAttribute("disabled");
-    } else {
-      wsResetIcon.setAttribute("disabled", "true");
     }
     // v0.7.5: delete is offered for any non-default workspace (the
     // manager refuses to remove the default). Disabled, not hidden,
@@ -619,13 +611,6 @@
         : -1;
       wsPicker.openPopupAtScreen(x, y, false);
     }, 0);
-  });
-
-  wsResetIcon.addEventListener("command", () => {
-    if (!ctxWsId) return;
-    if (BW.setWorkspaceIcon(ctxWsId, null)) {
-      log("Workspace", ctxWsId, "icon reset to default.");
-    }
   });
 
   // v0.7.5 NEW: delete the right-clicked workspace. Reuses the
