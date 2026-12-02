@@ -22,5 +22,6 @@
     "sidePanelBack": "Go back",
     "sidePanelForward": "Go forward",
     "sidePanelReload": "Reload",
-    "sidePanelHome": "Go to panel home"
+    "sidePanelHome": "Go to panel home",
+    "sidePanelInvalidURL": "That doesn't look like a valid web address."
 }
