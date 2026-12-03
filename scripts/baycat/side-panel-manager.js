@@ -16,7 +16,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.7.8
+// @version        0.8.0
 // ==/UserScript==
 
 (() => {
@@ -43,6 +43,8 @@
   const STOCK_PREF     = "baycat.sidePanel.stockPanels";
   const WS_STORE_PREF  = "baycat.workspaces.store";
   const WS_ACTIVE_PREF = "baycat.workspaces.active";
+  const FLOAT_PREF     = "baycat.sidePanel.float";
+  const FWIDTH_PREF    = "baycat.sidePanel.floatWidth";
 
   const ID_RE         = /^[a-z0-9-]{1,32}$/;
   const DEFAULT_WIDTH = 340;
@@ -307,6 +309,13 @@
     hidden: "true",
   });
 
+  // v0.8.0: float-mode edge-drag grip. Abs-positioned by CSS; visible
+  // only while data-float is set on panelBox. Drags adjust the single
+    // shared float width pref - all panels share one size in float mode,
+  // per the uniform-behaviour design.
+  const floatGrip = el("hbox", { id: "baycat-sidepanel-grip" });
+  panelBox.appendChild(floatGrip);
+
   mainBox.appendChild(rail);
   mainBox.appendChild(panelBox);
   mainBox.appendChild(splitter);
@@ -343,11 +352,40 @@
       }
     };
 
+    const floatMode = () => Services.prefs.getBoolPref(FLOAT_PREF, false);
+
     const placeBox = () => {
       const want = desiredOrders();
       applyOrder(rail, want.rail);
       applyOrder(panelBox, want.panelBox);
       applyOrder(splitter, want.splitter);
+
+      if (floatMode()) {
+        const railW = Math.round(rail.getBoundingClientRect().width);
+        if (side() === "start") {
+          panelBox.style.right = "auto";
+          panelBox.style.left  = railW + "px";
+        } else {
+          panelBox.style.left  = "auto";
+          panelBox.style.right = railW + "px";
+        }
+      } else {
+        panelBox.style.left  = "";
+        panelBox.style.right = "";
+      }
+    };
+
+    const applyFloat = () => {
+        const on = floatMode();
+        if (on) panelBox.setAttribute("data-float", "true");
+        else panelBox.removeAttribute("data-float");
+        panelBox.setAttribute("data-side", side());
+        placeBox();
+        if (activeId()) {
+          splitter.hidden = on;
+          const panel = allPanels().find(p => p.id === activeId());
+          if (panel) applyWidth(panel);
+        }
     };
 
     const orderGuard = new MutationObserver(() => placeBox());
@@ -712,9 +750,11 @@
     };
 
     const applyWidth = panel => {
-      const width = Math.min(MAX_WIDTH,
-        Math.max(MIN_WIDTH, panel.width || DEFAULT_WIDTH));
-      panelBox.style.width = width + "px";
+        const width = floatMode()
+          ? Math.min(MAX_WIDTH, Math.max(MIN_WIDTH,
+              Services.prefs.getIntPref(FWIDTH_PREF, DEFAULT_WIDTH)))
+          : Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, panel.width || DEFAULT_WIDTH));
+        panelBox.style.width = width + "px";
     };
 
     const loadInto = (b, panel, url) => {
@@ -899,7 +939,7 @@
       updateTitleFromBrowser(b);
 
       panelBox.hidden = false;
-      splitter.hidden = false;
+      splitter.hidden = floatMode();
       panelBox.setAttribute("data-active-panel", panel.id);
 
       let loaded = false;
@@ -1099,6 +1139,43 @@
         }, 250);
       });
 
+      // ---------------- float grip ----------------
+      floatGrip.addEventListener("mousedown", e => {
+          if (!floatMode()) return;
+          e.preventDefault();
+          try { floatGrip.setPointerCapture(e.pointerId); } catch (err) {}
+
+          const docEl = doc.documentElement;
+          docEl.style.setProperty("user-select", "none");
+          const isStart = side() === "start";
+          const startX = e.clientX;
+          const startW = panelBox.getBoundingClientRect().width;
+          let frameId = null;
+          let pendingW = startW;
+
+          const applyFrame = () => {
+            frameId = null;
+            panelBox.style.width = pendingW + "px";
+          };
+          const move = ev => {
+            const d = ev.clientX - startX;
+            const want = isStart ? startW + d : startW - d;
+            pendingW = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, want));
+            if (frameId === null) frameId = requestAnimationFrame(applyFrame);
+          };
+          const up = () => {
+            doc.removeEventListener("mousemove", move);
+            doc.removeEventListener("mouseup", up);
+            try { floatGrip.releasePointerCapture(e.pointerId); } catch (err) {}
+            docEl.style.removeProperty("user-select");
+            if (frameId !== null) { cancelAnimationFrame(frameId); applyFrame(); }
+            Services.prefs.setIntPref(FWIDTH_PREF,
+              Math.round(panelBox.getBoundingClientRect().width));
+          };
+          doc.addEventListener("mousemove", move);
+          doc.addEventListener("mouseup", up);
+        });
+
       // ---------------- pref observers ----------------
 
       const onPanelPrefChange = () => {
@@ -1126,12 +1203,14 @@
         else buildPanelSection();
       };
 
-      const onSideChange = () => placeBox();
+      const onSideChange  = () => applyFloat();
+      const onFloatChange = () => applyFloat();
 
       Services.prefs.addObserver(DATA_PREF,    onPanelPrefChange);
       Services.prefs.addObserver(ENABLED_PREF, onEnabledChange);
       Services.prefs.addObserver(SIDE_PREF,     onSideChange);
       Services.prefs.addObserver(STOCK_PREF,    onStockPrefChange);
+      Services.prefs.addObserver(FLOAT_PREF,    onFloatChange);
       if (BW) {
         const onWsPref = () => {
           buildWorkspaceSection();
@@ -1197,7 +1276,7 @@
 
       const boot = () => {
         rail.hidden = !enabled();
-        placeBox();
+        applyFloat();
         buildWorkspaceSection();
         buildPanelSection();
         buildBottomSection();
@@ -1212,7 +1291,9 @@
 
         log("Ready.", parsePanels().length, "web panel(s); stock:",
           visibleStock().map(s => s.id).join(",") || "(none)",
-          "; side:", side(), "; workspaces:", BW ? "yes" : "no",
+          "; side:", side(),
+          "; float:", floatMode() ? "on" : "off",
+          "; workspaces:", BW ? "yes" : "no",
           "; icon pack:", pack() ? "yes" : "no",
           "; shim:", shimInstalled ? "installed" : "pending");
       };

@@ -275,10 +275,68 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon > .toolbarbutton-icon {
 
 #contentAreaDownloadsView {
     transition: padding .15s linear;
+
+    #downloadsListBox {
+        border-radius: 0 !important;
+    }
 }
 
 @media (max-width: 500px) {
     #contentAreaDownloadsView {
         padding: 0 !important;
     }
+}
+
+
+
+
+/* v0.8.0: makes #browser the positioning anchor for the float overlay.
+   Watch item: if anything in native content ever looks misplaced, this
+   rule is the suspect - it changes containing blocks for abs-pos
+   descendants, which should only ever make them more local. */
+#browser { position: relative; }
+
+/* Docked float mode: panel leaves layout flow, overlays content. */
+#baycat-sidepanel-box[data-float="true"] {
+  position: absolute;
+  inset-block: 0;
+  z-index: 10;
+}
+
+/* Edge-drag grip: hugs the content-facing edge, so its side flips with
+   the rail. Controlled purely by CSS visibility (no hidden attr, so
+   no UA-sheet conflict). */
+#baycat-sidepanel-grip { display: none; }
+#baycat-sidepanel-box[data-float="true"] #baycat-sidepanel-grip {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  inline-size: 4px;
+  cursor: ew-resize;
+}
+#baycat-sidepanel-box[data-float="true"][data-side="start"] #baycat-sidepanel-grip {
+  inset-inline-end: 0;
+}
+#baycat-sidepanel-box[data-float="true"][data-side="end"] #baycat-sidepanel-grip {
+  inset-inline-start: 0;
+}
+#baycat-sidepanel-box[data-float="true"] #baycat-sidepanel-grip:hover {
+  background-color: rgba(128, 128, 142, 0.15);
+}
+
+/* v0.8.0: float mode needs its own surface - it sits over content, so
+   toolbar colour would look wrong. Mirrors the browser-window/settings
+   background family instead, with toolbar as a last-ditch fallback. */
+#baycat-sidepanel-box[data-float="true"] {
+  background-color: var(--background-color-canvas, var(--card-background-color));
+  box-shadow: 0 0 4px var(--box-shadow-color-darker-layer-2, rgba(0, 0, 0, 0.2));
+}
+
+/* Content-facing edge border - flips with the rail side. The
+   rail-facing edge needs nothing (the rail's own border covers it). */
+#baycat-sidepanel-box[data-float="true"][data-side="start"] {
+  border-inline-end: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
+}
+#baycat-sidepanel-box[data-float="true"][data-side="end"] {
+  border-inline-start: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
