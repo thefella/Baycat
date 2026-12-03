@@ -74,6 +74,7 @@
     "workspace-ui.js",        // 6. depends on the workspace-manager + i18n
     "side-panel-manager.js",  // 7. side panel subsystem manager (web panels);
     "tab-resources.js",       // 8. tab hover preview resources (standalone)
+    "history-expiry.js",      // 9. Places history retention (standalone)
   ];
 
   try {
