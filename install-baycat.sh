@@ -4,12 +4,19 @@
 #
 #   1. fx-autoconfig (MrOtherGuy/fx-autoconfig) program + profile halves.
 #   2. Baycat (thefella/Baycat, fetched from GitHub:
-#        scripts/baycat-loader.uc.js -> <profile>/chrome/JS/
-#        scripts/baycat/*.js         -> <profile>/chrome/JS/baycat/
-#        css/baycat.css              -> <profile>/chrome/CSS/
-#        css/baycat/*.css            -> <profile>/chrome/CSS/baycat/
+#        scripts/baycat-loader.uc.js   -> <profile>/chrome/JS/
+#        scripts/baycat/*.js           -> <profile>/chrome/JS/baycat/
+#                                        (incl. i18n/ subfolder)
+#        css/baycat.css                -> <profile>/chrome/CSS/
+#        css/baycat/*.css              -> <profile>/chrome/CSS/baycat/
+#        img/icons/*.svg               -> <profile>/chrome/resources/baycat/icons/
+#                                        (copied verbatim; served at
+#                                        chrome://userChrome/content/
+#                                        baycat/icons/<name>.svg per
+#                                        icon-pack.js BASE)
 #      and appends ONE @import line for baycat.css into userChrome.css
-#      (idempotent). Subfolders are refreshed wholesale.
+#      (idempotent). No other userChrome.css writes are made. Subfolders
+#      are refreshed wholesale. user.js is intentionally ignored.
 #
 # Platforms:
 #   - macOS:  Firefox.app bundle (Resources inside the bundle).
@@ -41,6 +48,12 @@ SRC_SCRIPTS_DIR="scripts"
 SRC_CSS_DIR="css"
 JS_DIR="baycat"
 CSS_DIR="baycat"
+
+# Workspace icon-pack artwork. Repo keeps it at img/icons for tidiness;
+# it ships verbatim to the fx-autoconfig resources dir where icon-pack.js
+# BASE (chrome://userChrome/content/baycat/icons/) resolves.
+ICON_SRC_DIR="img/icons"
+ICON_DST_DIR="resources/baycat/icons"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -235,7 +248,10 @@ for f in "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" \
         exit 1
     fi
 done
-for d in "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR" "$BC_SRC/$SRC_CSS_DIR/$CSS_DIR"; do
+for d in "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR" \
+         "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR/i18n" \
+         "$BC_SRC/$SRC_CSS_DIR/$CSS_DIR" \
+         "$BC_SRC/$ICON_SRC_DIR"; do
     if [[ ! -d "$d" ]]; then
         echo "ERROR: $BAYCAT_REPO@$BAYCAT_BRANCH does not contain the ${d#$BC_SRC/}/ folder."
         exit 1
@@ -275,6 +291,8 @@ done
 
 # --------------------------------------------------------- 3. Baycat -------
 echo "== Installing Baycat =="
+
+# -- suite scripts ----------------------------------------------------------
 mkdir -p "$CHROME_DIR/JS" "$CHROME_DIR/CSS"
 
 cp "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" "$CHROME_DIR/JS/"
@@ -285,6 +303,7 @@ mkdir -p "$CHROME_DIR/JS/$JS_DIR"
 cp -R "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR/." "$CHROME_DIR/JS/$JS_DIR/"
 echo "  chrome/JS/$JS_DIR/  ($(find "$CHROME_DIR/JS/$JS_DIR" -type f | wc -l | tr -d ' ') files)"
 
+# -- main-window suite css --------------------------------------------------
 cp "$BC_SRC/$SRC_CSS_DIR/baycat.css" "$CHROME_DIR/CSS/"
 echo "  chrome/CSS/baycat.css"
 rm -rf "$CHROME_DIR/CSS/$CSS_DIR"
@@ -292,6 +311,17 @@ mkdir -p "$CHROME_DIR/CSS/$CSS_DIR"
 cp -R "$BC_SRC/$SRC_CSS_DIR/$CSS_DIR/." "$CHROME_DIR/CSS/$CSS_DIR/"
 echo "  chrome/CSS/$CSS_DIR/  ($(find "$CHROME_DIR/CSS/$CSS_DIR" -type f | wc -l | tr -d ' ') files)"
 
+# -- workspace icon-pack artwork (verbatim) ----------------------------------
+# Plain copy, no transformation. Wholesale refresh: icons removed from
+# the repo vanish from the profile. Destination matches icon-pack.js
+# BASE = chrome://userChrome/content/baycat/icons/.
+mkdir -p "$CHROME_DIR/$ICON_DST_DIR"
+rm -rf "$CHROME_DIR/$ICON_DST_DIR"
+mkdir -p "$CHROME_DIR/$ICON_DST_DIR"
+cp -R "$BC_SRC/$ICON_SRC_DIR/." "$CHROME_DIR/$ICON_DST_DIR/"
+echo "  chrome/resources/baycat/icons/  ($(find "$CHROME_DIR/$ICON_DST_DIR" -type f | wc -l | tr -d ' ') svgs)"
+
+# -- userChrome.css import (the ONLY thing we ever write there) -------------
 UC="$CHROME_DIR/userChrome.css"
 [[ -f "$UC" ]] || touch "$UC"
 IMPORT="@import url(\"./CSS/baycat.css\");"
@@ -322,16 +352,20 @@ Done. Remaining manual steps:
        toolkit.legacyUserProfileCustomizations.stylesheets = true
   2. Clear the startup cache: about:support -> "Clear startup cache..."
      and let Firefox restart.
-  3. Verify in the Browser Console that fx-autoconfig's banner appears and
-     [Baycat][Loader] reports the three suite scripts loaded, then
-     "[Baycat][Workspaces] Ready."
-$PLATFORM_NOTE
-Quick test in the Browser Console:
+  3. Verify in the Browser Console:
+       - fx-autoconfig banner, then [Baycat][Loader] reports the suite
+         scripts, [Baycat][Workspaces] and [Baycat][SidePanel] Ready lines.
+       - Right-click a workspace -> Change icon: the picker grid should
+         show the full icon set. Empty/missing icons = the img/icons
+         deploy step failed - re-check the installer output above.
+
+Quick console test:
+  BaycatSidePanels.listStockPanels()
+  BaycatSidePanels.openPanel("history")
   BaycatWorkspaces.createWorkspace("Work")
-  BaycatWorkspaces.switchWorkspace("<id printed above>")
-  - pin a tab in each workspace, switch, and check only the active
-    workspace's pins show; restart Firefox and check attribution survived.
+  - pin a tab, switch workspaces, check attribution, restart, re-check.
 
 Remember: app-side files (config.js) are wiped by Firefox updates - re-run
-this script after every Firefox update.
+this script after every Firefox update. user.js is intentionally ignored
+by the installer; apply it manually for now.
 NEXT

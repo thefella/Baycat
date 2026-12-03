@@ -4,8 +4,7 @@
 //                 v0.2.1: full 60-icon Tabler set, served from
 //                 chrome://userChrome/content/baycat/icons/ (install
 //                 script copies repo img/icons into the profile resources
-//                 folder). Icons use context-stroke (rewritten by the
-//                 installer) so they adapt to the theme. A workspace with
+//                 folder). A workspace with
 //                 no icon or an unknown id falls back to the default
 //                 favicon.
 // @author         Conor
