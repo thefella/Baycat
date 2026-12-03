@@ -16,7 +16,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.7.7
+// @version        0.7.8
 // ==/UserScript==
 
 (() => {
@@ -883,6 +883,17 @@
       const b = getBrowserFor(panel);
       b.hidden = false;
       activeBrowser = b;
+
+      // v0.7.8: stock panels carry only reload + close in the header.
+      // Back/forward are dead weight on chrome-kind pages (almost no
+      // in-panel history accumulates) and home would just reload the
+      // same URL. Web panels keep the full nav set. The native hidden
+      // attribute (not CSS) keeps the hidden buttons unfocusable and
+      // out of the dim poller's effective targets.
+      const isChrome = panel.kind === "chrome";
+      btnBack.hidden    = isChrome;
+      btnForward.hidden = isChrome;
+      btnHome.hidden    = isChrome;
 
       applyWidth(panel);
       updateTitleFromBrowser(b);
