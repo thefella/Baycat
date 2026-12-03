@@ -31,7 +31,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.0
+// @version        0.2.1
 // ==/UserScript==
 
 /*
@@ -73,6 +73,7 @@
     "icon-pack.js",           // 5. defines icons
     "workspace-ui.js",        // 6. depends on the workspace-manager + i18n
     "side-panel-manager.js",  // 7. side panel subsystem manager (web panels);
+    "tab-resources.js",       // 8. tab hover preview resources (standalone)
   ];
 
   try {

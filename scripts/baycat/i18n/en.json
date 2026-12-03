@@ -16,12 +16,12 @@
     "sidePanelRemoveMsg": "Remove “{{name}}” from the sidebar?",
     "sidePanelExtensions": "Extensions",
     "sidePanelSettings": "Settings",
-    "sidePanelMoveLeft": "Move to left",
-    "sidePanelMoveRight": "Move to right",
+    "sidePanelMoveLeft": "Move sidepanels to the left",
+    "sidePanelMoveRight": "Move sidepanels to the right",
     "sidePanelClose": "Close panel",
-    "sidePanelBack": "Go back",
-    "sidePanelForward": "Go forward",
-    "sidePanelReload": "Reload",
+    "sidePanelBack": "Go backwards one page",
+    "sidePanelForward": "Go forwards one page",
+    "sidePanelReload": "Reload current panel",
     "sidePanelHome": "Go to panel home",
     "sidePanelInvalidURL": "That doesn't look like a valid web address.",
     "sidePanelChangeIcon": "Change icon",
@@ -33,8 +33,8 @@
     "stockPanelOpenTabs": "Open Tabs",
     "sidePanelDeleteWorkspace": "Delete workspace",
     "sidePanelRenameWorkspace": "Rename workspace",
-    "sidePanelNamePrompt": "Name",
     "sidePanelMoveUp": "Move up",
     "sidePanelMoveDown": "Move down",
-    "sidePanelFloatOverPage": "Float panel over the page"
+    "sidePanelFloatOverPage": "Float panels over the page",
+    "tabResourcesMeasuring": "Measuring resources…"
 }
