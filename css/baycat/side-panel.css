@@ -272,3 +272,13 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon > .toolbarbutton-icon {
     display: initial;
     width: 60%;
 }
+
+#contentAreaDownloadsView {
+    transition: padding .15s linear;
+}
+
+@media (max-width: 500px) {
+    #contentAreaDownloadsView {
+        padding: 0 !important;
+    }
+}

@@ -10,6 +10,7 @@
 //! ---- Baycat Specific --------------------------------------
 // user_pref("sidebar.updatedBookmarks.enabled", true); // Needed for Baycat side panel Bookmarks
 // user_pref("sidebar.openTabsPanel.enabled", true); // Needed for Baycat side panel Open Tabs
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true); // Needed for userChrome.css
 user_pref("sidebar.position_start", false); // Move the native Firefox sidebar to the right
 user_pref("baycat.sidePanel.stockPanels", "bookmarks,history,downloads"); // bookmarks,history,downloads,syncedtabs,opentabs
 
