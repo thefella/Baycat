@@ -35,5 +35,6 @@
     "sidePanelRenameWorkspace": "Rename workspace",
     "sidePanelNamePrompt": "Name",
     "sidePanelMoveUp": "Move up",
-    "sidePanelMoveDown": "Move down"
+    "sidePanelMoveDown": "Move down",
+    "sidePanelFloatOverPage": "Float panel over the page"
 }

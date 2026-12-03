@@ -1084,15 +1084,25 @@
       // ---------------- context menus ----------------
 
       const railMenu = el("menupopup", { id: "baycat-rail-context" });
-      const moveItem = el("menuitem");
-      railMenu.appendChild(moveItem);
-      rail.appendChild(railMenu);
-      railMenu.addEventListener("popupshowing", () => {
-        moveItem.setAttribute("label",
-          side() === "end" ? msg("sidePanelMoveLeft") : msg("sidePanelMoveRight"));
-      });
-      moveItem.addEventListener("command", () => {
-        Services.prefs.setStringPref(SIDE_PREF, side() === "end" ? "start" : "end");
+        const moveItem = el("menuitem");
+        const railSep   = el("menuseparator");
+        const floatItem = el("menuitem", { type: "checkbox" });
+        railMenu.appendChild(moveItem);
+        railMenu.appendChild(railSep);
+        railMenu.appendChild(floatItem);
+        rail.appendChild(railMenu);
+        railMenu.addEventListener("popupshowing", () => {
+          moveItem.setAttribute("label",
+            side() === "end" ? msg("sidePanelMoveLeft") : msg("sidePanelMoveRight"));
+          floatItem.setAttribute("label", msg("sidePanelFloatOverPage"));
+          if (floatMode()) floatItem.setAttribute("checked", "true");
+          else floatItem.removeAttribute("checked");
+        });
+        moveItem.addEventListener("command", () => {
+          Services.prefs.setStringPref(SIDE_PREF, side() === "end" ? "start" : "end");
+        });
+        floatItem.addEventListener("command", () => {
+          Services.prefs.setBoolPref(FLOAT_PREF, !floatMode());
       });
 
       const panelMenu = el("menupopup", { id: "baycat-webpanel-context" });
