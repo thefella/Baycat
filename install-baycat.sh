@@ -188,11 +188,14 @@ pick_profile() {
         done < <(grep -E '^Path=' "$PROFILES_INI" | cut -d= -f2- | sed 's|^/||')
     fi
 
-    for p in "${paths[@]:-}"; do
-        [[ "$p" == *.default-* ]] && { PROFILE_DIR="$DATA_DIR/$p"; return; }
-    done
+    # Exactly one profile? Use it, whatever it's named.
+    if (( ${#paths[@]} == 1 )); then
+        PROFILE_DIR="$DATA_DIR/${paths[0]}"
+        return
+    fi
 
-    if [[ -t 0 && ${#paths[@]} -gt 0 ]]; then
+    # Multiple profiles: never guess - ask, even if one is "default"-named.
+    if [[ -t 0 && ${#paths[@]} -gt 1 ]]; then
         echo
         echo "Multiple Firefox profiles found - pick one:"
         local i=1
@@ -200,10 +203,9 @@ pick_profile() {
             echo "  [$i] $p"
             ((i++))
         done
-        printf "Choice [%d]: " "${#paths[@]}"
+        printf "Choice: "
         local choice
         read -r choice || choice=""
-        if [[ -z "$choice" ]]; then choice="${#paths[@]}"; fi
         if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 1 && choice <= ${#paths[@]} )); then
             PROFILE_DIR="$DATA_DIR/${paths[$((choice-1))]}"
             return
@@ -212,7 +214,13 @@ pick_profile() {
         exit 1
     fi
 
-    echo "ERROR: Could not determine a Firefox profile."
+    if (( ${#paths[@]} == 0 )); then
+        echo "ERROR: No Firefox profiles found."
+        echo "  Make sure you run Firefox at least once before installing Baycat"
+        echo "  (a profile must exist for the chrome files to install into)."
+    else
+        echo "ERROR: ${#paths[@]} profiles found."
+    fi
     echo "Pass one explicitly, e.g.:  $0 \"$APP_RES_DIR\" <profile-name-or-path>"
     echo "Available candidates:"
     for p in "${paths[@]:-none}"; do echo "  $p"; done
