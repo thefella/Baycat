@@ -14,6 +14,10 @@
 #                                        chrome://userChrome/content/
 #                                        baycat/icons/<name>.svg per
 #                                        icon-pack.js BASE)
+#        prefs/baycat.cfg              -> merged into <app>/config.js by
+#                                        concatenation (upstream boot stanza
+#                                        first, Baycat hardening appended
+#                                        after; upstream stays byte-for-byte)
 #      and appends ONE @import line for baycat.css into userChrome.css
 #      (idempotent). No other userChrome.css writes are made. Subfolders
 #      are refreshed wholesale. user.js is intentionally ignored.
@@ -54,6 +58,10 @@ CSS_DIR="baycat"
 # BASE (chrome://userChrome/content/baycat/icons/) resolves.
 ICON_SRC_DIR="img/icons"
 ICON_DST_DIR="resources/baycat/icons"
+
+# Hardening defaults: appended to the autoconfig config.js by concatenation
+# (never spliced), so upstream fx-autoconfig changes flow through untouched.
+CFG_SRC="prefs/baycat.cfg"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -242,7 +250,8 @@ echo
 
 # ------------------------------------------------------- repo sanity -------
 for f in "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" \
-         "$BC_SRC/$SRC_CSS_DIR/baycat.css"; do
+         "$BC_SRC/$SRC_CSS_DIR/baycat.css" \
+         "$BC_SRC/$CFG_SRC"; do
     if [[ ! -f "$f" ]]; then
         echo "ERROR: $BAYCAT_REPO@$BAYCAT_BRANCH does not contain: ${f#$BC_SRC/}"
         exit 1
@@ -266,9 +275,14 @@ if [[ -f "$APP_RES_DIR/config.js" ]]; then
     cp "$APP_RES_DIR/config.js" "$BK"
     echo "  backed up existing config.js -> $(basename "$BK")"
 fi
-cp "$FX_SRC/program/config.js"                     "$APP_RES_DIR/config.js"
+# config.js = upstream boot stanza + Baycat hardening, by plain
+# concatenation. NEVER splice into the upstream file: any upstream
+# restructure must flow through untouched. Our fragment's first line is
+# real content - the autoconfig skip-line is upstream's line 1 and stays
+# first after the merge.
+cat "$FX_SRC/program/config.js" "$BC_SRC/$CFG_SRC" > "$APP_RES_DIR/config.js"
 cp "$FX_SRC/program/defaults/pref/config-prefs.js" "$APP_RES_DIR/defaults/pref/config-prefs.js"
-echo "  $APP_RES_DIR/config.js"
+echo "  $APP_RES_DIR/config.js  (+ baycat.cfg hardening appended)"
 echo "  $APP_RES_DIR/defaults/pref/config-prefs.js"
 echo
 
@@ -348,8 +362,11 @@ fi
 cat <<NEXT
 Done. Remaining manual steps:
 
-  1. In about:config, set:
-       toolkit.legacyUserProfileCustomizations.stylesheets = true
+  1. Verify the hardening defaults landed (they ride config.js as
+     defaults, so no "modified" flag appears):
+       about:config -> browser.ai.control.default should read "blocked"
+     toolkit.legacyUserProfileCustomizations.stylesheets now defaults
+     to true - nothing to set manually.
   2. Clear the startup cache: about:support -> "Clear startup cache..."
      and let Firefox restart.
   3. Verify in the Browser Console:
