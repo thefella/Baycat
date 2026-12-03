@@ -1,1 +1,3 @@
+*.cfg linguist-detectable=false
+*.cfg linguist-documentation=false
 *.cfg linguist-language=JavaScript
