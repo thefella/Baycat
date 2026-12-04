@@ -1,31 +1,11 @@
 // ==UserScript==
 // @name           Baycat History Expiry
-// @description    Prunes Places history older than the retention period
-//                 in baycat.history.retention (int pref): >0 keep that many
-//                 days; 0 session only (everything from before this
-//                 session, cutoff re-anchored to "now" whenever the pref
-//                 is written); -1 forever (script idle, default).
-//                 Prunes via PlacesUtils.history.removeVisitsByFilter()
-//                 with a { beginDate, endDate } DATE filter - the same
-//                 supported API Firefox's own expiration uses, so
-//                 bookmarked/pinned pages survive and orphan pages,
-//                 annotations and frecency are cleaned up properly.
-//                 PORT NOTE (from Floorp Tweaks v1.0.1): removeVisitsByFilter
-//                 validates filter keys and REJECTS { beginTime, endTime }
-//                 as an empty filter (verified: History.sys.mjs throws
-//                 "Expected a non-empty filter"). Date objects only.
-//                 Runs on startup (deferred past session restore), then
-//                 hourly; a pref change prunes immediately. Changing the
-//                 pref in ANY way also re-anchors the session-only cutoff
-//                 to now - inherited Floorp semantics: the observer fires
-//                 on every write, so an unchanged-value rewrite still
-//                 moves a session-only cutoff. The settings pane must
-//                 account for this (only write on actual selection
-//                 changes).
+// @description    Prunes browsing history older than the retention
+//                 period set in baycat.history.retention.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {

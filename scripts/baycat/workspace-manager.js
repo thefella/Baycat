@@ -1,46 +1,15 @@
 // ==UserScript==
 // @name           Baycat Workspaces
-// @description    Workspace registry, per-tab attribution (baycat-workspace-id),
-//                 visibility filtering on the native Nova tab strip, and
-//                 session persistence via SessionStore custom tab values
-//                 (setCustomTabValue -> extData). Normal tabs of foreign
-//                 workspaces are hidden with gBrowser.hideTab/showTab; pinned
-//                 tabs are NEVER pinned/unpinned or hidden natively - foreign
-//                 pins get the baycat-workspace-hidden attribute and are
-//                 hidden by CSS (workspaces.css). Selection always stays
-//                 inside the active workspace.
-//
-//                 Sequencing rules learned from Nova's strip machinery
-//                 (both guards fail SILENTLY, so ordering is load-bearing):
-//                   - hideTab refuses to hide a tab when it is the window's
-//                     only visible tab -> updateVisibility SHOWS first,
-//                     then HIDES.
-//                   - hideTab refuses to hide the currently SELECTED tab ->
-//                     switchWorkspace (and moveTabToWorkspace) fix selection
-//                     BEFORE running the visibility pass.
-//
-//                 v0.1.2: deleteWorkspace now DELETES the workspace's tabs
-//                 (closed via gBrowser.removeTabs, pins included) instead
-//                 of relocating them. Deleting the workspace that owns
-//                 every tab in the window first opens a fallback tab in
-//                 the default workspace so the window stays alive. The
-//                 close keep-alive is disarmed for the bulk removal -
-//                 those closes are intentional, not accidents to defend
-//                 against.
-//                 v0.1.3: isNameTaken(name, exceptId) exposes the
-//                 workspace-name uniqueness rule (case-insensitive) so all
-//                 callers - UI now, side panel later - share one definition.
-//                 The API itself does not reject duplicate names; callers
-//                 decide how to enforce (the UI re-prompts).
-//                 v0.1.4: setWorkspaceIcon(id, iconId) stores an optional
-//                 `icon` field per workspace (a BaycatIconPack registry id;
-//                 null resets to the default glyph). Validated against the
-//                 pack when it is loaded; stored as-is otherwise so the
-//                 manager never hard-depends on the pack.
+// @description    Workspace registry, per-tab attribution, tab strip
+//                 visibility filtering, and session persistence. Normal
+//                 tabs are hidden natively; pinned tabs are only ever
+//                 CSS-hidden, never pinned/unpinned natively. Selection
+//                 always stays inside the active workspace. See
+//                 CHANGELOG.md for history and rationale.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.6
+// @version        0.1.7
 // ==/UserScript==
 
 (() => {

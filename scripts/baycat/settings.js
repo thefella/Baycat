@@ -1,64 +1,16 @@
 // ==UserScript==
 // @name           Baycat Settings Pane
-// @description    "Baycat" pane in about:preferences, following the
-//                 ARCHITECTURE OF THIS TREE (setting-pane is a Lit-owned
-//                 element that renders its own template and REPLACES any
-//                 imperative children - verified in setting-pane.mjs; the
-//                 Floorp-era build-children-inside-a-setting-pane recipe
-//                 is obsolete here).
-//                 Pattern (per native config/firefoxLabs.mjs, the
-//                 in-tree imperative escape hatch):
-//                   1. SettingGroupManager.registerGroup(minimal,
-//                      hidden) so the group renders nothing natively.
-//                   2. SettingPaneManager.registerPane(paneBaycat,
-//                      {groupIds, iconSrc}) - creates the setting-pane
-//                      element, appends it to #mainPrefPane, and calls
-//                      register_module with BOTH category registries,
-//                      so gotoPref routes natively. No l10nId: verified
-//                 optional in setting-pane.mjs (the template stamps
-//                 data-l10n-id unconditionally, so a missing one just
-//                 renders no attribute), and the heading is set
-//                 imperatively - no Fluent is used anywhere (v0.2.6).
-//                   3. Await pane.updateComplete (first Lit render), set
-//                      the page heading through moz-page-header's own
-//                      public property, then populate the pane's
-//                      section with moz-card / moz-fieldset /
-//                      moz-checkbox / select rows.
-//                   4. Nav button: clone a stock moz-page-nav-button,
-//                      inserted before the <hr> (i.e. after the last
-//                      primary pane button, ahead of the secondary
-//                      group). Installed LAST, after registration.
-//                 HEADING RULE (v0.2.4): moz-page-header.heading is set
-//                 imperatively from BaycatI18n after first render. If
-//                 i18n ever fails, msg() degrades to raw keys - a blank
-//                 or "settingsPaneName" heading is a diagnostic, not a
-//                 bug.
-//                 ICON RULE (v0.2.5): the wrench is Mozilla's own
-//                 control-center wrench, embedded VERBATIM as a data
-//                 URI with its single styling attribute
-//                 fill="context-fill" - the native context-properties
-//                 idiom, so the icon inherits hover/selected/light-dark
-//                 states like stock icons. Never set literal colours
-//                 inside an SVG destined for -moz-context-properties.
-//                 MODULE INSTANCE RULE (v0.2.3): the managers are taken
-//                 from the prefs window's own globals
-//                 (win.SettingPaneManager / win.SettingGroupManager).
-//                 IDEMPOTENCY RULE (v0.2.2): the "already injected"
-//                 early-return guard tests COMPLETION (nav button
-//                 present), never an intermediate artifact; each step
-//                 carries its own guard so retries are safe.
-//                 Row labels/descriptions come from BaycatI18n subloaded
-//                 into the prefs window. The History select
-//                 change-guards its write because history-expiry.js
-//                 re-anchors the session-only cutoff on ANY pref write.
-//                 Built-in panel checkboxes write the CSV as a full
-//                 ordered list; the default set clears the pref. No
-//                 inline styles: one injected document stylesheet
-//                 (userChrome.css does not reach about:preferences).
+// @description    Adds a "Baycat" pane to about:preferences hosting the
+//                 suite's prefs (side panel cluster, tab hover
+//                 resources, history retention). Registers through the
+//                 page's own SettingPaneManager/SettingGroupManager,
+//                 populates native moz-card/moz-fieldset rows from
+//                 BaycatI18n, and installs a nav button in the rail.
+//                 See CHANGELOG.md for history and rationale.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.6
+// @version        0.2.7
 // ==/UserScript==
 
 (() => {
@@ -132,19 +84,10 @@
       ] },
   ];
 
-  // Native wrench, embedded VERBATIM from
-  // browser/themes/shared/controlcenter/wrench.svg (Mozilla-authored
-  // path, fill="context-fill"). The context-fill paint keyword is the
-  // native idiom: the consuming surface's -moz-context-properties grant
-  // (nav button: fill; page header: fill+stroke - both currentColor)
-  // substitutes the fill, so the icon inherits hover/selected/light-dark
-  // states exactly like stock icons. Data-URI rather than the chrome://
-  // URL because the URL failed to resolve in prefs (cause unverified -
-  // jar.inc.mn lists it, so theme aliasing/skin-package access from the
-  // prefs document is suspected), while data-URI rendering is proven in
-  // both consumers. Never set literal fill/stroke inside the SVG - that
-  // pins it to <img>-default black and opts it out of theming (the
-  // v0.2.4 bug).
+  // Mozilla's control-center wrench, embedded verbatim. Its only
+  // styling is fill="context-fill": the consuming surface's
+  // -moz-context-properties grant paints it, so it themes like stock
+  // icons. Never add literal fill/stroke inside an SVG used this way.
   const ICON =
     "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
       '<svg width="16" height="16" viewBox="0 0 16 16" ' +
@@ -173,8 +116,8 @@
 
   // ---------------- i18n ----------------
 
-  // Row strings come from BaycatI18n subloaded into the prefs window.
-  // If i18n fails to load, msg() returns raw keys - visible, not silent.
+  // The prefs document has no BaycatI18n: subload i18n.js into its
+  // window. On failure msg() returns raw keys - visible, not silent.
   const ensureI18n = async win => {
     try {
       Services.scriptloader.loadSubScript(BASE_URL + "i18n.js", win);
@@ -207,6 +150,9 @@
 
   // ---------------- stock panel CSV ----------------
 
+  // The CSV pref stores a full ordered list; the default set is stored
+  // as an absent/empty pref (defaults semantics stay with the pref
+  // reader in side-panel-manager.js).
   const stockList = () => {
     let raw = [];
     try {
@@ -229,6 +175,8 @@
 
   // ---------------- stylesheet (document-level, not inline) ----------------
 
+  // userChrome.css cannot reach about:preferences; one injected
+  // document stylesheet is the sanctioned vehicle. Never per-element.
   const PANE_CSS = `
 .baycat-pref-blurb {
   color: var(--in-content-deemphasized-text, graytext);
@@ -278,8 +226,8 @@
       cb.appendChild(d);
     }
 
-    // moz-controls may deliver both change and command; writing the same
-    // value twice is harmless.
+    // moz-controls may deliver both change and command; the duplicate
+    // write is the same value, so it's harmless.
     const onToggle = () => setVal(item.pref, cb.checked, item.kind);
     cb.addEventListener("change", onToggle);
     cb.addEventListener("command", onToggle);
@@ -326,8 +274,8 @@
       if (item.kind === "int") {
         const num = parseInt(sel.value, 10);
         if (Number.isNaN(num)) return;
-        // History re-anchors its session cutoff on ANY write; only
-        // genuine value changes may reach the pref (v0.1.1 notes).
+        // History re-anchors its session cutoff on ANY pref write:
+        // only genuine value changes may reach the pref.
         setVal(item.pref, num, item.kind);
       } else {
         setVal(item.pref, sel.value, item.kind);
@@ -374,9 +322,9 @@
 
   // ---------------- pane population ----------------
 
-  // CALLED ONLY AFTER the pane's first Lit render (updateComplete) -
-  // appending before that would be wiped by the template. Guarded by a
-  // marker so a retry cannot duplicate cards.
+  // Only called after the pane's first Lit render: the setting-pane
+  // template replaces any children appended earlier. Marker prevents
+  // duplicate cards across retries.
   const populatePane = (pane, doc, msg) => {
     if (pane.hasAttribute("data-baycat-populated")) return;
     const section = pane.querySelector(":scope > section") || pane;
@@ -443,14 +391,11 @@
 
   // ---------------- nav button ----------------
 
-  // Installed LAST (after registration): a visible button wired to an
-  // unregistered category makes the native router throw on click.
-  // Placement: immediately before the <hr> that MozPageNav renders
-  // between the primary nav group and the secondary nav group - i.e.
-  // after the last primary pane button, ahead of the support links.
-  // Anchoring on the <hr> rather than a sibling button keeps the
-  // position stable across upstream pane additions/reorderings.
-  // Fallback if no <hr> is present: append after the last pane button.
+  // Must install only after registration succeeds: a visible button
+  // wired to an unregistered category throws in gotoPref. Inserted
+  // before MozPageNav's <hr> (after the last primary pane button);
+  // the <hr> anchor survives upstream pane reorderings. Fallback:
+  // after the last pane button.
   const installNavButton = doc => {
     if (doc.getElementById(NAV_ID)) return true;
     const model = [...doc.querySelectorAll("moz-page-nav-button")]
@@ -489,9 +434,9 @@
   const inject = async (win, attempt = 0) => {
     const doc = win.document;
 
-    // COMPLETION guard: the nav button is the final artifact. Testing
-    // anything created mid-injection (e.g. the setting-pane element)
-    // would short-circuit retries before the button ever lands.
+    // Completion guard: the nav button is the final artifact. Guarding
+    // on anything created mid-injection lets retries short-circuit
+    // before the button lands.
     if (doc.getElementById(NAV_ID)) {
       log("Settings pane already present.");
       return;
@@ -500,9 +445,9 @@
     win.__baycatPaneBusy = true;
 
     try {
-      // MODULE INSTANCE RULE: take the managers from the prefs window's
-      // own globals - the page's own module instances, with their bare
-      // document/window references already bound to the prefs document.
+      // The managers must be the prefs window's OWN instances: any
+      // other module instance is bound to the wrong document and its
+      // registerPane dies before register_module runs.
       const managers = win.SettingPaneManager;
       const groups   = win.SettingGroupManager;
       if (!managers?._data || !managers?.registerPane ||
@@ -520,7 +465,6 @@
       ensureStylesheet(doc);
       const msg = await ensureI18n(win);
 
-      // ---- declarative registration FIRST ----
       if (!groups.has(GROUP_ID)) {
         groups.registerGroup(GROUP_ID, {
           items: [],
@@ -534,7 +478,7 @@
             iconSrc: ICON,
           });
         } catch (e) {
-          // A failed registration must NOT leave a nav button behind.
+          // A failed registration must not leave a nav button behind.
           log("registerPane failed; aborting injection:", e);
           return;
         }
@@ -547,14 +491,11 @@
         return;
       }
 
-      // First render happens on init(); wait for Lit to finish, THEN
-      // populate - content added earlier is replaced by the template.
       try { pane.init(); } catch (e) { log("pane.init threw:", e); }
       await pane.updateComplete;
 
-      // HEADING RULE: set the heading through the component's own
-      // public Lit property, sourced from BaycatI18n. This is the only
-      // source of the pane title (no Fluent, v0.2.6).
+      // The heading is set through moz-page-header's own property -
+      // no Fluent; this is the pane title's only source.
       try {
         const header = pane.pageHeaderEl;
         if (header && !header.heading) {
@@ -567,7 +508,6 @@
 
       populatePane(pane, doc, msg);
 
-      // ---- nav button LAST ----
       if (!installNavButton(doc)) {
         if (attempt < WAIT_MAX) {
           win.setTimeout(() => inject(win, attempt + 1), WAIT_MS);
@@ -577,7 +517,7 @@
         return;
       }
 
-      // Deep link: delegate to the native router.
+      // Deep links delegate to the native router; we only initiate.
       win.addEventListener("hashchange", () => {
         if (win.closed) return;
         if (win.location.hash === "#baycat") {
@@ -596,7 +536,6 @@
         }, DL_DELAY);
       }
 
-      // Live mirror of all watched prefs; removed on prefs-window close.
       const watch = [...PREFS.map(p => p.pref), STOCK_PREF];
       const observers = watch.map(name => {
         const fn = () => refreshStamped(doc, msg);
@@ -609,11 +548,8 @@
         }
       }, { once: true });
 
-      log("Settings pane injected OK (declarative registration, labs pattern).");
+      log("Settings pane injected OK.");
     } catch (e) {
-      // No silent failures: every injection error is visible in the
-      // Browser Console, and no nav button was installed before this
-      // point that could route to an unregistered category.
       log("Injection failed:", e);
     } finally {
       win.__baycatPaneBusy = false;

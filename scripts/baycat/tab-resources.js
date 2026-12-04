@@ -1,29 +1,11 @@
 // ==UserScript==
 // @name           Baycat Tab Resources
-// @description    Per-tab resource usage in the native tab hover preview
-//                 panel (#tab-preview-panel). A background sampler calls
-//                 ChromeUtils.requestProcInfo() every 3s (the privileged
-//                 API behind about:processes), keeping a rolling
-//                 pid -> {memory, CPU%} map so hover readouts are instant.
-//                 CPU% derives from cumulative cpuTime deltas between
-//                 consecutive samples, wall-clock normalised; figures are
-//                 PER PROCESS - tabs sharing a content process share a
-//                 row. cpuTime is treated as NANOSECONDS: this matches
-//                 aboutProcesses.js (which normalises by deltaT in ns)
-//                 and was verified empirically on this build - a µs
-//                 reading implied a ~10-core burn on an idle tab. The
-//                 readout row is appended to the panel after the native
-//                 .tab-preview-pid-activeness debug row and populated on
-//                 the panel's own TabPreviewUpdated event, re-deriving
-//                 the hovered tab from panel.anchorNode each time. The
-//                 panel stays open while the sampler ticks, so the line
-//                 updates live. Pid-less (unloaded) tabs show no row.
-//                 Gated by baycat.tabResources.enabled (default false);
-//                 when disabled the sampler does not run at all.
+// @description    Per-tab memory and CPU readout in the native tab
+//                 hover preview panel.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
