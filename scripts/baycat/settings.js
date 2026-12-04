@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.7
+// @version        0.3.0
 // ==/UserScript==
 
 (() => {
@@ -25,7 +25,6 @@
   const GROUP_ID   = "baycatContent";  // minimal hidden group
   const CATEGORY   = "paneBaycat";     // internal name (register_module key)
   const NAV_ID     = "category-baycat";
-  const STYLE_ID   = "baycat-prefs-style";
   const BASE_URL   = "chrome://userscripts/content/baycat/";
   const HTML_NS    = "http://www.w3.org/1999/xhtml";
 
@@ -173,121 +172,73 @@
     log(STOCK_PREF, "->", next.join(",") || "(defaults)");
   };
 
-  // ---------------- stylesheet (document-level, not inline) ----------------
-
-  // userChrome.css cannot reach about:preferences; one injected
-  // document stylesheet is the sanctioned vehicle. Never per-element.
-  const PANE_CSS = `
-.baycat-pref-blurb {
-  color: var(--in-content-deemphasized-text, graytext);
-}
-.baycat-select-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-}
-.baycat-select-text {
-  flex: 1;
-}
-.baycat-select-label {
-  font-weight: 500;
-}
-.baycat-select-desc {
-  color: var(--in-content-deemphasized-text, graytext);
-  font-size: 0.9em;
-  margin-top: 0.4em;
-}
-`;
-
-  const ensureStylesheet = doc => {
-    if (doc.getElementById(STYLE_ID)) return;
-    const style = doc.createElementNS(HTML_NS, "style");
-    style.id = STYLE_ID;
-    style.textContent = PANE_CSS;
-    (doc.head || doc.documentElement).appendChild(style);
-  };
-
   // ---------------- row builders ----------------
 
   const buildCheckboxRow = (doc, item, msg) => {
-    const sc = doc.createElementNS(HTML_NS, "setting-control");
+      const sc = doc.createElementNS(HTML_NS, "setting-control");
 
-    const cb = doc.createElementNS(HTML_NS, "moz-checkbox");
-    cb.setAttribute("data-baycat-pref", item.pref);
-    cb.setAttribute("label", msg(item.labelKey));
-    cb.checked = getVal(item.pref, item.def, item.kind);
+      const cb = doc.createElementNS(HTML_NS, "moz-checkbox");
+      cb.setAttribute("data-baycat-pref", item.pref);
+      cb.setAttribute("label", msg(item.labelKey));
+      cb.checked = getVal(item.pref, item.def, item.kind);
 
-    if (item.descKey) {
-      const d = doc.createElementNS(HTML_NS, "div");
-      d.slot = "description";
-      d.className = "baycat-pref-blurb";
-      d.textContent = msg(item.descKey);
-      cb.appendChild(d);
-    }
+      if (item.descKey) {
+        const d = doc.createElementNS(HTML_NS, "div");
+        d.slot = "description";
+        d.className = "description text-deemphasized";
+        d.textContent = msg(item.descKey);
+        cb.appendChild(d);
+      }
 
-    // moz-controls may deliver both change and command; the duplicate
-    // write is the same value, so it's harmless.
-    const onToggle = () => setVal(item.pref, cb.checked, item.kind);
-    cb.addEventListener("change", onToggle);
-    cb.addEventListener("command", onToggle);
+      // moz-controls may deliver both change and command; the duplicate
+      // write is the same value, so it's harmless.
+      const onToggle = () => setVal(item.pref, cb.checked, item.kind);
+      cb.addEventListener("change", onToggle);
+      cb.addEventListener("command", onToggle);
 
-    sc.appendChild(cb);
-    return sc;
+      sc.appendChild(cb);
+      return sc;
   };
 
   const buildSelectRow = (doc, item, msg) => {
-    const sc = doc.createElementNS(HTML_NS, "setting-control");
+      const sel = doc.createElementNS(HTML_NS, "moz-select");
+      sel.setAttribute("data-baycat-pref", item.pref);
+      sel.setAttribute("label", msg(item.labelKey));
 
-    const wrap = doc.createElementNS(HTML_NS, "div");
-    wrap.className = "baycat-select-row";
-
-    const text = doc.createElementNS(HTML_NS, "div");
-    text.className = "baycat-select-text";
-
-    const label = doc.createElementNS(HTML_NS, "div");
-    label.className = "baycat-select-label";
-    label.textContent = msg(item.labelKey);
-    text.appendChild(label);
-
-    if (item.descKey) {
-      const d = doc.createElementNS(HTML_NS, "div");
-      d.className = "baycat-select-desc";
-      d.textContent = msg(item.descKey);
-      text.appendChild(d);
-    }
-
-    const sel = doc.createElementNS(HTML_NS, "select");
-    sel.setAttribute("data-baycat-pref", item.pref);
-    for (const opt of item.options || []) {
-      const o = doc.createElementNS(HTML_NS, "option");
-      o.setAttribute("value", String(opt.value));
-      o.textContent = msg(opt.labelKey);
-      sel.appendChild(o);
-    }
-    sel.value = String(getVal(item.pref, item.def, item.kind));
-
-    sel.addEventListener("change", () => {
-      const current = String(getVal(item.pref, item.def, item.kind));
-      if (sel.value === current) return; // no-op write guard
-
-      if (item.kind === "int") {
-        const num = parseInt(sel.value, 10);
-        if (Number.isNaN(num)) return;
-        // History re-anchors its session cutoff on ANY pref write:
-        // only genuine value changes may reach the pref.
-        setVal(item.pref, num, item.kind);
-      } else {
-        setVal(item.pref, sel.value, item.kind);
+      for (const opt of item.options || []) {
+        const o = doc.createElementNS(HTML_NS, "moz-option");
+        o.setAttribute("label", msg(opt.labelKey));
+        o.value = String(opt.value);
+        sel.appendChild(o);
       }
-      log(item.pref, "->", sel.value);
-    });
 
-    wrap.appendChild(text);
-    wrap.appendChild(sel);
-    sc.appendChild(wrap);
-    return sc;
-  };
+      if (item.descKey) {
+        const d = doc.createElementNS(HTML_NS, "div");
+        d.slot = "description";
+        d.textContent = msg(item.descKey);
+        sel.appendChild(d);
+      }
+
+      sel.value = String(getVal(item.pref, item.def, item.kind));
+
+      sel.addEventListener("change", () => {
+        const current = String(getVal(item.pref, item.def, item.kind));
+        if (sel.value === current) return; // no-op write guard
+
+        if (item.kind === "int") {
+          const num = parseInt(sel.value, 10);
+          if (Number.isNaN(num)) return;
+          // History re-anchors its session cutoff on ANY pref write:
+          // only genuine value changes may reach the pref.
+          setVal(item.pref, num, item.kind);
+        } else {
+          setVal(item.pref, sel.value, item.kind);
+        }
+        log(item.pref, "->", sel.value);
+      });
+
+      return sel;
+    };
 
   const buildRow = (doc, item, msg) =>
     (item.kind === "int" || item.kind === "select-string")
@@ -462,7 +413,6 @@
         return;
       }
 
-      ensureStylesheet(doc);
       const msg = await ensureI18n(win);
 
       if (!groups.has(GROUP_ID)) {

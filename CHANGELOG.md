@@ -68,6 +68,24 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.3.0 — Fully native rows; all custom CSS deleted
+- buildSelectRow rebuilt as a bare moz-select (label attribute,
+  moz-option children, description via the shared "description"
+  slot) — the same imperative idiom config/firefoxLabs.mjs uses for
+  bare moz-checkboxes. The hand-rolled select row (baycat-select-row/
+  -text/-label containers, plain <select>/<option>) is gone.
+- PANE_CSS, ensureStylesheet, and the STYLE_ID constant deleted:
+  the pane now injects ZERO custom CSS into about:preferences.
+  Rationale: the v0.2.x layout CSS was inline CSS relocated, not
+  eliminated — invented containers styled to imitate native ones.
+- setting-control intentionally NOT used as a wrapper: it is
+  config-driven and throws SettingNotDefinedError in willUpdate
+  without a Setting registered via Preferences.addSetting().
+- v0.2.8 was drafted (native "description text-deemphasized"
+  classes) but superseded before check-in by this delivery, which
+  has the components own description rendering entirely. Version
+  history therefore jumps 0.2.7 → 0.3.0.
+
 ### v0.2.7 — Header/comments slimmed; history relocated here
 - `@description` reduced to a functional summary; narrative comments
   (HEADING/ICON/MODULE/IDEMPOTENCY rules) compressed to terse preventive
