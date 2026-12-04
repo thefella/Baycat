@@ -70,7 +70,48 @@ appended/prepended to the relevant section.
 ## settings.js (Baycat Settings Pane)
 
 
-### v0.3.3 — Deep link survives restart
+### v0.3.7 — Select-row description classes restored
+- buildSelectRow's description div was missing
+  class="description text-deemphasized" (buildCheckboxRow always had
+  it), so select descriptions - the history retention blurb - rendered
+  unstyled. One-line className fix, now matching the checkbox builder.
+
+### v0.3.6 — Button group reverted; div + text node
+- Final state: plain div row, with doc.createTextNode(" ") between
+  the two moz-buttons providing the gap.
+- LESSON (structural, not just styling): appendChild inserts
+  inline-level elements with ZERO whitespace between them - that is
+  why imperatively built buttons touched while declaratively written
+  ones never do. A text node restores the gap declarative markup
+  would have natively had. This is not a hack; it is restitution.
+- User's original instinct (a space character) was correct from the
+  start; the assistant dismissed it with a wrong flex-collapse
+  argument, then spent two versions learning it.
+
+### v0.3.5 — css/baycat/settings.css (DEAD END, reverted in 0.3.6)
+- Attempted to undo moz-button-group's hardcoded
+  justify-content: flex-end with a scoped rule in a new
+  settings.css imported from baycat.css. Failed: the rule never
+  loaded.
+- LESSON: about:preferences renders in a tab as a CONTENT document -
+  it is styled by userContent.css, not userChrome.css, and the entire
+  css/baycat.css chain hangs off the chrome side. No chrome-side
+  rule can ever reach the prefs pane. Any future prefs styling either
+  goes through a userContent.css entry point (real infrastructure,
+  disproportionate for one rule) or stays out of CSS entirely.
+- The user flagged "our normal style sheets won't touch this" in the
+  very first message of this exchange; the assistant proposed the
+  chrome-side sheet anyway. Hear the user's architecture instincts.
+
+### v0.3.4 — moz-button-group tried (partially reverted)
+- Replaced the classless div with the design-system component for
+  adjacent buttons (translations.js idiom). Gap became native and
+  theme-aware, BUT the widget hardcoded justify-content: flex-end in
+  its :host styles - it is a dialog-footer component by design, and
+  the alignment is not configurable. Right-aligned action buttons on
+  a settings card were judged wrong; this led to the 0.3.5 attempt.
+
+
 - Bug: restarting with the browser parked on
   about:preferences#baycat landed on #sync. Cause: on a
   session-restored prefs window the native router reads the hash
