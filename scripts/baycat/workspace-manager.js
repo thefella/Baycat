@@ -9,20 +9,21 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.9
+// @version        0.1.10
 // ==/UserScript==
 
 (() => {
   "use strict";
   if (window.BaycatWorkspaces) return;
 
-  const TAG         = "[Baycat][Workspaces]";
-  const ATTR        = "baycat-workspace-id";
-  const HIDDEN_ATTR = "baycat-workspace-hidden";
-  const SS_KEY      = "baycatWorkspace";
-  const PREF_STORE  = "baycat.workspaces.store";
-  const PREF_ACTIVE = "baycat.workspaces.active";
-  const KEEP_MS     = 500;
+  const TAG             = "[Baycat][Workspaces]";
+  const ATTR            = "baycat-workspace-id";
+  const HIDDEN_ATTR     = "baycat-workspace-hidden";
+  const SS_KEY          = "baycatWorkspace";
+  const PREF_STORE      = "baycat.workspaces.store";
+  const PREF_ACTIVE     = "baycat.workspaces.active";
+  const KEEP_MS         = 500;
+  const MAX_WORKSPACES  = 8;
 
   const log = (...a) => console.log(TAG, ...a);
 
@@ -243,6 +244,7 @@
 
     get currentWorkspace() { return current; },
     get defaultWorkspace() { return store.defaultID; },
+    get maxWorkspaces() { return MAX_WORKSPACES; },
 
     listWorkspaces() {
       return store.workspaces.map(w => ({ ...w }));
@@ -263,6 +265,10 @@
     },
 
     createWorkspace(name) {
+      if (store.workspaces.length >= MAX_WORKSPACES) {
+          log("Refused workspace creation: limit " + MAX_WORKSPACES);
+          return null;
+        }
       const id = newId();
       const ws = { id, name: String(name || "Workspace") };
 

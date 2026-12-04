@@ -337,6 +337,29 @@ appended/prepended to the relevant section.
 
 
 
+## workspace-manager.js (Baycat Workspaces)
+
+### v0.1.10 — Workspace creation cap (MAX_WORKSPACES)
+- createWorkspace() refuses (logs, returns null, no store write) once
+  the registry holds MAX_WORKSPACES (8) workspaces. The const sits at
+  the top of the file so the number is trivially changeable; a new
+  maxWorkspaces getter lets callers interpolate the real number into
+  their refusal alerts, so the i18n string can never lie.
+- UX guard, not integrity guard: the store is a JSON string pref with
+  ample headroom, so nothing breaks beyond 8 — the cap exists because
+  the rail does not gracefully overflow. Precedent: Vivaldi scrolls an
+  overflowing rail, Floorp has no limit; both looser than us, both
+  wrong for our rail. Restore/import is the discoverability story's
+  counterpart: it is NOT capped (decided) — silently dropping restored
+  workspaces is worse than crowding. reorderWorkspaces() untouched
+  likewise. Only user-initiated creation paths are capped.
+- Separation kept: the manager stays UI-free (returns null, logs);
+  callers own the alerts, same split as isNameTaken — enforcement
+  policy belongs to the caller.
+- (Housekeeping: this entry restores the missing section heading
+  above; the manager's v0.1.7/v0.1.8 entries had drifted under the
+  workspace-backup section.)
+
 ### v0.1.8 — importWorkspaces() for backup restore
 - New API method: importWorkspaces(incoming) — additive merge by id
   for workspace-backup.js. Existing local workspaces are never
@@ -391,6 +414,21 @@ appended/prepended to the relevant section.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.3.7 — Fail-fast at the button (workspace creation cap, UX layer)
+- newWorkspaceFlow checks the cap (BW.listWorkspaces().length >=
+  BW.maxWorkspaces) at the very top of the flow and alerts before the
+  name prompt opens — a user at the limit is never asked to type work
+  the button will refuse. Delivered together with side-panel-manager
+  v0.9.2, which carries the full rationale and the process lesson.
+- The v0.3.6 tail guard survives as the cross-window race layer.
+
+### v0.3.6 — Workspace creation cap call-site guard
+- newWorkspaceFlow now handles createWorkspace's null return: switch
+  only on success; on refusal alert with workspaceLimitReached
+  ({{limit}} interpolated from BW.maxWorkspaces). Delivered with
+  workspace-manager v0.1.10 (the cap itself) and the two new en.json
+  keys (workspaceLimitReached, sidePanelLimitReached).
+
 ### v0.3.5 — Header slimmed; history relocated here
 - @description reduced to a functional summary; the design-document
   header (entry-point anatomy, widget-lifecycle lessons, panelview
@@ -425,6 +463,39 @@ appended/prepended to the relevant section.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.9.2 — Fail-fast at the button (caps, UX layer)
+- The v0.9.1 refusal placement was wrong UX: a user at the cap was
+  asked to type a workspace name (or paste a URL) and only THEN told
+  no. Both creation handlers — the rail's workspace "+" and the
+  add-web-panel button — now check the cap at the very top of the
+  click handler and alert before any prompt opens. Refuse before
+  asking for work.
+- LESSON (delivery/process): the fail-fast option was identified when
+  the guard was first delivered and deferred for consistency with the
+  name-taken flow; the user caught it in review one version later,
+  forcing a re-paste of work already applied. Surface such UX
+  ordering decisions at delivery time, not as a post-test footnote.
+- The v0.9.1 tail guards (post-prompt null checks) survive as the
+  cross-window race layer: with the pre-check in place they are
+  normally unreachable; if another window slips a creation in between
+  check and click, the null path still alerts instead of silently
+  doing nothing. Belt and braces by design.
+- The v0.9.1 mid-handler cap check in the add-panel flow was removed
+  — superseded by the top-of-handler pre-check.
+
+### v0.9.1 — Web panel creation cap (MAX_WEBPANELS); workspace rail "+" guarded
+- api.addWebPanel refuses (logs, returns null) once the panel store
+  holds MAX_WEBPANELS (10) panels. Deliberately NOT shared with the
+  workspace const — the numbers may diverge later. Null collision
+  risk handled: the add-button handler validates the URL itself BEFORE
+  calling, so a null from addWebPanel can only mean "limit reached",
+  never "invalid URL" — the handler alerts accordingly.
+- The rail's workspace "+" handler guards the createWorkspace null
+  return (switchWorkspace only on success, alert otherwise) — same
+  shape as workspace-ui.js v0.3.6.
+- Caps are UX guards, not integrity guards (see workspace-manager
+  v0.1.10); restore/import paths uncapped by decision.
 
 ### v0.9.0 — Panels register their own favicons into Places
 - Panel loads never write to the favicon DB (that is tab-driven via

@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.5
+// @version        0.3.7
 // ==/UserScript==
 
 (() => {
@@ -80,11 +80,22 @@
   };
 
   const newWorkspaceFlow = () => {
-    const name = promptUniqueName("newWorkspace");
-    if (!name) return;
-    const id = BW.createWorkspace(name);
-    BW.switchWorkspace(id);
-  };
+      // v0.3.7: refuse at the button, before asking for a name.
+      // The v0.3.6 tail guard survives for cross-window races.
+      if (BW.listWorkspaces().length >= BW.maxWorkspaces) {
+        alert(msg("newWorkspace"),
+              msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
+        return;
+      }
+      const name = promptUniqueName("newWorkspace");
+      if (!name) return;
+      // v0.3.6: creation cap - createWorkspace returns null on refusal;
+      // normally unreachable after the pre-check above.
+      const id = BW.createWorkspace(name);
+      if (id) BW.switchWorkspace(id);
+      else alert(msg("newWorkspace"),
+                 msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
+    };
 
   const renameCurrentFlow = () => {
     const id = BW.currentWorkspace;

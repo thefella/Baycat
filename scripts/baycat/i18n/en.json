@@ -24,6 +24,8 @@
     "sidePanelReload": "Reload current panel",
     "sidePanelHome": "Go to panel home",
     "sidePanelInvalidURL": "That doesn't look like a valid web address.",
+    "workspaceLimitReached": "You can only have a total of {{limit}} workspaces. Please remove one to create another.",
+    "sidePanelLimitReached": "You can only have a total of {{limit}} web panels. Please remove one if you want to add another.",
     "sidePanelChangeIcon": "Change icon",
     "sidePanelPickIcon": "Choose an icon",
     "stockPanelHistory": "History",

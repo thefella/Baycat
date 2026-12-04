@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.9.0
+// @version        0.9.2
 // ==/UserScript==
 
 (() => {
@@ -45,6 +45,7 @@
   const PICKER_COLS   = 5;
   const SHIM_RETRIES  = 30;        // ~30s of 1s-interval retries
   const SHIM_RETRY_MS = 1000;
+  const MAX_WEBPANELS = 10;
 
   const doc = window.document;
 
@@ -492,7 +493,16 @@
       image: "chrome://global/skin/icons/plus.svg",
       tooltiptext: msg("newWorkspace"),
     });
+
     addWs.addEventListener("command", () => {
+      // v0.9.2: refuse at the button, before asking for a name.
+      // The v0.9.1 tail guard survives for cross-window races.
+      if (BW.listWorkspaces().length >= BW.maxWorkspaces) {
+        Services.prompt.alert(window,
+          msg("newWorkspace"),
+          msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
+        return;
+      }
       const input = { value: "" };
       const ok = Services.prompt.prompt(
         window, msg("newWorkspace"), msg("sidePanelNamePrompt"),
@@ -504,7 +514,12 @@
           msg("nameTakenTitle"), msg("nameTakenMsg", { name }));
         return;
       }
-      BW.switchWorkspace(BW.createWorkspace(name));
+      // v0.9.1: creation cap - createWorkspace returns null on refusal.
+      const id = BW.createWorkspace(name);
+      if (id) BW.switchWorkspace(id);
+      else Services.prompt.alert(window,
+        msg("newWorkspace"),
+        msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
     });
     wsSection.appendChild(addWs);
     updateWorkspaceChecks();
@@ -1040,22 +1055,35 @@
         image: "chrome://global/skin/icons/plus.svg",
         tooltiptext: msg("sidePanelAddTitle"),
       });
+
+
       addBtn.addEventListener("command", () => {
-        const urlIn = { value: "" };
-        const okUrl = Services.prompt.prompt(
-          window, msg("sidePanelAddTitle"),
-          msg("sidePanelAddPrompt"), urlIn, null, {});
-        if (!okUrl) return;
-        const url = normaliseURL(urlIn.value);
-        if (!url) {
-          Services.prompt.alert(window,
-            msg("sidePanelAddTitle"), msg("sidePanelInvalidURL"));
-          return;
-        }
-        const id = api.addWebPanel(url);
-        const panel = parsePanels().find(p => p.id === id);
-        if (panel) showPanel(panel);
-      });
+          // v0.9.2: refuse at the button, before asking for a URL.
+          if (parsePanels().length >= MAX_WEBPANELS) {
+            Services.prompt.alert(window,
+              msg("sidePanelAddTitle"),
+              msg("sidePanelLimitReached", { limit: MAX_WEBPANELS }));
+            return;
+          }
+          const urlIn = { value: "" };
+          const okUrl = Services.prompt.prompt(
+            window, msg("sidePanelAddTitle"),
+            msg("sidePanelAddPrompt"), urlIn, null, {});
+          if (!okUrl) return;
+          // v0.9.1: validate the URL ourselves so a null from addWebPanel
+          // can only mean "limit reached", never "invalid URL".
+          const url = normaliseURL(urlIn.value);
+          if (!url) {
+            Services.prompt.alert(window,
+              msg("sidePanelAddTitle"), msg("sidePanelInvalidURL"));
+            return;
+          }
+          const id = api.addWebPanel(url);
+          const panel = parsePanels().find(p => p.id === id);
+          if (panel) showPanel(panel);
+        });
+
+
       panelSection.appendChild(addBtn);
 
       pruneBrowsers(new Set(allPanels().map(p => p.id)));
@@ -1238,6 +1266,11 @@
 
       const api = {
         addWebPanel(url, name = null) {
+          // Max web panels - returns null on refusal
+          if (parsePanels().length >= MAX_WEBPANELS) {
+            log("Refused web panel creation: limit " + MAX_WEBPANELS);
+            return null;
+          }
           const norm = normaliseURL(url);
           if (!norm) {
             log("Rejected invalid web panel URL:", url);
