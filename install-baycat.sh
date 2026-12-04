@@ -257,9 +257,10 @@ done
 echo
 
 # ------------------------------------------------------- repo sanity -------
-for f in "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" \
-         "$BC_SRC/$SRC_CSS_DIR/baycat.css" \
-         "$BC_SRC/$CFG_SRC"; do
+    for f in "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" \
+             "$BC_SRC/$SRC_CSS_DIR/baycat.css" \
+             "$BC_SRC/$CFG_SRC" \
+             "$BC_SRC/containers/containers.json"; do
     if [[ ! -f "$f" ]]; then
         echo "ERROR: $BAYCAT_REPO@$BAYCAT_BRANCH does not contain: ${f#$BC_SRC/}"
         exit 1
@@ -324,6 +325,13 @@ rm -rf "$CHROME_DIR/JS/$JS_DIR"
 mkdir -p "$CHROME_DIR/JS/$JS_DIR"
 cp -R "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR/." "$CHROME_DIR/JS/$JS_DIR/"
 echo "  chrome/JS/$JS_DIR/  ($(find "$CHROME_DIR/JS/$JS_DIR" -type f | wc -l | tr -d ' ') files)"
+
+# -- container seed data (fetched by containers-seed.js) ----------------------
+# Lives in containers/ in the repo and deploys into the suite folder so
+# containers-seed.js reaches it at the same chrome://userscripts/content/
+# baycat/ base as the i18n packs. Wholesale-refreshed with the scripts.
+cp "$BC_SRC/containers/containers.json" "$CHROME_DIR/JS/$JS_DIR/"
+echo "  chrome/JS/$JS_DIR/containers.json"
 
 # -- main-window suite css --------------------------------------------------
 cp "$BC_SRC/$SRC_CSS_DIR/baycat.css" "$CHROME_DIR/CSS/"
