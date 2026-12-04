@@ -426,7 +426,31 @@ appended/prepended to the relevant section.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
-### v0.8.5 — Favicon heal fired from showPanel (the fix that landed)
+### v0.9.0 — Panels register their own favicons into Places
+- Panel loads never write to the favicon DB (that is tab-driven via
+  LinkHandlerParent), so never-visited sites had nothing for
+  page-icon: to find - icons only arrived after visiting the site in
+  a normal tab.
+- NEW FLOW at addWebPanel time (and as the heal's last resort):
+  fetch the page HTML (follows redirects - resp.url is the final
+  URL), scrape <link rel=icon>, download the icon bytes, base64 ->
+  data URL, register into Places via setFaviconForPage keyed under
+  BOTH the stored homeURL and the post-redirect URL, persist
+  "page-icon:<finalURL>" into entry.favicon. The rail button then
+  paints via the native page-icon: lookup - theme-aware, restart-
+  stable, no hardcoded image spec.
+- Feasibility was probed in the Browser Console first (7-step
+  .then-chain): chrome-context fetch works completely from the main
+  window. LESSON: write diagnostic probes with a numbered log line
+  per step and a catch-all - the first attempt had no error
+  surfacing and an async IIFE whose swallowed rejection looked like
+  "no output" (plus a console filter that ate console.log entirely;
+  a restart reset it).
+- Delivery used the established chunked whole-file convention:
+  two chunks, seam at a section boundary between functions, after
+  the piecemeal multi-edit delivery was (rightly) rejected.
+
+
 - The web-progress listener attaches with 250ms retries but the
   panel's first document load completes FASTER than the attach, so
   the opening STATE_STOP was never witnessed and the heal never ran

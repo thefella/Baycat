@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.8.5
+// @version        0.9.0
 // ==/UserScript==
 
 (() => {
@@ -57,10 +57,6 @@
       icon: "chrome://browser/skin/bookmark-hollow.svg",
       labelKey: "stockPanelBookmarks",
       contextMenuId: "sidebar-bookmarks-context-menu",
-      // v0.7.1: gate removed. sidebar.updatedBookmarks.enabled only
-      // selects which URL the NATIVE sidebar opens; the revamp page
-      // itself never reads it. It also ships release-default-false,
-      // which wrongly suppressed this button entirely.
       gate: () => true,
       visibleByDefault: true,
     },
@@ -76,8 +72,6 @@
     {
       id: "downloads",
       url: "about:downloads",
-      // v0.7.1: correct chrome URL - downloads.svg lives in a
-      // subdirectory (see browser/themes/shared/jar.inc.mn).
       icon: "chrome://browser/skin/downloads/downloads.svg",
       labelKey: "stockPanelDownloads",
       contextMenuId: null,
@@ -119,18 +113,6 @@
   };
 
   // ---------------- SidebarController shim ----------------
-  //
-  // SidebarPage.connectedCallback resolves its context menu via
-  // SidebarController.currentContextMenu, whose stock getter returns
-  // null whenever the native sidebar is closed -> addContextMenuListeners
-  // throws -> the revamp page never constructs (blank panel).
-  //
-  // v0.7.1 hardening: install is attempted as soon as panelBox exists,
-  // retried on a timer while window.SidebarController is undefined
-  // (browser-sidebar.js may not have run yet at suite-load time), and
-  // attempted once more lazily in showPanel() before any chrome-kind
-  // load. The getter delegates to the original whenever no Baycat
-  // stock panel is active, so native sidebar behaviour is untouched.
 
   let shimInstalled = false;
 
@@ -141,7 +123,6 @@
 
     const desc = Object.getOwnPropertyDescriptor(SC, "currentContextMenu");
     if (!desc?.get) {
-      // Not an own property? Walk the prototype chain one level.
       const proto = Object.getPrototypeOf(SC);
       const protoDesc =
         proto && Object.getOwnPropertyDescriptor(proto, "currentContextMenu");
@@ -238,13 +219,14 @@
     };
 
   const parsePanels = () => {
-    let raw;
-    try {
-      raw = JSON.parse(Services.prefs.getStringPref(DATA_PREF, "[]"));
-    } catch (e) { return []; }
-    if (!Array.isArray(raw)) return [];
-    return raw.map(normalise).filter(Boolean);
-  };
+      let raw;
+      try {
+        raw = JSON.parse(Services.prefs.getStringPref(DATA_PREF, "[]"));
+      } catch (e) { return []; }
+      if (!Array.isArray(raw)) return [];
+      return raw.map(normalise).filter(Boolean)
+        .filter(p => p.kind === "web");
+    };
 
   const writePanels = panels =>
     Services.prefs.setStringPref(DATA_PREF, JSON.stringify(panels));
@@ -303,10 +285,6 @@
     hidden: "true",
   });
 
-  // v0.8.0: float-mode edge-drag grip. Abs-positioned by CSS; visible
-  // only while data-float is set on panelBox. Drags adjust the single
-    // shared float width pref - all panels share one size in float mode,
-  // per the uniform-behaviour design.
   const floatGrip = el("hbox", { id: "baycat-sidepanel-grip" });
   panelBox.appendChild(floatGrip);
 
@@ -314,19 +292,9 @@
   mainBox.appendChild(panelBox);
   mainBox.appendChild(splitter);
 
-  // v0.7.1: shim install starts HERE - immediately after panelBox exists,
-  // with retries while SidebarController is still undefined.
   scheduleShimInstall();
 
   // ---------------- placement ----------------
-    //
-    // v0.7.4: SidebarController.setPosition() assigns style.order to EVERY
-    // child of #browser (init, native side flips, vertical-tabs toggles).
-    // When it runs after us it re-stamps our elements with DOM-index
-    // orders (i + 1), pushing panelBox to the wrong side of the rail.
-    // Fix: write orders only on change, and re-assert after any foreign
-    // stomp via observers on our style attributes and on the
-    // sidebar-positionend marker setPosition() toggles on <html>.
 
     const desiredOrders = () => {
       const others = [...mainBox.children]
@@ -340,7 +308,6 @@
     };
 
     const applyOrder = (node, value) => {
-      // Write only on change - keeps the style observer loop-free.
       if ((parseFloat(node.style.order) || 0) !== value) {
         node.style.order = String(value);
       }
@@ -578,7 +545,6 @@
     }
   };
 
-  // XUL booleans: setAttribute(x,"true") / removeAttribute(x), never "false".
   const wsMenu = el("menupopup", { id: "baycat-ws-context" });
   const wsChangeIcon = el("menuitem");
   const wsSep        = el("menuseparator");
@@ -596,8 +562,6 @@
   wsMenu.appendChild(wsDelete);
   rail.appendChild(wsMenu);
 
-  // PICKER IS A PANEL (not menupopup): popups zero-sized, panels size to
-  // their content. Lives at rail level with its own vbox body.
   const wsPicker = el("panel", { id: "baycat-ws-picker" });
   const wsPickerBody = el("vbox", { id: "baycat-ws-picker-body" });
   wsPicker.appendChild(wsPickerBody);
@@ -608,11 +572,6 @@
     const packReady = !!(P?.all && BW?.setWorkspaceIcon);
     const ws = BW
       ? BW.listWorkspaces().find(w => w.id === ctxWsId) : null;
-    log("ws menu: packReady=", packReady,
-      "iconPack=", !!P,
-      "setWorkspaceIcon=", typeof BW?.setWorkspaceIcon,
-      "ctxWsId=", ctxWsId,
-      "wsFound=", !!ws);
     wsChangeIcon.setAttribute("label", msg("sidePanelChangeIcon"));
     if (packReady && ws) {
       wsChangeIcon.removeAttribute("disabled");
@@ -620,11 +579,10 @@
       wsChangeIcon.setAttribute("disabled", "true");
     }
 
-
     wsRename.setAttribute("label", msg("sidePanelRenameWorkspace"));
     wsRename.removeAttribute("disabled");
 
-    const list = BW ? BW.listWorkspaces() : [];
+    const list = BW ? BW.listWorkspaces() : [] ;
     const pos = list.findIndex(w => w.id === ctxWsId);
     wsMoveUp.setAttribute("label", msg("sidePanelMoveUp"));
     wsMoveDown.setAttribute("label", msg("sidePanelMoveDown"));
@@ -633,10 +591,6 @@
     if (pos >= 0 && pos < list.length - 1) wsMoveDown.removeAttribute("disabled");
     else wsMoveDown.setAttribute("disabled", "true");
 
-
-    // v0.7.5: delete is offered for any non-default workspace (the
-    // manager refuses to remove the default). Disabled, not hidden,
-    // on Default so the menu's shape stays stable.
     wsDelete.setAttribute("label", msg("sidePanelDeleteWorkspace"));
     if (ctxWsId && BW && ctxWsId !== BW.defaultWorkspace) {
       wsDelete.removeAttribute("disabled");
@@ -645,18 +599,11 @@
     }
   });
 
-  // v0.7.5 RESTORED: both command handlers below were dropped from the
-  // v0.7.0 multipart delivery; the menu items existed but did nothing.
-
   wsChangeIcon.addEventListener("command", () => {
     if (!ctxWsId) return;
     buildPickerRows();
     const wsBtn = wsSection.querySelector(`[data-baycat-ws="${ctxWsId}"]`);
-    log("Opening icon picker for", ctxWsId,
-      "row count:", wsPickerBody.childElementCount,
-      "anchor:", !!wsBtn);
     setTimeout(() => {
-      // Defer one tick so the closing wsMenu cannot suppress the open.
       const r = wsBtn ? wsBtn.getBoundingClientRect() : null;
       const x = r
         ? Math.round(window.mozInnerScreenX + r.right + 4)
@@ -668,12 +615,9 @@
     }, 0);
   });
 
-  // v0.7.5 NEW: delete the right-clicked workspace. Reuses the
-  // deleteConfirm* i18n keys from workspace-ui.js (same confirmation
-  // copy, same semantics - the manager closes the workspace's tabs).
   wsDelete.addEventListener("command", () => {
     if (!ctxWsId || !BW) return;
-    if (ctxWsId === BW.defaultWorkspace) return; // belt-and-braces
+    if (ctxWsId === BW.defaultWorkspace) return;
     const ws = BW.listWorkspaces().find(w => w.id === ctxWsId);
     if (!ws) return;
     const pressed = Services.prompt.confirmEx(
@@ -690,14 +634,11 @@
     }
   });
 
-
   wsRename.addEventListener("command", () => {
     if (!ctxWsId || !BW) return;
     const ws = BW.listWorkspaces().find(w => w.id === ctxWsId);
     if (!ws) return;
     let name = null;
-    // Seed with the current name; re-prompt on clash (exceptId so the
-    // workspace's own name never counts as taken).
     const ask = initial => {
       const input = { value: initial || "" };
       const ok = Services.prompt.prompt(
@@ -711,7 +652,7 @@
         msg("nameTakenTitle"), msg("nameTakenMsg", { name }));
       name = ask(name);
     }
-    if (!name || name === ws.name.trim()) return; // cancel or unchanged
+    if (!name || name === ws.name.trim()) return;
     BW.renameWorkspace(ctxWsId, name);
   });
 
@@ -725,12 +666,7 @@
     BW.moveWorkspaceRelative(ctxWsId, 1);
   });
 
-
   // ---------------- panel host ----------------
-    //
-    // chrome-kind browsers (stock panels) are NON-REMOTE and do not get
-    // maychangeremoteness: revamp pages are parent-process Lit apps that
-    // must not be out-of-process. This mirrors the native #sidebar browser.
 
     const browsers = new Map();
 
@@ -772,7 +708,10 @@
         let url = null;
         try { url = b.currentURI?.spec; } catch (e) {}
         if (!url || url === "about:blank") return;
-        const panels = allPanels();
+        // v0.8.6: parsePanels(), NOT allPanels() - the latter merges in
+        // the stock panels, which pass normalise and got written into
+        // the store as junk "browser" entries on every persist.
+        const panels = parsePanels();
         const p = panels.find(x => x.id === panelId);
         if (p && p.currentURL !== url) {
           p.currentURL = url;
@@ -801,7 +740,9 @@
       panelSection.querySelector(`[data-baycat-panel="${id}"]`);
 
     const persistFavicon = (panelId, spec) => {
-      const panels = allPanels();
+      // v0.8.6: parsePanels(), NOT allPanels() - same junk-entry bug as
+      // persistCurrentURL.
+      const panels = parsePanels();
       const p = panels.find(x => x.id === panelId);
       if (!p || p.favicon === spec) return;
       p.favicon = spec;
@@ -815,34 +756,76 @@
       persistFavicon(panelId, spec);
     };
 
-    const fallbackNetworkIcon = (panelId, pageSpec) => {
-      window.fetch(pageSpec, { credentialless: true })
-        .then(resp => resp.text())
-        .then(html => {
-          const linkMatch = html.match(
-            /<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>/i);
-          if (!linkMatch) {
-            log("favicon fallback: no <link rel=icon> found on", pageSpec);
-            return;
-          }
-          const hrefMatch = linkMatch[0].match(/\bhref\s*=\s*["']([^"']+)["']/i);
-          if (!hrefMatch) {
-            log("favicon fallback: link tag had no href on", pageSpec);
-            return;
-          }
-          const resolved = new URL(hrefMatch[1], pageSpec).href;
-          setPanelIcon(panelId, resolved);
-          log("favicon fallback set for", pageSpec, "->", resolved);
-        })
-        .catch(e => log("favicon fallback failed for", pageSpec, ":", e));
+    // v0.9.0: panels register favicons into Places themselves - panel
+    // loads never write to the favicon DB (that's tab-driven), so
+    // never-visited sites had nothing for page-icon: to find.
+    // setFaviconForPage keys the icon so the NATIVE page-icon: lookup
+    // resolves it; the persisted entry then paints it on every build.
+    // Fetching follows redirects, so response.url is the post-redirect
+    // URL (the key Places/the heal actually query).
+
+    const iconSpecFromPage = async pageSpec => {
+      const resp = await window.fetch(pageSpec, { credentialless: true });
+      const html = await resp.text();
+      const link = html.match(
+        /<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>/i)?.[0];
+      const href = link?.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+      if (!href) return null;
+      return { finalURL: resp.url, iconURL: new URL(href, resp.url).href };
+    };
+
+    const bytesToDataURL = (bytes, mime) => {
+      let bin = "";
+      const CHUNK = 0x8000;
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+      }
+      return "data:" + (mime || "image/png") + ";base64," + btoa(bin);
+    };
+
+    const registerPanelFavicon = async (panelId, pageSpec) => {
+      try {
+        const loc = await iconSpecFromPage(pageSpec);
+        if (!loc) {
+          log("favicon register: no link icon on", pageSpec);
+          return false;
+        }
+        const img = await window.fetch(loc.iconURL, { credentialless: true });
+        if (!img.ok) {
+          log("favicon register: icon fetch failed", img.status);
+          return false;
+        }
+        const blob = await img.blob();
+        if (blob.size > 65536) { // nsIFaviconService::MAX_FAVICON_BUFFER_SIZE
+          log("favicon register: icon too big", blob.size);
+          return false;
+        }
+        const dataURL = bytesToDataURL(
+          new Uint8Array(await blob.arrayBuffer()), blob.type);
+        const PU = getPlacesUtils();
+        if (!PU?.favicons?.setFaviconForPage) {
+          log("favicon register: setFaviconForPage unavailable");
+          return false;
+        }
+        // Register under BOTH keys: the stored homeURL (what the rail
+        // button's build-time page-icon: lookup uses) and the final
+        // post-redirect URL (what the heal and page loads query).
+        for (const key of [...new Set([pageSpec, loc.finalURL])]) {
+          await PU.favicons.setFaviconForPage(
+            Services.io.newURI(key),
+            Services.io.newURI(loc.iconURL),
+            Services.io.newURI(dataURL));
+        }
+        persistFavicon(panelId, "page-icon:" + loc.finalURL);
+        log("favicon registered for", panelId, "->", loc.iconURL);
+        return true;
+      } catch (e) {
+        log("favicon register failed for", panelId, ":", e);
+        return false;
+      }
     };
 
     // v0.8.2: rewritten around PU.favicons.getFaviconForPage (promise).
-    // The old mozIAsyncFavicons.getFaviconURLForPage callback API no
-    // longer exists on current builds; its TypeError also killed
-    // persistCurrentURL in the same load listener. Queries the
-    // browser's CURRENT uri (post-redirect), so panels whose homeURL is
-    // an apex domain (bbc.co.uk) resolve via the URL actually loaded.
     const healFavicon = async (panelId, b) => {
       let spec = null;
       try { spec = b.currentURI?.spec; } catch (e) {}
@@ -869,8 +852,8 @@
         }
       }
       log("favicon heal: Places has no icon for", spec,
-        "- trying network fallback.");
-      fallbackNetworkIcon(panelId, spec);
+        "- trying direct registration.");
+      registerPanelFavicon(panelId, spec);
     };
 
     const getBrowserFor = panel => {
@@ -879,22 +862,11 @@
       const b = el("browser", { flex: "1", hidden: "true" });
 
       if (panel.kind === "chrome") {
-        // v0.7.2: chrome-typed browser, mirroring the native #sidebar
-        // element in browser-box.inc.xhtml exactly. NO type="content":
-        // a content-typed docshell isolates the browsing-context tree,
-        // so sidebar-page.mjs resolves documentGlobal.top to a global
-        // with no SidebarController on it - the exact TypeError seen on
-        // the history panel. A chrome docshell keeps the page inside
-        // the chrome window's hierarchy, where SidebarController,
-        // gBrowser and the menupopups all live.
         b.setAttribute("autoscroll", "false");
         b.setAttribute("disablehistory", "true");
         b.setAttribute("disablefullscreen", "true");
         b.setAttribute("tooltip", "aHTMLTooltip");
       } else {
-        // Web panels: content-typed, remote. nodefaultsrc stays here -
-        // the native #sidebar has no nodefaultsrc, but web panels manage
-        // their own first load via loadInto().
         b.setAttribute("type", "content");
         b.setAttribute("maychangeremoteness", "true");
         b.setAttribute("remote", "true");
@@ -906,13 +878,6 @@
         refreshDim();
       });
 
-      // v0.8.3/v0.8.4: remote browsers do NOT propagate DOM load events
-      // to the element (only a forwarded whitelist - DOMTitleChanged
-      // et al), so the old load listener NEVER fired and favicon
-      // healing / currentURL persistence never ran. WebProgress
-      // listeners are the native mechanism and fire for remote and
-      // non-remote alike. webProgress doesn't exist until the first
-      // document starts loading, so attach with retries.
       const onPanelLoad = () => {
         updateTitleFromBrowser(b);
         refreshDim();
@@ -938,7 +903,7 @@
 
       let webProgTries = 0;
       const attachWebProgress = () => {
-        if (browsers.get(panel.id) !== b) return; // pruned/rebuilt
+        if (browsers.get(panel.id) !== b) return;
         try {
           b.webProgress.addProgressListener(progressListener,
             Ci.nsIWebProgress.NOTIFY_STATE_DOCUMENT);
@@ -956,9 +921,6 @@
     };
 
     const showPanel = panel => {
-      // v0.7.1: lazy shim attempt - guarantees the getter is patched
-      // before any chrome-kind page constructs, even if every retry
-      // window was somehow missed.
       if (panel.kind === "chrome") installContextMenuShim();
 
       for (const b of browsers.values()) b.hidden = true;
@@ -985,10 +947,7 @@
       if (!loaded) loadInto(b, panel, panel.currentURL || panel.homeURL);
 
       // v0.8.5: the web-progress listener may attach AFTER the first
-      // STATE_STOP (attach retries at 250ms; loads complete faster), so
-      // the opening load would never heal. Fire the heal directly on
-      // open with a delay - after the page settles and Places has
-      // registered the icon for the loaded (post-redirect) URL.
+      // STATE_STOP, so the opening load never heals. Fire directly.
       if (panel.kind === "web") {
         setTimeout(() => {
           try { healFavicon(panel.id, b); }
@@ -1165,7 +1124,7 @@
       });
       ctxRemove.addEventListener("command", () => {
         if (!ctxTargetId) return;
-        if (stockById(ctxTargetId)) return; // stock panels aren't removable
+        if (stockById(ctxTargetId)) return;
         const panel = parsePanels().find(p => p.id === ctxTargetId);
         if (!panel) return;
         const pressed = Services.prompt.confirmEx(
@@ -1236,7 +1195,7 @@
       const onPanelPrefChange = () => {
         const panels = parsePanels();
         const id = activeId();
-        if (id && stockById(id)) return; // stock active - unaffected
+        if (id && stockById(id)) return;
         if (id && !panels.some(p => p.id === id)) hidePanel();
         buildPanelSection();
         updatePanelChecks();
@@ -1245,7 +1204,7 @@
       const onStockPrefChange = () => {
         const id = activeId();
         if (id && stockById(id) && !visibleStock().some(s => s.id === id)) {
-          hidePanel(); // active stock panel was just hidden/unlisted
+          hidePanel();
         }
         buildPanelSection();
         updatePanelChecks();
@@ -1291,6 +1250,7 @@
           if (name) entry.name = String(name);
           panels.push(entry);
           writePanels(panels);
+          registerPanelFavicon(id, norm); // v0.9.0: icon at add time
           log("Added web panel", id, norm);
           return id;
         },
@@ -1329,29 +1289,44 @@
 
       // ---------------- boot ----------------
 
-      const boot = () => {
-        rail.hidden = !enabled();
-        applyFloat();
-        buildWorkspaceSection();
-        buildPanelSection();
-        buildBottomSection();
+      const cleanStore = () => {
+          let raw;
+          try {
+            raw = JSON.parse(Services.prefs.getStringPref(DATA_PREF, "[]"));
+          } catch (e) { return; }
+          if (!Array.isArray(raw)) return;
+          const clean = raw.map(normalise).filter(p => p?.kind === "web");
+          if (clean.length !== raw.length) {
+            writePanels(clean);
+            log("web panel store cleaned:",
+              raw.length - clean.length, "junk entries removed");
+          }
+        };
 
-        btnBack.setAttribute("tooltiptext", msg("sidePanelBack"));
-        btnForward.setAttribute("tooltiptext", msg("sidePanelForward"));
-        btnReload.setAttribute("tooltiptext", msg("sidePanelReload"));
-        btnHome.setAttribute("tooltiptext", msg("sidePanelHome"));
-        btnClose.setAttribute("tooltiptext", msg("sidePanelClose"));
+        const boot = () => {
+          rail.hidden = !enabled();
+          applyFloat();
+          buildWorkspaceSection();
+          cleanStore();
+          buildPanelSection();
+          buildBottomSection();
 
-        refreshDim();
+          btnBack.setAttribute("tooltiptext", msg("sidePanelBack"));
+          btnForward.setAttribute("tooltiptext", msg("sidePanelForward"));
+          btnReload.setAttribute("tooltiptext", msg("sidePanelReload"));
+          btnHome.setAttribute("tooltiptext", msg("sidePanelHome"));
+          btnClose.setAttribute("tooltiptext", msg("sidePanelClose"));
 
-        log("Ready.", parsePanels().length, "web panel(s); stock:",
-          visibleStock().map(s => s.id).join(",") || "(none)",
-          "; side:", side(),
-          "; float:", floatMode() ? "on" : "off",
-          "; workspaces:", BW ? "yes" : "no",
-          "; icon pack:", pack() ? "yes" : "no",
-          "; shim:", shimInstalled ? "installed" : "pending");
-      };
+          refreshDim();
+
+          log("Ready.", parsePanels().length, "web panel(s); stock:",
+            visibleStock().map(s => s.id).join(",") || "(none)",
+            "; side:", side(),
+            "; float:", floatMode() ? "on" : "off",
+            "; workspaces:", BW ? "yes" : "no",
+            "; icon pack:", pack() ? "yes" : "no",
+            "; shim:", shimInstalled ? "installed" : "pending");
+        };
 
       if (window.BaycatI18n?.ready &&
           typeof window.BaycatI18n.ready.then === "function") {
