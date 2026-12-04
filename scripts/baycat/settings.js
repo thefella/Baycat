@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.3
+// @version        0.3.7
 // ==/UserScript==
 
 (() => {
@@ -259,6 +259,7 @@
     if (item.descKey) {
       const d = doc.createElementNS(HTML_NS, "div");
       d.slot = "description";
+      d.className = "description text-deemphasized";
       d.textContent = msg(item.descKey);
       sel.appendChild(d);
     }
@@ -340,7 +341,8 @@
       : msg("backupStatusNone");
     fieldset.appendChild(status);
 
-    // Buttons row.
+    // Button row: plain div - chrome-side sheets never apply to the
+    // prefs document (content), and the text node provides the gap.
     const row = doc.createElementNS(HTML_NS, "div");
 
     const backupBtn = doc.createElementNS(HTML_NS, "moz-button");
@@ -360,6 +362,7 @@
         : msg("backupStatusFailed", { reason: res?.reason || "?" });
     });
     row.appendChild(backupBtn);
+    row.appendChild(doc.createTextNode(" "));
 
     const restoreBtn = doc.createElementNS(HTML_NS, "moz-button");
     restoreBtn.id = "baycat-restore-button";
