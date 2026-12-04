@@ -426,7 +426,61 @@ appended/prepended to the relevant section.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
-### v0.8.1 — Header slimmed; history relocated here
+### v0.8.5 — Favicon heal fired from showPanel (the fix that landed)
+- The web-progress listener attaches with 250ms retries but the
+  panel's first document load completes FASTER than the attach, so
+  the opening STATE_STOP was never witnessed and the heal never ran
+  on the first open - "no console message" was by construction.
+- showPanel now fires healFavicon directly 3s after a web panel
+  opens. The listener remains for subsequent in-panel navigations.
+
+### v0.8.4 — WebProgress attach timing
+- b.webProgress is undefined on a brand-new remote browser: the
+  browsing context is only created when the first document starts
+  loading. Listener now attaches with 250ms retries (20 max), with a
+  prune guard (browsers.get(panel.id) !== b) so the retry chain can't
+  re-attach onto a rebuilt browser element.
+- DELIVERY LESSON: a "changed block" delivery collided with the
+  previous one (duplicate const progressListener; loader
+  SyntaxError). Multi-touchpoint fixes within one function should
+  ship as the whole function from the start.
+
+### v0.8.3 — Dead load listener replaced with WebProgress
+- THE ROOT CAUSE of every blank web-panel favicon: remote browsers
+  do NOT propagate DOM load events to the chrome element - only a
+  forwarded whitelist (DOMTitleChanged, DOMLinkAdded, etc). The
+  load listener attached in getBrowserFor NEVER fired, for any panel,
+  ever - so favicon healing AND persistCurrentURL were both dead
+  since the feature shipped. Evidence: store dumps showed currentURL
+  frozen at homeURL for every panel the user had actually opened.
+- Replaced with an nsIWebProgressListener (STATE_STOP +
+  STATE_IS_NETWORK, NOTIFY_STATE_DOCUMENT) - the native mechanism,
+  works for remote and non-remote browsers alike.
+- DIAGNOSTIC LESSON: the earlier "healFavicon is broken" debugging
+  (0.8.2) was testing correct code that could never execute. Verify
+  the EVENT SOURCE runs at all before debugging the handler body.
+
+### v0.8.2 — Favicon heal rewritten for the current API
+- healFavicon called PlacesUtils.favicons.getFaviconURLForPage -
+  the old mozIAsyncFavicons callback API that NO LONGER EXISTS on
+  current builds (nsIFaviconService.idl now exposes the
+  promise-based getFaviconForPage). Worse: the synchronous TypeError
+  inside the load listener also killed persistCurrentURL in the same
+  tick - one nonexistent method poisoned two features in one line.
+- Heal rewritten around PU.favicons.getFaviconForPage (promise),
+  querying the browser's CURRENT uri (post-redirect), with the same
+  retry-delay ladder and the network <link rel=icon> fallback.
+- PERSISTENCE: resolved icon specs are now written into the panel
+  entry (entry.favicon) and buildPanelSection prefers
+  panel.favicon over the page-icon: placeholder - the rebuild-race
+  wipe (buildPanelSection re-stamping image from homeURL after a
+  heal) is closed permanently.
+- Probe-diagnosed BBC case: Places holds bbc.co.uk's icon under
+  https://www.bbc.co.uk (redirect destination), NOT the apex key the
+  button queried - and the service's root-domain fallback did not
+  bridge them. Healing via the loaded URI resolves it.
+
+
 - @description reduced to a functional summary; the version-history
   header (v0.7.0–v0.7.5 notes) moved here. Comment-only change.
 

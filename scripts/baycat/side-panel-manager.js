@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.8.1
+// @version        0.8.5
 // ==/UserScript==
 
 (() => {
@@ -217,22 +217,25 @@
   // ---------------- panel store ----------------
 
   const normalise = p => {
-    if (!p || typeof p.id !== "string" || !ID_RE.test(p.id)) return null;
-    const kind = p.kind === "chrome" ? "chrome" : "web";
-    const home = typeof p.homeURL === "string" ? p.homeURL
-      : typeof p.url === "string" ? p.url : null;
-    if (!home) return null;
-    if (kind === "web" && !/^https?:/.test(home)) return null;
-    const entry = {
-      id: p.id,
-      kind,
-      homeURL: home,
-      currentURL: typeof p.currentURL === "string" ? p.currentURL : home,
+      if (!p || typeof p.id !== "string" || !ID_RE.test(p.id)) return null;
+      const kind = p.kind === "chrome" ? "chrome" : "web";
+      const home = typeof p.homeURL === "string" ? p.homeURL
+        : typeof p.url === "string" ? p.url : null;
+      if (!home) return null;
+      if (kind === "web" && !/^https?:/.test(home)) return null;
+      const entry = {
+        id: p.id,
+        kind,
+        homeURL: home,
+        currentURL: typeof p.currentURL === "string" ? p.currentURL : home,
+      };
+      if (typeof p.name === "string") entry.name = p.name;
+      if (Number.isFinite(p.width)) entry.width = p.width;
+      if (typeof p.favicon === "string" && /^(https?|data):/.test(p.favicon)) {
+        entry.favicon = p.favicon;
+      }
+      return entry;
     };
-    if (typeof p.name === "string") entry.name = p.name;
-    if (Number.isFinite(p.width)) entry.width = p.width;
-    return entry;
-  };
 
   const parsePanels = () => {
     let raw;
@@ -797,9 +800,22 @@
     const buttonForPanel = id =>
       panelSection.querySelector(`[data-baycat-panel="${id}"]`);
 
-    const fallbackNetworkIcon = (panelId, pageURI, pageSpec) => {
+    const persistFavicon = (panelId, spec) => {
+      const panels = allPanels();
+      const p = panels.find(x => x.id === panelId);
+      if (!p || p.favicon === spec) return;
+      p.favicon = spec;
+      writePanels(panels);
+      log("favicon persisted for", panelId, "->", spec);
+    };
+
+    const setPanelIcon = (panelId, spec) => {
       const btn = buttonForPanel(panelId);
-      if (!btn) return;
+      if (btn) btn.setAttribute("image", spec);
+      persistFavicon(panelId, spec);
+    };
+
+    const fallbackNetworkIcon = (panelId, pageSpec) => {
       window.fetch(pageSpec, { credentialless: true })
         .then(resp => resp.text())
         .then(html => {
@@ -815,94 +831,129 @@
             return;
           }
           const resolved = new URL(hrefMatch[1], pageSpec).href;
-          btn.setAttribute("image", resolved);
+          setPanelIcon(panelId, resolved);
           log("favicon fallback set for", pageSpec, "->", resolved);
         })
         .catch(e => log("favicon fallback failed for", pageSpec, ":", e));
     };
 
-    const healFavicon = (panelId, b) => {
-      const btn = buttonForPanel(panelId);
-      if (!btn) return;
+    // v0.8.2: rewritten around PU.favicons.getFaviconForPage (promise).
+    // The old mozIAsyncFavicons.getFaviconURLForPage callback API no
+    // longer exists on current builds; its TypeError also killed
+    // persistCurrentURL in the same load listener. Queries the
+    // browser's CURRENT uri (post-redirect), so panels whose homeURL is
+    // an apex domain (bbc.co.uk) resolve via the URL actually loaded.
+    const healFavicon = async (panelId, b) => {
       let spec = null;
       try { spec = b.currentURI?.spec; } catch (e) {}
       if (!spec || spec === "about:blank") return;
-
-      let uri;
-      try { uri = Services.io.newURI(spec); } catch (e) { return; }
+      const uri = b.currentURI;
 
       const PU = getPlacesUtils();
-      if (!PU) { log("favicon heal: PlacesUtils unavailable."); return; }
+      if (!PU?.favicons?.getFaviconForPage) {
+        log("favicon heal: getFaviconForPage unavailable.");
+        return;
+      }
 
-      const attempt = step => {
-        if (!buttonForPanel(panelId)) return;
-        try {
-          PU.favicons.getFaviconURLForPage(uri, iconURI => {
-            if (iconURI) {
-              btn.setAttribute("image", iconURI.spec);
-              log("favicon set for", spec, "->", iconURI.spec);
-            } else if (step < FAVICON_RETRY_DELAYS.length) {
-              log("favicon heal: no icon yet for", spec,
-                "(attempt", step + 1, "of", FAVICON_RETRY_DELAYS.length + ")");
-              setTimeout(() => attempt(step + 1), FAVICON_RETRY_DELAYS[step]);
-            } else {
-              log("favicon heal: Places has no icon for", spec,
-                "after all retries - trying network fallback.");
-              fallbackNetworkIcon(panelId, uri, spec);
-            }
-          });
-        } catch (e) {
-          log("favicon heal failed:", e);
+      for (let step = 0; step <= FAVICON_RETRY_DELAYS.length; step++) {
+        let icon = null;
+        try { icon = await PU.favicons.getFaviconForPage(uri); }
+        catch (e) { log("favicon heal query failed:", e); }
+        if (icon?.uri?.spec) {
+          setPanelIcon(panelId, icon.uri.spec);
+          log("favicon set for", spec, "->", icon.uri.spec);
+          return;
         }
-      };
-      attempt(0);
+        if (step < FAVICON_RETRY_DELAYS.length) {
+          await new Promise(r => setTimeout(r, FAVICON_RETRY_DELAYS[step]));
+        }
+      }
+      log("favicon heal: Places has no icon for", spec,
+        "- trying network fallback.");
+      fallbackNetworkIcon(panelId, spec);
     };
 
     const getBrowserFor = panel => {
-        if (browsers.has(panel.id)) return browsers.get(panel.id);
+      if (browsers.has(panel.id)) return browsers.get(panel.id);
 
-        const b = el("browser", { flex: "1", hidden: "true" });
+      const b = el("browser", { flex: "1", hidden: "true" });
 
-        if (panel.kind === "chrome") {
-          // v0.7.2: chrome-typed browser, mirroring the native #sidebar
-          // element in browser-box.inc.xhtml exactly. NO type="content":
-          // a content-typed docshell isolates the browsing-context tree,
-          // so sidebar-page.mjs resolves documentGlobal.top to a global
-          // with no SidebarController on it - the exact TypeError seen on
-          // the history panel. A chrome docshell keeps the page inside
-          // the chrome window's hierarchy, where SidebarController,
-          // gBrowser and the menupopups all live.
-          b.setAttribute("autoscroll", "false");
-          b.setAttribute("disablehistory", "true");
-          b.setAttribute("disablefullscreen", "true");
-          b.setAttribute("tooltip", "aHTMLTooltip");
-        } else {
-          // Web panels: content-typed, remote. nodefaultsrc stays here -
-          // the native #sidebar has no nodefaultsrc, but web panels manage
-          // their own first load via loadInto().
-          b.setAttribute("type", "content");
-          b.setAttribute("maychangeremoteness", "true");
-          b.setAttribute("remote", "true");
-          b.setAttribute("nodefaultsrc", "true");
+      if (panel.kind === "chrome") {
+        // v0.7.2: chrome-typed browser, mirroring the native #sidebar
+        // element in browser-box.inc.xhtml exactly. NO type="content":
+        // a content-typed docshell isolates the browsing-context tree,
+        // so sidebar-page.mjs resolves documentGlobal.top to a global
+        // with no SidebarController on it - the exact TypeError seen on
+        // the history panel. A chrome docshell keeps the page inside
+        // the chrome window's hierarchy, where SidebarController,
+        // gBrowser and the menupopups all live.
+        b.setAttribute("autoscroll", "false");
+        b.setAttribute("disablehistory", "true");
+        b.setAttribute("disablefullscreen", "true");
+        b.setAttribute("tooltip", "aHTMLTooltip");
+      } else {
+        // Web panels: content-typed, remote. nodefaultsrc stays here -
+        // the native #sidebar has no nodefaultsrc, but web panels manage
+        // their own first load via loadInto().
+        b.setAttribute("type", "content");
+        b.setAttribute("maychangeremoteness", "true");
+        b.setAttribute("remote", "true");
+        b.setAttribute("nodefaultsrc", "true");
+      }
+
+      b.addEventListener("DOMTitleChanged", () => {
+        updateTitleFromBrowser(b);
+        refreshDim();
+      });
+
+      // v0.8.3/v0.8.4: remote browsers do NOT propagate DOM load events
+      // to the element (only a forwarded whitelist - DOMTitleChanged
+      // et al), so the old load listener NEVER fired and favicon
+      // healing / currentURL persistence never ran. WebProgress
+      // listeners are the native mechanism and fire for remote and
+      // non-remote alike. webProgress doesn't exist until the first
+      // document starts loading, so attach with retries.
+      const onPanelLoad = () => {
+        updateTitleFromBrowser(b);
+        refreshDim();
+        if (panel.kind === "web") {
+          persistCurrentURL(panel.id);
+          try { healFavicon(panel.id, b); }
+          catch (e) { log("favicon heal failed:", e); }
         }
-
-        b.addEventListener("DOMTitleChanged", () => {
-          updateTitleFromBrowser(b);
-          refreshDim();
-        });
-        b.addEventListener("load", () => {
-          updateTitleFromBrowser(b);
-          refreshDim();
-          if (panel.kind === "web") {
-            healFavicon(panel.id, b);
-            persistCurrentURL(panel.id);
-          }
-        }, { capture: true });
-
-        panelBox.appendChild(b);
-        browsers.set(panel.id, b);
-        return b;
       };
+
+      const progressListener = {
+        QueryInterface: ChromeUtils.generateQI([
+          "nsIWebProgressListener",
+          "nsISupportsWeakReference",
+        ]),
+        onStateChange(progress, request, flags) {
+          if (flags & Ci.nsIWebProgressListener.STATE_STOP &&
+              flags & Ci.nsIWebProgressListener.STATE_IS_NETWORK) {
+            onPanelLoad();
+          }
+        },
+      };
+
+      let webProgTries = 0;
+      const attachWebProgress = () => {
+        if (browsers.get(panel.id) !== b) return; // pruned/rebuilt
+        try {
+          b.webProgress.addProgressListener(progressListener,
+            Ci.nsIWebProgress.NOTIFY_STATE_DOCUMENT);
+          log("web progress listener attached for", panel.id);
+        } catch (e) {
+          if (++webProgTries < 20) setTimeout(attachWebProgress, 250);
+          else log("web progress listener never attached for", panel.id, e);
+        }
+      };
+      attachWebProgress();
+
+      panelBox.appendChild(b);
+      browsers.set(panel.id, b);
+      return b;
+    };
 
     const showPanel = panel => {
       // v0.7.1: lazy shim attempt - guarantees the getter is patched
@@ -915,12 +966,6 @@
       b.hidden = false;
       activeBrowser = b;
 
-      // v0.7.8: stock panels carry only reload + close in the header.
-      // Back/forward are dead weight on chrome-kind pages (almost no
-      // in-panel history accumulates) and home would just reload the
-      // same URL. Web panels keep the full nav set. The native hidden
-      // attribute (not CSS) keeps the hidden buttons unfocusable and
-      // out of the dim poller's effective targets.
       const isChrome = panel.kind === "chrome";
       btnBack.hidden    = isChrome;
       btnForward.hidden = isChrome;
@@ -939,8 +984,17 @@
       } catch (e) {}
       if (!loaded) loadInto(b, panel, panel.currentURL || panel.homeURL);
 
-      // v0.7.5: v0.7.2's chrome-load diagnostic removed (it had served
-      // its purpose once history rendered).
+      // v0.8.5: the web-progress listener may attach AFTER the first
+      // STATE_STOP (attach retries at 250ms; loads complete faster), so
+      // the opening load would never heal. Fire the heal directly on
+      // open with a delay - after the page settles and Places has
+      // registered the icon for the loaded (post-redirect) URL.
+      if (panel.kind === "web") {
+        setTimeout(() => {
+          try { healFavicon(panel.id, b); }
+          catch (e) { log("favicon heal failed:", e); }
+        }, 3000);
+      }
 
       refreshDim();
       startDimPoller();
@@ -1006,19 +1060,19 @@
       }
 
       for (const panel of parsePanels()) {
-        const btn = el("toolbarbutton", {
-          class: "baycat-rail-button",
-          label: labelFor(panel),
-          image: "page-icon:" + panel.homeURL,
-          tooltiptext: labelFor(panel),
-          "data-baycat-panel": panel.id,
-          context: "baycat-webpanel-context",
-        });
-        btn.addEventListener("command", () => {
-          if (activeId() === panel.id) hidePanel();
-          else showPanel(panel);
-        });
-        panelSection.appendChild(btn);
+          const btn = el("toolbarbutton", {
+            class: "baycat-rail-button",
+            label: labelFor(panel),
+            image: panel.favicon || "page-icon:" + panel.homeURL,
+            tooltiptext: labelFor(panel),
+            "data-baycat-panel": panel.id,
+            context: "baycat-webpanel-context",
+          });
+          btn.addEventListener("command", () => {
+            if (activeId() === panel.id) hidePanel();
+            else showPanel(panel);
+          });
+          panelSection.appendChild(btn);
       }
 
       const addBtn = el("toolbarbutton", {
