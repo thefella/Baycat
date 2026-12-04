@@ -1,98 +1,15 @@
 // ==UserScript==
 // @name           Baycat Workspace UI
-// @description    Native-controls UI over the BaycatWorkspaces API.
-//                 Three entry points, built ONLY from native chrome
-//                 components (no inline CSS from this script):
-//                   1. A section inside the "List all tabs" panelview:
-//                      a flat list of toolbarbutton class="subviewbutton"
-//                      rows (the vocabulary PanelUI subviews natively
-//                      support - menuitems are inert in a panelview, and
-//                      menu-into-menupopup drill-downs are poor UX; both
-//                      tried in earlier versions). Rows:
-//                        toolbarseparator (top, separates from native
-//                        items above such as "View All Tabs"),
-//                        one subviewbutton per workspace with
-//                        checked="true" on the active one - Firefox's
-//                        .subviewbutton[checked] rule paints check.svg
-//                        into the icon slot; workspace rows carry the
-//                        extra attribute data-baycat-workspace="true" so
-//                        the Baycat stylesheet can reserve an equal icon
-//                        gutter on WORKSPACE ROWS ONLY (action rows
-//                        New/Rename/Delete are plain and excluded),
-//                        toolbarseparator,
-//                        "New workspace...", "Rename current..." (ANY
-//                        workspace incl. Default), "Delete current..."
-//                        (non-default only).
-//                      The section is appended INTO the panelview's
-//                      .panel-subview-body vbox (not the panelview root)
-//                      so it inherits the native body padding - the
-//                      v0.2.8 "not enough padding at the end" bug was
-//                      caused by sitting outside that body.
-//                      The section is marked with data-baycat-item and
-//                      rebuilt fresh on every view open.
-//                   2. A Workspaces button in the tabs toolbar, registered
-//                      with CustomizableUI as a real toolbar widget:
-//                      draggable/rearrangeable in Customize mode, placement
-//                      persisted by Firefox.
-//                      Widget lifecycle lessons (v0.3.0..v0.3.4):
-//                        - the per-window construction callback for
-//                          type="custom" widgets is onBuild (NOT "build",
-//                          which CUI silently ignores - v0.3.0);
-//                        - a widget registered AFTER the toolbars have
-//                          built needs its node materialised into each
-//                          already-built window via
-//                          ensureWidgetPlacedInWindow(aWidgetId, aWindow) -
-//                          ID FIRST, WINDOW SECOND (v0.3.0/v0.3.2 passed
-//                          them reversed; v0.3.3 fixed);
-//                        - REGISTRATION GUARD: never guard createWidget on
-//                          truthiness of CUI.getWidget(id) alone. Once a
-//                          placement for the id has been saved, CUI's
-//                          public getWidget() returns a wrapper object
-//                          (provider "xul", isGroup true) for ANY id with
-//                          a saved placement - registered or not. Guard on
-//                          the returned widget carrying OUR onBuild
-//                          instead (v0.3.3 fix);
-//                        - DEFAULT POSITION (v0.3.4): on FIRST placement
-//                          only (no saved placement exists), the widget is
-//                          inserted just LEFT of the native View All Tabs
-//                          button (widget id "alltabs-button", confirmed
-//                          against gTabsPanel.kElements), via
-//                          getWidgetIdsInArea(AREA_TABSTRIP) +
-//                          addWidgetToArea(id, area, position). Falls back
-//                          to plain append if alltabs-button is absent.
-//                          Never runs once a placement is saved, so user
-//                          customisations always win.
-//                      Menupopup: menuseparator + radio-type workspace
-//                      menuitems (native one-of-N checkmarks) + separator
-//                      + New/Rename/Delete.
-//                   3. A "Move to workspace" submenu in the tab context
-//                      menu (menupopup grammar).
-//                 All strings come from BaycatI18n (i18n.js + i18n/en.json)
-//                 via format(key, vars) with {{placeholder}} interpolation;
-//                 no inline user-visible strings remain. Name uniqueness is
-//                 enforced via the manager's isNameTaken with a re-prompt
-//                 loop (alert + reopen, text preserved; Cancel exits).
-//                 Delete confirms via a dialog naming the workspace and
-//                 warning it cannot be undone; the manager CLOSES the
-//                 workspace's tabs (pins included), it never relocates
-//                 them.
-//                 The toolbar button is deliberately left without an icon;
-//                 css/baycat/ provides one (and the workspace-row gutter
-//                 rules noted above).
-//                 The all-tabs panel UI is inert markup inside <template
-//                 id="allTabsMenu-container"> until stamped; the script
-//                 calls gTabsPanel.initElements() FIRST (the template must
-//                 still exist when it runs) so Firefox performs the
-//                 stamping, ref-caching and flag-setting itself; manual
-//                 stamping is only a fallback that mirrors all three steps.
-//                 Depends on BaycatWorkspaces (workspace-manager.js) and
-//                 BaycatI18n (i18n.js); exits quietly if either is absent.
-//                 UI construction awaits BaycatI18n.ready first so locale
-//                 packs are in place before any menu is built.
+// @description    Native-controls UI over the BaycatWorkspaces API:
+//                 a workspace section in the "List all tabs" panelview,
+//                 a CustomizableUI-registered Workspaces toolbar button,
+//                 and a "Move to workspace" tab-context submenu. Strings
+//                 via BaycatI18n. See CHANGELOG.md for history and the
+//                 widget-lifecycle lessons.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.4
+// @version        0.3.5
 // ==/UserScript==
 
 (() => {

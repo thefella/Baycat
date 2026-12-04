@@ -1,152 +1,53 @@
 # Baycat — Changelog
 
-Newest first per script. Version headers in each file are the source of
+Newest first per script. `@version` headers in each file are the source of
 truth for current state; this file holds the history, rationale, and
-hard-won lessons. Dates: git log is the authority; entries are ordered
-by version.
+hard-won lessons. Dates: git log is the authority; entries are ordered by
+version.
 
-## workspace-manager.js (Baycat Workspaces)
+Every future delivery that changes a file ships with its changelog entry
+appended/prepended to the relevant section.
 
-### v0.1.7 — Header slimmed; history relocated here
-- @description reduced to a functional summary; version-notes-style
-  v0.1.2/v0.1.3/v0.1.4 entries moved here verbatim (below).
+---
 
-### Version history (from the former header)
-- v0.1.2: deleteWorkspace DELETES the workspace's tabs (removeTabs,
-  pins included) rather than relocating them. Deleting the workspace
-  owning every tab first opens a fallback tab in the default
-  workspace; the close keep-alive is disarmed for the bulk removal.
-- v0.1.3: isNameTaken(name, exceptId) — case-insensitive uniqueness
-  check shared by all callers; the API itself does not reject
-  duplicates, callers enforce (UI re-prompts).
-- v0.1.4: setWorkspaceIcon(id, iconId) stores an optional per-
-  workspace icon (BaycatIconPack id; null resets). Validated against
-  the pack when loaded, stored as-is otherwise — no hard dependency.
+## baycat-loader.uc.js (Baycat Suite Loader)
 
-### Rationale (carried from the former header, still load-bearing)
-- Attribution via SessionStore custom tab values
-  (setCustomTabValue -> extData); store/active in prefs.
-- Pinned tabs are never pinned/unpinned or hidden natively: foreign
-  pins get the baycat-workspace-hidden attribute and are hidden by
-  CSS (workspaces.css). If this ever changes, sync workspaces.css.
-- Sequencing rules from Nova's strip machinery — both guards fail
-  SILENTLY, so ordering is load-bearing:
-    - hideTab refuses to hide the window's only visible tab ->
-      updateVisibility SHOWS first, then HIDES.
-    - hideTab refuses to hide the currently SELECTED tab ->
-      switchWorkspace (and moveTabToWorkspace) fix selection BEFORE
-      the visibility pass.
-- Persistence: SS_KEY "baycatWorkspace"; prefs baycat.workspaces.store
-  (registry JSON) and baycat.workspaces.active.
+### v0.2.4 — Header/notes slimmed; history relocated here
+- `@description` reduced to a functional summary; the NOTES block deleted
+  entirely (no replacement block kept in-file; the code and LOAD_ORDER's
+  per-line annotations are self-describing).
+- Operating essentials formerly in the NOTES block: LOAD_ORDER is the
+  contract (strict top-to-bottom order; adding a script is a deliberate
+  one-line edit; unlisted files are inert); subfolder is chrome/JS/baycat/
+  under the profile root, served via chrome://userscripts/content/baycat/;
+  manager failure skips its dependents with a logged reason, any other
+  failure is logged and the remaining scripts still load.
 
-## settings.js (Baycat Settings Pane)
+### Design rationale (carried from the original NOTES block)
+- Explicit list over directory enumeration: "is it loaded?" is a matter
+  of reading one list and one log line, never an accident of filename
+  sorting. Deliberate; do not add auto-discovery.
+- Dependents skip when the workspace manager fails because running
+  consumers into a broken environment produces worse failures than a
+  visibly down suite; per-file isolation covers everything else.
+- The installer refreshes the subfolder wholesale, so stale copies cannot
+  resurrect themselves — unlisted files staying inert is load-bearing
+  behaviour, not a nicety.
+- fx-autoconfig only auto-loads top-level chrome/JS/ files; the subfolder
+  is reached via its chrome registry and loadSubScript, preserving
+  classic-script semantics (window/gBrowser/document/Services resolve
+  as usual).
 
-### v0.2.7 — Header/comments slimmed; history relocated here
-- @description reduced to a functional summary; narrative comments
-  (HEADING/ICON/MODULE/IDEMPOTENCY rules) compressed to terse
-  preventive comments in code, rationale moved to this file.
+### v0.2.3 — Slot 10: settings.js (about:preferences pane)
+### v0.2.2 — Slot 9: history-expiry.js
+### v0.2.1 — Slot 8: tab-resources.js
 
-### v0.2.6 — Fluent removed entirely
-- Deleted `scripts/baycat/i18n/baycat.ftl`, the FTL_ID constant,
-  ensureFluent(), and the l10nId in registerPane.
-- Verified against setting-pane.mjs: l10nId is an optional config
-  property; the template stamps data-l10n-id unconditionally so a
-  missing one just renders no attribute. The breadcrumb template that
-  genuinely translates l10nId runs for sub-panes only; ours is
-  top-level. The imperative heading (v0.2.4) made the Fluent path
-  redundant — it never resolved on this build anyway.
-
-### v0.2.5 — Native themed wrench + rail placement
-- ICON is Mozilla's control-center wrench
-  (browser/themes/shared/controlcenter/wrench.svg) embedded verbatim
-  as a data URI, its sole styling attribute fill="context-fill".
-  -moz-context-properties substitution (grants: fill on nav button,
-  fill+stroke on page header) paints it with the surface's
-  currentColor, so it follows hover/selected/light-dark like stock
-  icons. LESSONS: never set literal fill/stroke inside an SVG bound
-  for context-properties (pins it black, opts out of theming — the
-  v0.2.4 bug); prefer filled silhouettes over stroked outlines (the
-  nav button grants fill only); verbatim native geometry or nothing
-  (two hand-rolled attempts produced "the cigar").
-  - The chrome:// URL for the same file failed to resolve in the
-    prefs document despite being listed in jar.inc.mn — cause
-    unverified; data-URI embedding sidesteps it and is proven.
-- Nav button moved to immediately before MozPageNav's <hr>, i.e.
-  after the last primary pane button, ahead of the secondary links.
-  Anchoring on the <hr> (not a sibling button) survives upstream
-  pane reorderings. Fallback: after the last pane button.
-
-### v0.2.4 — Imperative heading
-- The pane showed icon but no heading: the L10nRegistry FileSource
-  path never resolved the message on this build. moz-page-header's
-  heading is a fluent-decorated Lit property; we now set
-  pane.pageHeaderEl.heading from BaycatI18n after first render and
-  await the header's updateComplete. This superseded the Fluent
-  machinery (removed in v0.2.6).
-
-### v0.2.3 — Managers from the prefs window's own globals
-- THE central lesson of this pane: take SettingPaneManager /
-  SettingGroupManager from win.SettingPaneManager /
-  win.SettingGroupManager — the instances the prefs page created by
-  importing its config into its own global, with bare document/window
-  references correctly bound. Registering from any other instance
-  appends to the wrong document and dies before register_module,
-  leaving a nav button wired to an unknown category ("Unknown
-  in-content prefs category" in gotoPref).
-- v0.2.1's ChromeUtils.importESModule(..., { global: win }) was
-  invalid — the option is an enum ("current"/"shared"), not a window.
-  v0.2.1/0.2.2's plain import bound the module to the BROWSER window:
-  a second, separate instance whose registerPane hit a null
-  mainPrefPane. The error vanished silently because v0.2.0 had
-  try/finally with no catch; catches were added and remain.
-
-### v0.2.2 — Idempotency rule
-- The "already injected" early-return guard must test COMPLETION
-  (nav button present), never an intermediate artifact. v0.2.1
-  created the setting-pane element mid-injection, so guarding on it
-  made every retry short-circuit before the button installed — the
-  rail entry never appeared. Each step now carries its own guard
-  (registration: _data.has; population: data-baycat-populated
-  attribute; button: NAV_ID) so retries are safe.
-
-### v0.2.1 — Ordering + error visibility
-- Registration must precede nav-button installation: a visible
-  button routed to an unregistered category throws in gotoPref
-  (init_all → gotoPref → "Unknown in-content prefs category" — the
-  same signature the binding bug produced later).
-- inject() gained a real catch; no silent unhandled rejections.
-
-### v0.2.0 — Architecture pivot to declarative registration
-- The Floorp-era recipe (build children inside a setting-pane) is
-  obsolete in this tree: setting-pane is a Lit-owned element
-  (createRenderRoot returns the element itself) whose render()
-  template REPLACES any imperative children. Our cards were wiped on
-  first render; fluent-dom errors followed from the header's
-  unsatisfied l10n demands.
-- New pattern per native config/firefoxLabs.mjs (the in-tree
-  imperative escape hatch): register a minimal hidden group +
-  SettingPaneManager.registerPane (which creates the pane element,
-  appends to #mainPrefPane, and calls register_module with BOTH
-  category registries), then await pane.updateComplete and populate
-  the pane's section with moz-card/moz-fieldset/moz-checkbox rows.
-- Earlier: v0.1.x reached for gCategoryInits/gCategoryModules by
-  hand; this tree's gotoPref dereferences gCategoryModules.get(...)
-  unguarded, so half-registered categories crash the router. Hand
-  registration is fully superseded by the labs pattern.
-
-## tab-resources.js (Baycat Tab Resources)
-
-### v0.1.2 — Corrected CPU units
-- ChromeUtils.requestProcInfo()'s child.cpuTime behaves as
-  NANOSECONDS on this build, despite docs claiming microseconds.
-  Verified empirically (two console reads ~3s apart on an idle tab)
-  and corroborated by aboutProcesses.js normalising deltaT with
-  NS_PER_MS. Divisor is 1_000_000 to ms. The µs assumption (v0.1.1)
-  produced ~930%, clamped to a universal "100%".
-- v0.1.0's original ms/ms division inflated figures ×1000 (tens of
-  thousands).
+---
 
 ## history-expiry.js (Baycat History Expiry)
+
+### v0.1.2 — Header slimmed; history relocated here
+- `@description` reduced to a functional summary.
 
 ### v0.1.1 — Fixed NS_ERROR_ILLEGAL_VALUE on addObserver
 - start() registered a null `observer` variable instead of the real
@@ -158,37 +59,278 @@ by version.
   silently rejected as an empty filter (verified in History.sys.mjs
   validation branch, line ~475).
 - Inherited Floorp quirk, deliberate: ANY pref write re-anchors the
-  session-only cutoff to now. UI writers must change-guard
-  (the pane's history select does).
+  session-only cutoff to now. UI writers must change-guard (the pane's
+  history select does).
+- Startup prune is deferred ~5s past session restore to avoid contending
+  with its Places writes.
 
-## baycat-loader.uc.js
+---
 
-### v0.2.4 — Header/notes slimmed; history relocated here
-- @description reduced to a functional summary; the NOTES block
-  trimmed to operating essentials (LOAD_ORDER contract, subfolder
-  path, failure semantics).
+## settings.js (Baycat Settings Pane)
 
-### Design rationale (carried from the original NOTES block)
-- Explicit list over directory enumeration: "is it loaded?" is a
-  matter of reading one list and one log line, never an accident of
-  filename sorting. Deliberate; do not add auto-discovery.
-- Dependents skip when the workspace manager fails because running
-  consumers into a broken environment produces worse failures than
-  a visibly down suite; per-file isolation covers everything else.
-- The installer refreshes the subfolder wholesale, so stale copies
-  cannot resurrect themselves — reinforcing that unlisted files
-  staying inert is load-bearing behaviour, not a nicety.
-- fx-autoconfig only auto-loads top-level chrome/JS/ files; the
-  subfolder is reached via its chrome registry and loadSubScript,
-  preserving classic-script semantics (window/gBrowser/document/
-  Services resolve as usual).
-- Operating essentials formerly in the NOTES block: LOAD_ORDER is the
-  contract (strict top-to-bottom order; adding a script is a one-line
-  edit; unlisted files are inert); subfolder is chrome/JS/baycat/ under
-  the profile root, served via chrome://userscripts/content/baycat/;
-  manager failure skips its dependents with a logged reason, any other
-  failure is logged and the remaining scripts still load.
+### v0.2.7 — Header/comments slimmed; history relocated here
+- `@description` reduced to a functional summary; narrative comments
+  (HEADING/ICON/MODULE/IDEMPOTENCY rules) compressed to terse preventive
+  comments in code, rationale moved to this file. Comment-only change.
 
-### v0.2.3 — Slot 10: settings.js
-### v0.2.2 — Slot 9: history-expiry.js
-### v0.2.1 — Slot 8: tab-resources.js
+### v0.2.6 — Fluent removed entirely
+- Deleted `scripts/baycat/i18n/baycat.ftl`, the FTL_ID constant,
+  ensureFluent(), and the l10nId in registerPane.
+- Verified against setting-pane.mjs: l10nId is an optional config
+  property; the template stamps data-l10n-id unconditionally so a
+  missing one just renders no attribute. The breadcrumb template that
+  genuinely translates l10nId runs for sub-panes only; ours is top-level.
+  The imperative heading (v0.2.4) made the Fluent path redundant — it
+  never resolved on this build anyway.
+
+### v0.2.5 — Native themed wrench + rail placement
+- ICON is Mozilla's control-center wrench
+  (browser/themes/shared/controlcenter/wrench.svg) embedded verbatim as a
+  data URI, its sole styling attribute fill="context-fill".
+  -moz-context-properties substitution (grants: fill on nav button,
+  fill+stroke on page header) paints it with the surface's currentColor,
+  so it follows hover/selected/light-dark like stock icons.
+- LESSONS: never set literal fill/stroke inside an SVG bound for
+  context-properties (pins it black, opts out of theming — the v0.2.4
+  bug); prefer filled silhouettes over stroked outlines (the nav button
+  grants fill only); verbatim native geometry or nothing (two hand-rolled
+  attempts produced "the cigar").
+- The chrome:// URL for the same file failed to resolve in the prefs
+  document despite being listed in jar.inc.mn — cause unverified; data-URI
+  embedding sidesteps it and is proven.
+- Nav button moved to immediately before MozPageNav's <hr>, i.e. after
+  the last primary pane button, ahead of the secondary links. Anchoring
+  on the <hr> (not a sibling button) survives upstream pane reorderings.
+  Fallback: after the last pane button.
+
+### v0.2.4 — Imperative heading
+- The pane showed icon but no heading: the L10nRegistry FileSource path
+  never resolved the message on this build. moz-page-header's heading is
+  a fluent-decorated Lit property; we now set
+  pane.pageHeaderEl.heading from BaycatI18n after first render and await
+  the header's updateComplete. This superseded the Fluent machinery
+  (removed in v0.2.6).
+
+### v0.2.3 — Managers from the prefs window's own globals
+- THE central lesson of this pane: take SettingPaneManager /
+  SettingGroupManager from win.SettingPaneManager /
+  win.SettingGroupManager — the instances the prefs page created by
+  importing its config into its own global, with bare document/window
+  references correctly bound. Registering from any other instance
+  appends to the wrong document and dies before register_module,
+  leaving a nav button wired to an unknown category ("Unknown in-content
+  prefs category" in gotoPref).
+- v0.2.1's ChromeUtils.importESModule(..., { global: win }) was invalid —
+  the option is an enum ("current"/"shared"), not a window. v0.2.1/0.2.2's
+  plain import bound the module to the BROWSER window: a second, separate
+  instance whose registerPane hit a null mainPrefPane. The error vanished
+  silently because v0.2.0 had try/finally with no catch; catches were
+  added and remain.
+
+### v0.2.2 — Idempotency rule
+- The "already injected" early-return guard must test COMPLETION (nav
+  button present), never an intermediate artifact. v0.2.1 created the
+  setting-pane element mid-injection, so guarding on it made every retry
+  short-circuit before the button installed — the rail entry never
+  appeared. Each step now carries its own guard (registration: _data.has;
+  population: data-baycat-populated attribute; button: NAV_ID) so
+  retries are safe.
+
+### v0.2.1 — Ordering + error visibility
+- Registration must precede nav-button installation: a visible button
+  routed to an unregistered category throws in gotoPref (init_all →
+  gotoPref → "Unknown in-content prefs category").
+- inject() gained a real catch; no silent unhandled rejections.
+
+### v0.2.0 — Architecture pivot to declarative registration
+- The Floorp-era recipe (build children inside a setting-pane) is
+  obsolete in this tree: setting-pane is a Lit-owned element
+  (createRenderRoot returns the element itself) whose render() template
+  REPLACES any imperative children. Our cards were wiped on first
+  render; fluent-dom errors followed from the header's unsatisfied l10n
+  demands.
+- New pattern per native config/firefoxLabs.mjs (the in-tree imperative
+  escape hatch): register a minimal hidden group +
+  SettingPaneManager.registerPane (which creates the pane element,
+  appends to #mainPrefPane, and calls register_module with BOTH category
+  registries), then await pane.updateComplete and populate the pane's
+  section with moz-card/moz-fieldset/moz-checkbox rows.
+- Earlier: v0.1.x reached for gCategoryInits/gCategoryModules by hand;
+  this tree's gotoPref dereferences gCategoryModules.get(...) unguarded,
+  so half-registered categories crash the router. Hand registration is
+  fully superseded by the labs pattern.
+
+---
+
+## tab-resources.js (Baycat Tab Resources)
+
+### v0.1.3 — Header slimmed; history relocated here
+- `@description` reduced to a functional summary.
+
+### v0.1.2 — Corrected CPU units
+- ChromeUtils.requestProcInfo()'s child.cpuTime behaves as NANOSECONDS
+  on this build, despite docs claiming microseconds. Verified
+  empirically (two console reads ~3s apart on an idle tab) and
+  corroborated by aboutProcesses.js normalising deltaT with NS_PER_MS.
+  Divisor is 1_000_000 to ms. The µs assumption (v0.1.1) produced
+  ~930%, clamped to a universal "100%".
+- v0.1.0's original ms/ms division inflated figures ×1000 (tens of
+  thousands).
+
+---
+
+## workspace-manager.js (Baycat Workspaces)
+
+### v0.1.7 — Header slimmed; history relocated here
+- `@description` reduced to a functional summary; version-notes-style
+  v0.1.2/v0.1.3/v0.1.4 entries moved here verbatim (below). Two
+  preventive comments stay in code at the sequencing-sensitive sites
+  (updateVisibility, switchWorkspace).
+
+### Version history (from the former header)
+- v0.1.2: deleteWorkspace DELETES the workspace's tabs (removeTabs, pins
+  included) rather than relocating them. Deleting the workspace owning
+  every tab first opens a fallback tab in the default workspace; the
+  close keep-alive is disarmed for the bulk removal.
+- v0.1.3: isNameTaken(name, exceptId) — case-insensitive uniqueness
+  check shared by all callers; the API itself does not reject duplicates,
+  callers enforce (UI re-prompts).
+- v0.1.4: setWorkspaceIcon(id, iconId) stores an optional per-workspace
+  icon (BaycatIconPack id; null resets). Validated against the pack when
+  loaded, stored as-is otherwise — no hard dependency.
+
+### Rationale (carried from the former header, still load-bearing)
+- Attribution via SessionStore custom tab values (setCustomTabValue ->
+  extData); store/active in prefs.
+- Pinned tabs are never pinned/unpinned or hidden natively: foreign pins
+  get the baycat-workspace-hidden attribute and are hidden by CSS
+  (workspaces.css). If this ever changes, sync workspaces.css.
+- Sequencing rules from Nova's strip machinery — both guards fail
+  SILENTLY, so ordering is load-bearing:
+  - hideTab refuses to hide the window's only visible tab ->
+    updateVisibility SHOWS first, then HIDES.
+  - hideTab refuses to hide the currently SELECTED tab -> switchWorkspace
+    (and moveTabToWorkspace) fix selection BEFORE the visibility pass.
+- Persistence: SS_KEY "baycatWorkspace"; prefs baycat.workspaces.store
+  (registry JSON) and baycat.workspaces.active.
+
+---
+
+## workspace-ui.js (Baycat Workspace UI)
+
+### v0.3.5 — Header slimmed; history relocated here
+- @description reduced to a functional summary; the design-document
+  header (entry-point anatomy, widget-lifecycle lessons, panelview
+  padding bug) moved here. Comment-only change.
+
+### Carried from the former header
+- Entry points: (1) workspace section in the "List all tabs"
+  panelview — flat subviewbutton rows (menuitems are inert in a
+  panelview; menu drill-downs are poor UX; both tried earlier),
+  appended INTO .panel-subview-body so it inherits native padding
+  (the v0.2.8 "no padding at the end" bug came from sitting outside
+  it); rebuilt fresh on every view open. Workspace rows carry
+  data-baycat-workspace="true" so workspaces.css reserves the icon
+  gutter on workspace rows only. (2) Workspaces toolbar button as a
+  real CustomizableUI widget — draggable, placement persisted.
+  (3) "Move to workspace" submenu in the tab context menu.
+- Widget lifecycle lessons (v0.3.0–v0.3.4):
+  - The per-window construction callback for type="custom" widgets
+    is onBuild, NOT "build" (CUI silently ignores "build").
+  - A widget registered after toolbars built needs
+    ensureWidgetPlacedInWindow(widgetId, window) — ID first,
+    WINDOW second.
+  - REGISTRATION GUARD: never guard createWidget on truthiness of
+    CUI.getWidget(id) alone — once a placement is saved, getWidget
+    returns a wrapper for ANY id, registered or not. Guard on the
+    returned widget carrying our onBuild instead.
+  - DEFAULT POSITION: on first placement only, insert just left of
+    the native alltabs-button via getWidgetIdsInArea(AREA_TABSTRIP)
+    + addWidgetToArea; falls back to append if absent. Never runs
+    once a placement is saved — user customisations always win.
+
+---
+
+## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.8.1 — Header slimmed; history relocated here
+- @description reduced to a functional summary; the version-history
+  header (v0.7.0–v0.7.5 notes) moved here. Comment-only change.
+
+### Version history (from the former header)
+- v0.7.5: restores the workspace icon picker command handlers
+  (Change/Reset icon) lost since the v0.7.0 multipart delivery;
+  adds Delete workspace to the workspace context menu (default
+  protected); removes the v0.7.2 chrome-load diagnostic.
+- v0.7.4: placement guard against SidebarController.setPosition()
+  re-stamping style.order on every #browser child.
+- v0.7.2: chrome-typed browser for stock panels (NEVER type=
+  "content" — revamp pages need documentGlobal.top to resolve to
+  the chrome window). This is the docshell lesson; do not regress.
+- v0.7.1: downloads icon URL fix (icon lives in a subdirectory);
+  bookmarks gate removed (sidebar.updatedBookmarks.enabled ships
+  release-default-false and wrongly suppressed the button — the
+  revamp page never reads it); currentContextMenu shim with retry
+  + lazy install guards revamp pages when the native sidebar is
+  closed.
+- v0.7.0: stock toolbar panels (STOCK_PANELS registry, stockPanels
+  CSV pref).
+
+---
+
+## icon-pack.js (Baycat Icon Pack)
+
+### v0.2.2 — Header slimmed; history relocated here
+- Former header note: the 60-icon Tabler set is served from
+  chrome://userChrome/content/baycat/icons/; the installer copies
+  repo img/icons into the profile resources folder (deployed
+  verbatim — an older header claimed the installer rewrote the
+  file, which was inaccurate). Comment-only change.
+
+---
+
+## workspace-pins.js (Baycat Per-Workspace Pins)
+
+### v0.1.1 — Header slimmed; history relocated here
+- @description reduced to a functional summary. Comment-only change.
+
+### Carried from the former header
+- Classification NEVER reorders; repair only fires on a genuine
+  front-contiguity violation; compaction walks the strip in current
+  DOM order so drag arrangements survive; repairs are suspended
+  during pinned-tab drags plus a settle window; runs only when two or
+  more workspaces' pins are actually interleaved.
+- Depends on BaycatWorkspaces (workspace-manager.js) for attribution;
+  falls back to the default workspace if it is absent.
+
+---
+
+## workspace-keys.js (Baycat Workspace Keys)
+
+### v0.1.1 — Header slimmed
+- Keyboard cycling via the native BaycatWorkspaces API; defers
+  silently if the manager has not loaded yet (order-independent).
+  Comment-only change.
+
+---
+
+## i18n.js (Baycat I18n)
+
+### v0.1.1 — Header slimmed; history relocated here
+- @description reduced to a functional summary. Comment-only change.
+
+### Carried from the former header
+- Loads JSON packs from chrome://userscripts/content/baycat/i18n/ via
+  fetch (JSON cannot be loadSubScript'ed).
+- Locale resolution: appLocales iterated most-preferred-first; for each
+  locale "en-GB" try the "en-GB" pack, then the bare language "en".
+  Overlays merge ON TOP OF the first complete pack found (normally
+  "en"), so a partial locale overlay degrades gracefully to complete
+  English.
+- API: await BaycatI18n.ready; BaycatI18n.t(key);
+  BaycatI18n.format(key, vars).
+- Placeholders: "{{name}}" syntax, single-pass substitution; unknown
+  placeholders are left in place (visible, not silently eaten); no
+  escaping by design — pack authors control the data.
+- If nothing resolves, t()/format() return the key itself: a missing
+  pack is loud in the UI but not fatal. Logs tagged [Baycat][I18n].

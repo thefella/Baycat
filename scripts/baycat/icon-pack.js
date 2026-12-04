@@ -1,16 +1,12 @@
 // ==UserScript==
 // @name           Baycat Icon Pack
-// @description    Single source of truth for selectable workspace icons.
-//                 v0.2.1: full 60-icon Tabler set, served from
-//                 chrome://userChrome/content/baycat/icons/ (install
-//                 script copies repo img/icons into the profile resources
-//                 folder). A workspace with
-//                 no icon or an unknown id falls back to the default
-//                 favicon.
+// @description    Registry of selectable workspace icons, served from
+//                 chrome://userChrome/content/baycat/icons/. Unknown ids
+//                 fall back to the default favicon.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.1
+// @version        0.2.2
 // ==/UserScript==
 
 (() => {

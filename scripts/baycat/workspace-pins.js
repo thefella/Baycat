@@ -1,18 +1,12 @@
 // ==UserScript==
 // @name           Baycat Per-Workspace Pins
-// @description    Keeps the active workspace's pins contiguous at the front
-//                 of the pinned region: classification NEVER reorders; repair
-//                 only fires on a genuine front-contiguity violation;
-//                 compaction walks the strip in current DOM order so drag arrangements survive;
-//                 repairs are suspended during pinned-tab drags plus a
-//                 settle window. Runs only when two or more workspaces'
-//                 pins are actually interleaved. Depends on
-//                 BaycatWorkspaces (workspace-manager.js) for attribution;
-//                 falls back to the default workspace if it is absent.
+// @description    Keeps the active workspace's pins contiguous at the
+//                 front of the pinned region. See CHANGELOG.md for
+//                 history and rationale.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {

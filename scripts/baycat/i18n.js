@@ -1,40 +1,13 @@
 // ==UserScript==
 // @name           Baycat I18n
-// @description    Locale support for the Baycat suite. Loads JSON string
-//                 packs from chrome://userscripts/content/baycat/i18n/
-//                 via fetch (JSON cannot be loadSubScript'ed), selects the
-//                 best available locale against Services.locale.appLocales
-//                 (exact match, then language prefix, then the "en" base),
-//                 and merges overlay locales ON TOP OF the base so a
-//                 partial overlay degrades gracefully to complete English.
-//
-//                 API:
-//                   await BaycatI18n.ready      - resolves once loaded
-//                   BaycatI18n.t(key)           - raw string (resolved locale)
-//                   BaycatI18n.format(key, vars)- {{placeholder}} substitution
-//
-//                 Placeholder syntax: "{{name}}", {{count}} etc. Substitution
-//                 is a single pass over the template replacing every
-//                 {{key}} it finds; unknown placeholders are left in place
-//                 (visible rather than silently eaten). There is no
-//                 escaping by design - pack authors control the data.
-//
-//                 Locale resolution rules:
-//                   - appLocales is iterated in order (most preferred first)
-//                   - for each app locale "en-GB": try "en-GB" pack, then
-//                     the bare language "en" pack
-//                   - overlays merge over the FIRST complete pack found,
-//                     which is normally "en"; so en-GB overriding only the
-//                     strings that differ is sufficient and safe
-//                   - if NOTHING resolves, t()/format() return the key
-//                     itself, so a missing pack is loud in the UI but not
-//                     fatal
-//
-//                 Logs are tagged [Baycat][I18n].
+// @description    Locale support for the Baycat suite: loads JSON
+//                 string packs, resolves the best available locale,
+//                 and exposes BaycatI18n.t() / .format() / .ready.
+//                 See CHANGELOG.md for resolution rules and rationale.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {

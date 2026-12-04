@@ -1,13 +1,11 @@
 // ==UserScript==
 // @name           Baycat Workspace Keys
-// @description    Keyboard cycling: Alt+Shift+ArrowLeft / ArrowRight switch
-//                 to the previous / next workspace. Uses the native
-//                 BaycatWorkspaces API; order-independent (defers if the
-//                 manager has not loaded yet).
+// @description    Alt+Shift+ArrowLeft/ArrowRight cycles between
+//                 workspaces via the native BaycatWorkspaces API.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {

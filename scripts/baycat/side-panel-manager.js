@@ -1,22 +1,13 @@
 // ==UserScript==
 // @name           Baycat Side Panel Manager
-// @description    Baycat side panel. v0.7.5: restores the workspace icon
-//                 picker command handlers (Change icon / Reset icon) lost
-//                 since the v0.7.0 multipart delivery, adds Delete
-//                 workspace to the workspace context menu (default
-//                 workspace protected), removes the v0.7.2 chrome-load
-//                 diagnostic. v0.7.4: placement guard against
-//                 SidebarController.setPosition() re-stamping style.order
-//                 on every #browser child. v0.7.2: chrome-typed browser
-//                 for stock panels (no type="content" - revamp pages need
-//                 documentGlobal.top to resolve to the chrome window).
-//                 v0.7.1: downloads icon URL, bookmarks gate removed,
-//                 currentContextMenu shim with retry + lazy install.
-//                 v0.7.0: stock toolbar panels. Plus v0.6.3 features.
+// @description    Baycat side panel: web panels, stock browser panels,
+//                 workspace integration, and float mode, driven by
+//                 prefs in the baycat.sidePanel.* namespace. See
+//                 CHANGELOG.md for history and rationale.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.8.0
+// @version        0.8.1
 // ==/UserScript==
 
 (() => {
