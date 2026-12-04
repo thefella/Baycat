@@ -12,6 +12,7 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.5 — Slot 11: workspace-backup.js (depends on workspace-manager)
 ### v0.2.4 — Header/notes slimmed; history relocated here
 - `@description` reduced to a functional summary; the NOTES block deleted
   entirely (no replacement block kept in-file; the code and LOAD_ORDER's
@@ -197,9 +198,71 @@ appended/prepended to the relevant section.
 
 ---
 
-## workspace-manager.js (Baycat Workspaces)
+## workspace-backup.js (Baycat Workspace Backup)
+
+### v0.1.1 — Restore preserves workspace order
+- doRestore() now calls BW.reorderWorkspaces() with the backup's
+  workspace id sequence after the additive merge, so a restored
+  workspace returns to its original position instead of the array
+  tail (the bug: delete the middle workspace, restore, and it
+  reappeared at the end).
+- Semantics (deliberate): the backup's order is authoritative for
+  ids that exist locally; local-only workspaces (created after the
+  backup was taken) keep their relative order and append after the
+  sequenced ones — no position data exists for interpolation.
+
+### v0.1.0 — Initial release (core, no UI yet)
+- Manual backup/restore of the workspace registry and pinned tabs
+  into baycat.workspaceBackup as one JSON artefact:
+  { v: 1, ts, device, store: {workspaces, defaultID}, pins }.
+- Backup: stores listWorkspaces() verbatim (order implicit in the
+  array — the authoritative sequence), plus every pinned tab's URL
+  and workspace id. Device field from
+  identity.fxaccounts.account.device.name (kept even if the UI
+  never shows it — capability first, visibility later). No tab
+  titles (Floorp 3.0.2 lesson: unused payload).
+- Pin URL extraction is two-tier: tab.linkedBrowser.currentURI.spec
+  first, SessionStore.getTabState entries fallback for lazy tabs;
+  unreadable pins are counted and reported, never silently dropped.
+- Restore is ONE PASS, unlike the Floorp original: Floorp's script
+  wrote the store pref behind Floorp's own workspaces module and
+  needed deferred pins + restart + second pass because the live
+  module didn't refresh. Baycat owns its manager, so restore goes
+  through BW.importWorkspaces() (live merge) then pins tabs
+  directly with moveTabToWorkspace (which stamps the SS_KEY custom
+  value). No restart, no second pass.
+- All pins open inBackground so the active workspace never chases
+  the restore (moveTabToWorkspace flips the active workspace when
+  the moved tab is selected; background tabs are never selected).
+- Additive merge by id: existing local workspaces are never
+  overwritten; already-pinned URLs are skipped case-insensitively.
+- Sync transport: services.sync.prefs.sync.baycat.workspaceBackup =
+  true makes the backup travel via Firefox Sync; restore stays a
+  manual action by design.
+- Console entry points until the settings-pane card exists:
+  window.BaycatWorkspaceBackup.backup() / .restore(). Both return
+  summary objects for scripted/testing use.
+
+
+
+### v0.1.8 — importWorkspaces() for backup restore
+- New API method: importWorkspaces(incoming) — additive merge by id
+  for workspace-backup.js. Existing local workspaces are never
+  overwritten; incoming ids that collide are skipped and reported.
+  Additive-only is deliberate: an empty Baycat store always has
+  default, so Floorp's "verbatim replace on empty store" mode has
+  no Baycat equivalent and none is wanted.
+- The backup's defaultID is NOT imported: local default is
+  immutable by construction and is the merge target wherever the
+  backup's pins reference it.
 
 ### v0.1.7 — Header slimmed; history relocated here
+- @description reduced to a functional summary; version-notes-style
+  v0.1.2/v0.1.3/v0.1.4 entries moved here verbatim (below). Two
+  preventive comments stay in code at the sequencing-sensitive sites
+  (updateVisibility, switchWorkspace).
+
+
 - `@description` reduced to a functional summary; version-notes-style
   v0.1.2/v0.1.3/v0.1.4 entries moved here verbatim (below). Two
   preventive comments stay in code at the sequencing-sensitive sites

@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.7
+// @version        0.1.9
 // ==/UserScript==
 
 (() => {
@@ -313,6 +313,60 @@
       save();
       log("Moved workspace", id, delta < 0 ? "up" : "down");
       return true;
+    },
+
+    /**
+     * Reorder the registry so it matches the given id sequence. Ids that
+     * exist in the backup but not locally are ignored (they were never
+     * imported); ids that exist locally but not in the sequence keep
+     * their relative order and append after the sequenced ones.
+     * Used by workspace-backup.js so a restored workspace returns to
+     * its original position, not the array tail.
+     * @param {string[]} ids backup-order workspace ids
+     */
+    reorderWorkspaces(ids) {
+      if (!Array.isArray(ids) || !ids.length) return;
+      const inOrder = [];
+      const seen = new Set();
+      for (const id of ids) {
+        const ws = byId(id);
+        if (ws && !seen.has(id)) { inOrder.push(ws); seen.add(id); }
+      }
+      const rest = store.workspaces.filter(w => !seen.has(w.id));
+      store.workspaces = [...inOrder, ...rest];
+      save();
+      log("Reordered registry to match backup sequence.");
+    },
+
+    /**
+     * Add workspaces from a backup (or any external source) by id,
+     * WITHOUT touching existing ones. Additive merge: an incoming id
+     * that already exists locally is skipped, never overwritten. Used
+     * by workspace-backup.js so a restore is live immediately - no
+     * restart, no second pass.
+     * @param {Array<{id: string, name: string, icon?: string}>} incoming
+     * @returns {[string[], string[]]} [addedIds, skippedIds]
+     */
+    importWorkspaces(incoming) {
+      const addedIds = [];
+      const skippedIds = [];
+      if (!Array.isArray(incoming)) return [addedIds, skippedIds];
+      for (const ws of incoming) {
+        if (!ws?.id || !ws.name || byId(ws.id)) {
+          if (ws?.id) skippedIds.push(ws.id);
+          continue;
+        }
+        const clean = { id: ws.id, name: String(ws.name) };
+        if (ws.icon) clean.icon = String(ws.icon);
+        store.workspaces.push(clean);
+        addedIds.push(ws.id);
+      }
+      if (addedIds.length) {
+        save();
+        updateVisibility();
+      }
+      log(`Imported ${addedIds.length} workspace(s), skipped ${skippedIds.length}.`);
+      return [addedIds, skippedIds];
     },
 
     /**
