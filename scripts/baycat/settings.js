@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.0
+// @version        0.3.3
 // ==/UserScript==
 
 (() => {
@@ -82,6 +82,50 @@
         { value: -1,  labelKey: "historyOptionForever" },
       ] },
   ];
+
+  // ---------------- backup card helpers ----------------
+  // The Backup card calls BaycatWorkspaceBackup (workspace-backup.js)
+  // via the OPENER window: about:preferences is always opened from a
+  // browser window, and the backup script defines its global there.
+  // Direct window.X references would no-op in the prefs document.
+
+  const BACKUP_PREF_READ = "baycat.workspaceBackup";
+  const SYNC_HINT_PREF    =
+    "services.sync.prefs.sync.baycat.workspaceBackup";
+
+  const backupExists = () => {
+    try {
+      return !!Services.prefs.getStringPref(BACKUP_PREF_READ, "");
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const readBackupMeta = () => {
+    try {
+      const parsed = JSON.parse(
+        Services.prefs.getStringPref(BACKUP_PREF_READ, ""));
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const fmtBackupTs = iso => {
+    try {
+      const d = new Date(iso);
+      if (isNaN(d)) return iso;
+      return d.toLocaleString(undefined, {
+        day: "numeric", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      });
+    } catch (e) {
+      return iso;
+    }
+  };
+
+  const getBackupApi = win =>
+    win.opener?.BaycatWorkspaceBackup || null;
 
   // Mozilla's control-center wrench, embedded verbatim. Its only
   // styling is fill="context-fill": the consuming surface's
@@ -175,70 +219,70 @@
   // ---------------- row builders ----------------
 
   const buildCheckboxRow = (doc, item, msg) => {
-      const sc = doc.createElementNS(HTML_NS, "setting-control");
+    const sc = doc.createElementNS(HTML_NS, "setting-control");
 
-      const cb = doc.createElementNS(HTML_NS, "moz-checkbox");
-      cb.setAttribute("data-baycat-pref", item.pref);
-      cb.setAttribute("label", msg(item.labelKey));
-      cb.checked = getVal(item.pref, item.def, item.kind);
+    const cb = doc.createElementNS(HTML_NS, "moz-checkbox");
+    cb.setAttribute("data-baycat-pref", item.pref);
+    cb.setAttribute("label", msg(item.labelKey));
+    cb.checked = getVal(item.pref, item.def, item.kind);
 
-      if (item.descKey) {
-        const d = doc.createElementNS(HTML_NS, "div");
-        d.slot = "description";
-        d.className = "description text-deemphasized";
-        d.textContent = msg(item.descKey);
-        cb.appendChild(d);
-      }
+    if (item.descKey) {
+      const d = doc.createElementNS(HTML_NS, "div");
+      d.slot = "description";
+      d.className = "description text-deemphasized";
+      d.textContent = msg(item.descKey);
+      cb.appendChild(d);
+    }
 
-      // moz-controls may deliver both change and command; the duplicate
-      // write is the same value, so it's harmless.
-      const onToggle = () => setVal(item.pref, cb.checked, item.kind);
-      cb.addEventListener("change", onToggle);
-      cb.addEventListener("command", onToggle);
+    // moz-controls may deliver both change and command; the duplicate
+    // write is the same value, so it's harmless.
+    const onToggle = () => setVal(item.pref, cb.checked, item.kind);
+    cb.addEventListener("change", onToggle);
+    cb.addEventListener("command", onToggle);
 
-      sc.appendChild(cb);
-      return sc;
+    sc.appendChild(cb);
+    return sc;
   };
 
   const buildSelectRow = (doc, item, msg) => {
-      const sel = doc.createElementNS(HTML_NS, "moz-select");
-      sel.setAttribute("data-baycat-pref", item.pref);
-      sel.setAttribute("label", msg(item.labelKey));
+    const sel = doc.createElementNS(HTML_NS, "moz-select");
+    sel.setAttribute("data-baycat-pref", item.pref);
+    sel.setAttribute("label", msg(item.labelKey));
 
-      for (const opt of item.options || []) {
-        const o = doc.createElementNS(HTML_NS, "moz-option");
-        o.setAttribute("label", msg(opt.labelKey));
-        o.value = String(opt.value);
-        sel.appendChild(o);
+    for (const opt of item.options || []) {
+      const o = doc.createElementNS(HTML_NS, "moz-option");
+      o.setAttribute("label", msg(opt.labelKey));
+      o.value = String(opt.value);
+      sel.appendChild(o);
+    }
+
+    if (item.descKey) {
+      const d = doc.createElementNS(HTML_NS, "div");
+      d.slot = "description";
+      d.textContent = msg(item.descKey);
+      sel.appendChild(d);
+    }
+
+    sel.value = String(getVal(item.pref, item.def, item.kind));
+
+    sel.addEventListener("change", () => {
+      const current = String(getVal(item.pref, item.def, item.kind));
+      if (sel.value === current) return; // no-op write guard
+
+      if (item.kind === "int") {
+        const num = parseInt(sel.value, 10);
+        if (Number.isNaN(num)) return;
+        // History re-anchors its session cutoff on ANY pref write:
+        // only genuine value changes may reach the pref.
+        setVal(item.pref, num, item.kind);
+      } else {
+        setVal(item.pref, sel.value, item.kind);
       }
+      log(item.pref, "->", sel.value);
+    });
 
-      if (item.descKey) {
-        const d = doc.createElementNS(HTML_NS, "div");
-        d.slot = "description";
-        d.textContent = msg(item.descKey);
-        sel.appendChild(d);
-      }
-
-      sel.value = String(getVal(item.pref, item.def, item.kind));
-
-      sel.addEventListener("change", () => {
-        const current = String(getVal(item.pref, item.def, item.kind));
-        if (sel.value === current) return; // no-op write guard
-
-        if (item.kind === "int") {
-          const num = parseInt(sel.value, 10);
-          if (Number.isNaN(num)) return;
-          // History re-anchors its session cutoff on ANY pref write:
-          // only genuine value changes may reach the pref.
-          setVal(item.pref, num, item.kind);
-        } else {
-          setVal(item.pref, sel.value, item.kind);
-        }
-        log(item.pref, "->", sel.value);
-      });
-
-      return sel;
-    };
+    return sel;
+  };
 
   const buildRow = (doc, item, msg) =>
     (item.kind === "int" || item.kind === "select-string")
@@ -271,12 +315,112 @@
     return frag;
   };
 
+  // ---------------- backup card ----------------
+
+  // Action card per the firefoxLabs.mjs idiom: createElement +
+  // attributes + addEventListener + append. moz-button is the stock
+  // vocabulary (translations.js uses it the same way); the sync toggle
+  // is the same moz-checkbox pattern as every pref row in the pane.
+  const buildBackupCard = (doc, win, msg) => {
+    const BWB = getBackupApi(win);
+
+    const card = doc.createElementNS(HTML_NS, "moz-card");
+    const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+    fieldset.setAttribute("label", msg("settingsSectionBackup"));
+    fieldset.setAttribute("headinglevel", "3");
+    fieldset.setAttribute("hasheading", "");
+
+    // Status line: last backup time, or "never".
+    const status = doc.createElementNS(HTML_NS, "div");
+    status.id = "baycat-backup-status";
+    status.className = "description text-deemphasized";
+    const meta = readBackupMeta();
+    status.textContent = meta?.ts
+      ? msg("backupStatusLast", { time: fmtBackupTs(meta.ts) })
+      : msg("backupStatusNone");
+    fieldset.appendChild(status);
+
+    // Buttons row.
+    const row = doc.createElementNS(HTML_NS, "div");
+
+    const backupBtn = doc.createElementNS(HTML_NS, "moz-button");
+    backupBtn.id = "baycat-backup-button";
+    backupBtn.setAttribute("label", msg("backupButtonLabel"));
+    backupBtn.addEventListener("click", async () => {
+      const api = getBackupApi(win);
+      if (!api) {
+        status.textContent = msg("backupStatusFailed", {
+          reason: "workspace-backup.js not loaded" });
+        return;
+      }
+      const res = await api.backup();
+      status.textContent = res?.ok
+        ? msg("backupStatusSaved", {
+            workspaces: res.workspaces, pins: res.pins })
+        : msg("backupStatusFailed", { reason: res?.reason || "?" });
+    });
+    row.appendChild(backupBtn);
+
+    const restoreBtn = doc.createElementNS(HTML_NS, "moz-button");
+    restoreBtn.id = "baycat-restore-button";
+    restoreBtn.setAttribute("label", msg("restoreButtonLabel"));
+    restoreBtn.disabled = !backupExists() || !BWB;
+    restoreBtn.addEventListener("click", async () => {
+      const api = getBackupApi(win);
+      if (!api) {
+        status.textContent = msg("restoreStatusFailed", {
+          reason: "workspace-backup.js not loaded" });
+        return;
+      }
+      const res = await api.restore();
+      if (res?.ok) {
+        status.textContent = msg("restoreStatusDone", {
+          workspaces: res.workspacesAdded,
+          pins: res.rePinned,
+          skipped: res.skipped });
+      } else {
+        status.textContent = msg("restoreStatusFailed", {
+          reason: res?.reason || "?" });
+      }
+    });
+    row.appendChild(restoreBtn);
+    fieldset.appendChild(row);
+
+    // Sync toggle: writes the sync transport pref directly - no
+    // about:config trip, no raw pref name in the UI. Disabled until a
+    // backup exists (nothing to sync otherwise).
+    const syncSc = doc.createElementNS(HTML_NS, "setting-control");
+    const syncCb = doc.createElementNS(HTML_NS, "moz-checkbox");
+    syncCb.setAttribute("data-baycat-sync-pref", SYNC_HINT_PREF);
+    syncCb.setAttribute("label", msg("backupSyncLabel"));
+
+    const syncDesc = doc.createElementNS(HTML_NS, "div");
+    syncDesc.slot = "description";
+    syncDesc.className = "description text-deemphasized";
+    syncDesc.textContent = msg("backupSyncDesc");
+    syncCb.appendChild(syncDesc);
+
+    syncCb.checked = Services.prefs.getBoolPref(SYNC_HINT_PREF, false);
+    syncCb.disabled = !backupExists();
+
+    const onSyncToggle = () =>
+      Services.prefs.setBoolPref(SYNC_HINT_PREF, syncCb.checked);
+    syncCb.addEventListener("change", onSyncToggle);
+    syncCb.addEventListener("command", onSyncToggle);
+
+    syncSc.appendChild(syncCb);
+    fieldset.appendChild(syncSc);
+
+    card.appendChild(fieldset);
+    return card;
+  };
+
   // ---------------- pane population ----------------
 
   // Only called after the pane's first Lit render: the setting-pane
   // template replaces any children appended earlier. Marker prevents
   // duplicate cards across retries.
-  const populatePane = (pane, doc, msg) => {
+  const populatePane = (pane, win, doc, msg) => {
     if (pane.hasAttribute("data-baycat-populated")) return;
     const section = pane.querySelector(":scope > section") || pane;
 
@@ -320,6 +464,13 @@
       }
     }
 
+    // Backup card: an action card, appended after the pref sections.
+    try {
+      section.appendChild(buildBackupCard(doc, win, msg));
+    } catch (e) {
+      log("Backup card failed; skipped:", e);
+    }
+
     pane.setAttribute("data-baycat-populated", "true");
   };
 
@@ -338,6 +489,14 @@
     for (const el of doc.querySelectorAll("[data-baycat-stock]")) {
       el.checked = current.includes(el.getAttribute("data-baycat-stock"));
     }
+    // Backup card live state: the sync checkbox follows the pref, and
+    // the restore button enables as soon as a backup exists.
+    for (const el of doc.querySelectorAll("[data-baycat-sync-pref]")) {
+      el.checked = Services.prefs.getBoolPref(SYNC_HINT_PREF, false);
+      el.disabled = !backupExists();
+    }
+    const restoreBtn = doc.getElementById("baycat-restore-button");
+    if (restoreBtn) restoreBtn.disabled = !backupExists();
   };
 
   // ---------------- nav button ----------------
@@ -384,6 +543,16 @@
 
   const inject = async (win, attempt = 0) => {
     const doc = win.document;
+
+    // Restart survival: on a session-restored prefs window the native
+    // router reads #baycat BEFORE the pane is registered, fails to find
+    // the category, and clobbers the hash to a fallback (#sync et al).
+    // Capture the intent on the first inject() attempt, before the
+    // native router can destroy the evidence, and replay it after
+    // registration once the category exists.
+    if (attempt === 0 && win.location.hash === "#baycat") {
+      win.__baycatPendingDeepLink = true;
+    }
 
     // Completion guard: the nav button is the final artifact. Guarding
     // on anything created mid-injection lets retries short-circuit
@@ -456,7 +625,7 @@
         log("Heading set failed (continuing):", e);
       }
 
-      populatePane(pane, doc, msg);
+      populatePane(pane, win, doc, msg);
 
       if (!installNavButton(doc)) {
         if (attempt < WAIT_MAX) {
@@ -468,25 +637,34 @@
       }
 
       // Deep links delegate to the native router; we only initiate.
-      win.addEventListener("hashchange", () => {
-        if (win.closed) return;
-        if (win.location.hash === "#baycat") {
-          try { win.gotoPref(CATEGORY); }
-          catch (e) { log("gotoPref(hash) failed:", e); }
-        }
-      });
-      if (win.location.hash === "#baycat") {
-        win.setTimeout(() => {
+        win.addEventListener("hashchange", () => {
           if (win.closed) return;
-          if (win.location.hash !== "#baycat") return;
-          try {
-            win.gotoPref(CATEGORY);
-            log("Deep-link routed.");
-          } catch (e) { log("Deep-link gotoPref failed:", e); }
-        }, DL_DELAY);
-      }
+          if (win.location.hash === "#baycat") {
+            try { win.gotoPref(CATEGORY); }
+            catch (e) { log("gotoPref(hash) failed:", e); }
+          }
+        });
 
-      const watch = [...PREFS.map(p => p.pref), STOCK_PREF];
+        // Replay the restart-survival intent captured at attempt 0. The
+        // category now exists; gotoPref routes natively and rewrites the
+        // hash itself, exactly as if the user had clicked the rail.
+        if (win.__baycatPendingDeepLink) {
+          delete win.__baycatPendingDeepLink;
+          win.setTimeout(() => {
+            if (win.closed) return;
+            try {
+              win.gotoPref(CATEGORY);
+              log("Restart deep-link replayed.");
+            } catch (e) { log("Deep-link replay failed:", e); }
+          }, DL_DELAY);
+        }
+
+      const watch = [
+        ...PREFS.map(p => p.pref),
+        STOCK_PREF,
+        SYNC_HINT_PREF,
+        BACKUP_PREF_READ,
+      ];
       const observers = watch.map(name => {
         const fn = () => refreshStamped(doc, msg);
         Services.prefs.addObserver(name, fn);

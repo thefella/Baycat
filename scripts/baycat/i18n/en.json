@@ -59,5 +59,16 @@
     "historyOptionThreeMonths": "Three months",
     "historyOptionSixMonths": "Six months",
     "historyOptionOneYear": "One year",
-    "historyOptionForever": "Forever"
+    "historyOptionForever": "Forever",
+    "settingsSectionBackup": "Backup",
+    "backupButtonLabel": "Back up workspaces",
+    "restoreButtonLabel": "Restore from backup",
+    "backupStatusNone": "No backup yet.",
+    "backupStatusLast": "Last backup: {{time}}",
+    "backupStatusSaved": "Backed up {{workspaces}} workspace(s) and {{pins}} pinned tab(s).",
+    "backupStatusFailed": "Backup failed: {{reason}}",
+    "restoreStatusDone": "Restored {{workspaces}} workspace(s) and {{pins}} pinned tab(s) ({{skipped}} already present).",
+    "restoreStatusFailed": "Restore failed: {{reason}}",
+    "backupSyncLabel": "Sync backup between machines",
+    "backupSyncDesc": "Automatically carry the backup to your other signed-in devices via Firefox Sync."
 }

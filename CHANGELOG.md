@@ -69,6 +69,57 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+
+### v0.3.3 — Deep link survives restart
+- Bug: restarting with the browser parked on
+  about:preferences#baycat landed on #sync. Cause: on a
+  session-restored prefs window the native router reads the hash
+  BEFORE the userscript registers the pane, fails to find the
+  category, and clobbers the hash to a fallback category
+  (preferences.js hash handling). By the time our deep-link handler
+  checked location.hash, the evidence was gone.
+- Fix: inject() captures the intent on attempt 0
+  (win.__baycatPendingDeepLink) before the native router can destroy
+  it, then replays gotoPref(CATEGORY) after registration once the
+  category exists. The native router stays the single navigation
+  authority - we only make the intent survive long enough to be
+  fulfilled.
+- KNOWN COSMETIC (accepted, do not "fix"): the URL briefly hops
+  #baycat -> #sync -> #baycat during restart. The first hop is the
+  native router's fallback firing before our replay; eliminating it
+  would mean fighting the router mid-flight, which is a hack. User
+  verdict: "can live with it."
+
+### v0.3.2 — Sync hint becomes a native checkbox
+- The passive "Tip: set services.sync.prefs.sync... = true in
+  about:config" hint (whose code comment falsely claimed a click
+  handler existed) is replaced by a moz-checkbox bound directly to
+  the sync transport pref: checked-state reads the pref's bool
+  value, toggling writes it. No raw pref name in the UI, no
+  about:config trip.
+- The checkbox is disabled until a backup exists; both it and the
+  restore button update live via the pref observers (SYNC_HINT_PREF
+  and BACKUP_PREF_READ added to the watch list), so a first-ever
+  backup enables the card without reopening the pane.
+- backupSyncPrefSet helper removed (presence-of-user-value was the
+  wrong predicate for a checkbox); i18n: backupSyncHint deleted,
+  backupSyncLabel/backupSyncDesc added.
+- Process lesson: the changelog for this and v0.3.1 was written
+  BEFORE the code was in the user's hands, violating the tested-
+  first convention; reverted and rewritten now after confirmation.
+
+### v0.3.1 — Backup card added
+- Fourth card in the pane: status line, two moz-buttons calling
+  window.BaycatWorkspaceBackup via win.opener (the prefs document
+  has no suite globals - the initial delivery called window.X
+  directly and would have silently no-opped; caught post-paste and
+  corrected within the same version), restore disabled without a
+  backup, sync hint (later replaced by v0.3.2).
+- Delivery-process lesson recorded: when a delivered block proves
+  wrong, the correction ships as complete replacement blocks only,
+  never as notes bolted on after; whole-file delivery preferred for
+  multi-touchpoint fixes.
+
 ### v0.3.0 — Fully native rows; all custom CSS deleted
 - buildSelectRow rebuilt as a bare moz-select (label attribute,
   moz-option children, description via the shared "description"
