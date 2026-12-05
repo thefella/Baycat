@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.7
+// @version        0.3.8
 // ==/UserScript==
 
 (() => {
@@ -291,38 +291,29 @@
   };
 
   // 2. Tabs-toolbar Workspaces button ------------------------------------------
-  // Registered with CustomizableUI as a REAL toolbar widget: draggable in
-  // Customize mode, placement persisted by Firefox.
-  //
-  // Registration rules (all learned from CUI's source/tests; see header):
-  //   1. createWidget with onBuild (NOT "build") and defaultArea.
-  //   2. GUARD on the returned widget carrying OUR onBuild - getWidget()
-  //      truthiness is meaningless once a placement for the id is saved.
-  //   3. ensureWidgetPlacedInWindow(ID, window) - id first - materialises
-  //      the node in this already-built window; no-op if present.
-  //   4. Default position: first placement only, inserted just left of
-  //      alltabs-button; saved user placements are never touched.
-  // Fallback to direct DOM insertion only if CUI is absent.
-  const buildToolbarButton = () => {
-    const popup = el("menupopup", { id: "baycat-workspaces-popup" });
-    popup.addEventListener("popupshowing", () => {
-      while (popup.firstChild) popup.firstChild.remove();
-      buildSection(popup, "menu");
-    });
+    // Registered with CustomizableUI as a REAL toolbar widget: draggable in
+    // Customize mode, placement persisted by Firefox. Icon-only (glyph from
+    // css/baycat/), so the tooltiptext carries the visible name. Use
+    // tooltiptext, never tooltip="dynamic-shortcut-tooltip" - see CHANGELOG.
+    const buildToolbarButton = () => {
+      const popup = el("menupopup", { id: "baycat-workspaces-popup" });
+      popup.addEventListener("popupshowing", () => {
+        while (popup.firstChild) popup.firstChild.remove();
+        buildSection(popup, "menu");
+      });
 
-    // No icon here by design: css/baycat/ provides one via stylesheet.
-    const button = el("toolbarbutton", {
-      id: WIDGET_ID,
-      class: "toolbarbutton-1 chromeclass-toolbar-additional",
-      label: msg("toolbarButtonLabel"),
-      tooltip: "dynamic-shortcut-tooltip",
-    });
-    button.appendChild(popup);
-    button.addEventListener("command", e => {
-      popup.openPopup(button, "after_start", 0, 0, true, null, e);
-    });
-    return button;
-  };
+      const button = el("toolbarbutton", {
+        id: WIDGET_ID,
+        class: "toolbarbutton-1 chromeclass-toolbar-additional",
+        label: msg("toolbarButtonLabel"),
+        tooltiptext: msg("toolbarButtonLabel"),
+      });
+      button.appendChild(popup);
+      button.addEventListener("command", e => {
+        popup.openPopup(button, "after_start", 0, 0, true, null, e);
+      });
+      return button;
+    };
 
   const setupToolbarWidget = () => {
     const CUI = window.CustomizableUI;

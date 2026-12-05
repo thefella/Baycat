@@ -532,6 +532,34 @@ appended/prepended to the relevant section.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.3.8 — Toolbar button tooltip: tooltiptext, not dynamic-shortcut-tooltip
+- Bug: hovering the Workspaces toolbar button showed the literal string
+  "undefined". The label attribute was correct ("Workspaces" — verified
+  live by probe); only the hover tooltip was wrong.
+- Root cause, verified in browser.js (DynamicShortcutTooltip): the
+  button carried tooltip="dynamic-shortcut-tooltip", which routes hover
+  text through a CLOSED native registry. updateText() reads
+  nodeToTooltipMap[triggerNode.id] — a hardcoded whitelist of native
+  widget ids (downloads-button, new-tab-button, ...) into gNavigator-
+  Bundle Fluent strings. An unknown id falls through to
+  cache.get(nodeId) on a Map that never held it → undefined →
+  setAttribute("label", undefined) → the tooltip renders "undefined".
+  A custom widget can never appear in that map; the mechanism is
+  native-widget-only by construction.
+- Fix: replace the attribute with tooltiptext: msg("toolbarButtonLabel").
+  The button is icon-only (glyph from css/baycat/), so the label
+  attribute stays for widget naming/accessibility while tooltiptext
+  carries the visible name. No new i18n key — one string, one source.
+- LESSON (general): tooltip="dynamic-shortcut-tooltip" is a facility
+  for widgets whose ids Firefox has baked into nodeToTooltipMap. Third-
+  party/custom widgets must use tooltiptext. Diagnosis path that worked:
+  the user's probe (label attribute reads "Workspaces") ruled the pack
+  and build code clean before mozilla-central was opened.
+- PROCESS NOTE: the replacement block initially shipped with oversized
+  history-laden comments; the user demanded terse comments per the
+  standing rule (comments are navigators, history lives here). Second
+  delivery was accepted. Keep comment discipline even in fix blocks.
+
 ### v0.3.7 — Fail-fast at the button (workspace creation cap, UX layer)
 - newWorkspaceFlow checks the cap (BW.listWorkspaces().length >=
   BW.maxWorkspaces) at the very top of the flow and alerts before the
