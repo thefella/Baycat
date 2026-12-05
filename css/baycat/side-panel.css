@@ -76,7 +76,14 @@
     --baycat-picker-icon-pad: 6px;
 }
 
-/* --sidebar-max-width: 75vw; */
+
+/* Hide Baycat Side Panel */
+@media -moz-pref("baycat.sidePanel.disabled") {
+  #baycat-sidepanel-rail {
+    display: none !important;
+  }
+}
+
 
 #baycat-sidepanel-rail {
     color: var(--toolbar-text-color);
