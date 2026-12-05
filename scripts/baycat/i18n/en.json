@@ -72,5 +72,16 @@
     "restoreStatusDone": "Restored {{workspaces}} workspace(s) and {{pins}} pinned tab(s) ({{skipped}} already present).",
     "restoreStatusFailed": "Restore failed: {{reason}}",
     "backupSyncLabel": "Sync backup between machines",
-    "backupSyncDesc": "Automatically carry the backup to your other signed-in devices via Firefox Sync."
+    "backupSyncDesc": "Automatically carry the backup to your other signed-in devices via Firefox Sync.",
+    "containersSection": "Containers",
+    "containersIdle": "Create containers that are already populated with URLs. These websites will automatically open in their own containers. You can delete these using in the 'Tabs and Browsing' section, or you can have more granular control of the URLs using the Firefox Multi-Account Containers extension.",
+    "containersAddAll": "Add all containers",
+    "containersStatusWorking": "Working…",
+    "containersStatusCreated": "Created “{{name}}” container, {{added}} URL(s) added.",
+    "containersStatusMerged": "{{name}}: {{added}} URL(s) added, {{skipped}} already there.",
+    "containersStatusPartial": "{{name}}: {{added}} URL(s) added, {{failed}} failed.",
+    "containersStatusFailed": "{{name}}: failed ({{reason}}).",
+    "containersAddAllDone": "Added {{count}} containers width {{added}} URL(s).",
+    "containersAddAllFailed": "{{count}} container(s) failed.",
+    "containersAddSomeDesc": "Or add just the containers you want:"
 }

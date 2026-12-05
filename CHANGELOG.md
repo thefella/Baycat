@@ -12,6 +12,11 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.7 — Slot 12: containers.js (defines window.BaycatContainers)
+- One-line LOAD_ORDER addition after workspace-backup.js. The module
+  is fetched-JSON based (catalogue-driven; see containers.js section);
+  loads independently of the workspace cluster, no suite dependencies.
+
 ### v0.2.5 — Slot 11: workspace-backup.js (depends on workspace-manager)
 ### v0.2.4 — Header/notes slimmed; history relocated here
 - `@description` reduced to a functional summary; the NOTES block deleted
@@ -69,6 +74,48 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+
+### v0.4.4 — Backup card opener bug fixed; containers card finalized
+- getBackupApi now reads window.BaycatWorkspaceBackup instead of
+  win.opener?.BaycatWorkspaceBackup. The v0.3.1 lesson entry
+  OVERSTATED win.opener's reliability: about:preferences opened as a
+  TAB has a NULL opener (the property only populates for
+  window.open-spawned documents), so the Backup buttons were dead in
+  the normal case. Proven live by the containers card hitting the
+  identical flaw within minutes of delivery ("only an Add All
+  button"). Suite globals live on the LOADER's browser window —
+  settings.js's own closure window — so reading window.X directly is
+  strictly more reliable than any traversal. Amends v0.3.1's note;
+  the stale helper comment is replaced with the corrected doctrine,
+  stated identically at both card sites.
+- Containers card final shape (v0.4.0→0.4.4 accumulated): static
+  intro description, Add all zone, "add just the ones you want"
+  description, flex-wrapped per-container buttons, transient status
+  line LAST (clicks write only to it — the v0.4.2 single-div version
+  erased the card description on click, rejected). Containers card
+  renders ABOVE Backup.
+- LAYOUT JOURNEY (three natives tried and rejected): (1) wrapped div
+  with text-node gaps — jumble; (2) setting-control rows — too
+  sparse; (3) nested moz-fieldsets — awful. No native flex-wrap
+  container exists for this surface: moz-button-group hardcodes
+  justify-content:flex-end (dialog-footer component, the v0.3.4
+  lesson), and chrome-side CSS cannot reach the prefs document (the
+  v0.3.5 lesson).
+- INLINE STYLE EXCEPTION (owner-authorized, scoped): the per-
+  container button div carries style="display:flex; flex-wrap:wrap;
+  gap:.5em;" — ONE attribute, ONE container, the exact spec no
+  native component provides. Documented exception, not a licence;
+  revisit if a design-system flex container lands upstream.
+- DELIVERY PROCESS LESSONS (this arc was expensive):
+  - A "missing line of text" report received a full-card redesign
+    disguised as a repair; the user rightly rejected it. Fix what
+    was reported — no more, no less.
+  - Two delivered blocks contained defects requiring follow-up
+    corrections; the standing rule is now: any defective block is
+    re-delivered WHOLE, never patched by note.
+  - The v0.1.1-style created-flag bug and the two slips in the
+    option-4 rewrite were caught by console output and the user's
+    eye. Version churn (0.4.0→0.4.3) absorbed the iterations.
 
 ### v0.3.7 — Select-row description classes restored
 - buildSelectRow's description div was missing
@@ -270,6 +317,77 @@ appended/prepended to the relevant section.
   this tree's gotoPref dereferences gCategoryModules.get(...) unguarded,
   so half-registered categories crash the router. Hand registration is
   fully superseded by the labs pattern.
+
+---
+
+## containers.js (Baycat Containers)
+
+### v0.1.2 — Rename + fetch-URL path update
+- containers-seed.js/.json → containers.js/.json throughout. The
+  "seed" framing misdescribed the module: it is ongoing catalogue-
+  driven provisioning, not a one-shot. Loader line and installer
+  references moved with it.
+
+### v0.1.1 — fill() reports created honestly
+- The created flag mutated the result-factory helper instead of the
+  returned object, so every fill() reported created:false even when
+  the console log said "Created". Captured wasCreated before the
+  branch; proven live (fill("Meta") on a fresh container).
+- Also: the skip logic collapsed to one test (if (current) skip) —
+  "already ours" and "belongs to another container" are both no-ops,
+  never steals.
+
+### v0.1.0 — Container engine: catalogue-driven provisioning
+- Fetches containers/containers.json (deployed to chrome/JS/baycat/)
+  at boot with ~10s of 1s retries; exposes window.BaycatContainers:
+  .ready, .list(), .fill(name), .fillAll().
+- fill semantics: name-match a public container (case-insensitive);
+  create-if-missing with the catalogue's icon/color; then
+  setSiteAssociation per host — idempotent, never destructive, hosts
+  already associated to ANOTHER container are skipped (never steal).
+  Deletion/rename of containers is exclusively Firefox-native UI
+  territory; we never touch existing containers beyond associations.
+- Identity is by NAME, never id: native delete+recreate mints new ids,
+  so no caller may ever cache or hardcode userContextIds.
+- Names are literal catalogue strings, not localised: proper nouns
+  mostly; the native rename is the localization story. (A labelKey
+  mechanism was considered and deferred — additive later if asked.)
+- Observer topics exist for identity changes
+  (contextual-identity-*-changed) — deliberately unused: the card is
+  stateless actions, nothing to refresh.
+- ContextualIdentityService import is
+  moz-src:///toolkit/components/contextualidentity/... — the
+  resource://gre/modules/ path no longer resolves on current builds.
+  Empirically verified in the Browser Console first; WATCH ITEM: a
+  scheme change upstream means this import and every doc reference
+  must move together.
+- ContextualIdentityService findings (verified from the
+  mozilla-central checkout):
+  - containers.json in the profile root is NATIVE storage, not
+    MAC-only. Site associations (setSiteAssociation) are native.
+  - Association matching is EXACT-HOST ONLY: a bare-domain
+    association does NOT cover www. or deeper subdomains (empirical
+    probe; both returned 0). Front-door hosts therefore ship with
+    www twins; CDN/auth/asset/shortener hosts stand alone.
+  - Stock containers carry NO stored name (labels are Fluent); only
+    user/API creations have names. Nameless public containers are
+    the stock four; name-match can never collide with them.
+  - privacy.containers.switchDuringNavigation.enabled gates the
+    native site-association UI card AND the in-navigation
+    container-switching enforcement (DocumentLoadListener consults
+    nsISiteContainerService). SHIPPING DARK on this build: the pref
+    is in the user's cfg file; surfacing it in the Baycat pane is
+    DEFERRED to the cfg pass.
+  - Deletion via CIS.remove() is destructive (clears cookies/
+    storage via deleteDataFromOriginAttributesPattern) — the reason
+    the design is add-only, with zero destructive paths.
+- CONSOLE PROBES BEFORE CODE, per convention: seed feasibility,
+  moz-src: import resolution, and the exact-host probe (with
+  cleanup) were each run before the module was written.
+- Curated through three stages: the original one-shot console seed
+  (superseded), the catalogue JSON (source of truth), and this
+  module. The engine runs at boot but never seeds automatically —
+  the buttons and the native UI are the only writers.
 
 ---
 

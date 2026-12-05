@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.7
+// @version        0.4.4
 // ==/UserScript==
 
 (() => {
@@ -84,10 +84,8 @@
   ];
 
   // ---------------- backup card helpers ----------------
-  // The Backup card calls BaycatWorkspaceBackup (workspace-backup.js)
-  // via the OPENER window: about:preferences is always opened from a
-  // browser window, and the backup script defines its global there.
-  // Direct window.X references would no-op in the prefs document.
+  // Suite globals live on THIS window (the loader's browser window).
+  // win.opener is null when prefs opens as a tab - never rely on it.
 
   const BACKUP_PREF_READ = "baycat.workspaceBackup";
   const SYNC_HINT_PREF    =
@@ -124,8 +122,7 @@
     }
   };
 
-  const getBackupApi = win =>
-    win.opener?.BaycatWorkspaceBackup || null;
+  const getBackupApi = win => window.BaycatWorkspaceBackup || null;
 
   // Mozilla's control-center wrench, embedded verbatim. Its only
   // styling is fill="context-fill": the consuming surface's
@@ -418,6 +415,104 @@
     return card;
   };
 
+  // ---------------- containers card ----------------
+
+  // Suite globals live on THIS window (the loader's browser window).
+  // win.opener is null when prefs opens as a tab - never rely on it.
+  const buildContainersCard = (doc, win, msg) => {
+    const BC = window.BaycatContainers || null;
+
+    const card = doc.createElementNS(HTML_NS, "moz-card");
+    const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+    fieldset.setAttribute("label", msg("containersSection"));
+    fieldset.setAttribute("headinglevel", "3");
+    fieldset.setAttribute("hasheading", "");
+
+    // Static intro description - never overwritten.
+    const intro = doc.createElementNS(HTML_NS, "div");
+    intro.className = "description text-deemphasized";
+    intro.textContent = msg("containersIdle");
+    fieldset.appendChild(intro);
+
+    // Transient feedback line - the only element clicks write to.
+    const status = doc.createElementNS(HTML_NS, "div");
+    status.id = "baycat-containers-status";
+    status.className = "description text-deemphasized";
+
+    const describeResult = res => {
+      if (!res.ok) {
+        return msg("containersStatusFailed", { name: res.name,
+          reason: res.reason || "?" });
+      }
+      if (res.hostsFailed.length) {
+        return msg("containersStatusPartial", {
+          name: res.name, added: res.hostsAdded,
+          failed: res.hostsFailed.length });
+      }
+      if (res.created) {
+        return msg("containersStatusCreated", {
+          name: res.name, added: res.hostsAdded });
+      }
+      return msg("containersStatusMerged", {
+        name: res.name, added: res.hostsAdded,
+        skipped: res.hostsSkipped });
+    };
+
+    const run = fn => async () => {
+      const api = window.BaycatContainers;
+      if (!api) return;
+      await api.ready;
+      status.textContent = msg("containersStatusWorking");
+      status.textContent = fn(api);
+    };
+
+    // Add-all zone.
+    const row1 = doc.createElementNS(HTML_NS, "div");
+    const addAll = doc.createElementNS(HTML_NS, "moz-button");
+    addAll.id = "baycat-containers-add-all";
+    addAll.setAttribute("label", msg("containersAddAll"));
+    addAll.disabled = !BC;
+    addAll.addEventListener("click", run(api => {
+      const results = api.fillAll();
+      const failed = results.filter(r => !r.ok);
+      if (failed.length) {
+        return msg("containersAddAllFailed", { count: failed.length });
+      }
+      const added = results.reduce((n, r) => n + r.hostsAdded, 0);
+      return msg("containersAddAllDone", {
+        count: results.length, added });
+    }));
+    row1.appendChild(addAll);
+    fieldset.appendChild(row1);
+
+    // Pick-some description.
+    const pickDesc = doc.createElementNS(HTML_NS, "div");
+    pickDesc.className = "description text-deemphasized";
+    pickDesc.textContent = msg("containersAddSomeDesc");
+    fieldset.appendChild(pickDesc);
+
+    // Per-container buttons, wrapped flex.
+    const row2 = doc.createElementNS(HTML_NS, "div");
+    row2.setAttribute("style",
+      "display:flex; flex-wrap:wrap; gap:.5em;");
+    if (BC) {
+      for (const def of BC.list()) {
+        const btn = doc.createElementNS(HTML_NS, "moz-button");
+        btn.setAttribute("label", def.name);
+        btn.addEventListener("click", run(api =>
+          describeResult(api.fill(def.name))));
+        row2.appendChild(btn);
+      }
+    }
+    fieldset.appendChild(row2);
+
+    // Feedback line, last.
+    fieldset.appendChild(status);
+
+    card.appendChild(fieldset);
+    return card;
+  };
+
   // ---------------- pane population ----------------
 
   // Only called after the pane's first Lit render: the setting-pane
@@ -465,6 +560,15 @@
       } catch (e) {
         log(`Card "${group.labelKey}" failed; skipped:`, e);
       }
+    }
+
+    // Containers card: button-per-catalogue-entry, rendered from
+    // window.BaycatContainers (skipped silently when absent - mirrors
+    // the Backup card's degradation for workspace-backup.js).
+    try {
+      section.appendChild(buildContainersCard(doc, win, msg));
+    } catch (e) {
+      log("Containers card failed; skipped:", e);
     }
 
     // Backup card: an action card, appended after the pref sections.
