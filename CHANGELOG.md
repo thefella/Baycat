@@ -16,6 +16,12 @@ appended/prepended to the relevant section.
 - One-line LOAD_ORDER addition after workspace-backup.js. The module
   is fetched-JSON based (catalogue-driven; see containers.js section);
   loads independently of the workspace cluster, no suite dependencies.
+- DRIFT RECONCILED (2026-12-06): the @version header bump to 0.2.7
+  had been typed but never saved to disk, so the file shipped with
+  v0.2.6 content while carrying the slot-12 line — the
+  "header/changelog version drift" flagged in settings.js v0.5.0's
+  entry and carried as a leftover since. Header now reads 0.2.7,
+  matching the changelog and the on-disk LOAD_ORDER. No code change.
 
 ### v0.2.5 — Slot 11: workspace-backup.js (depends on workspace-manager)
 ### v0.2.4 — Header/notes slimmed; history relocated here
