@@ -74,6 +74,45 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.0 — Export/Import card; dead-class cleanup
+- New "Export/Import containers" action card between Containers and
+  Backup (so the cluster reads: catalogue → transfer → backup), per
+  the backup-card idiom: static intro description, button row with
+  the text-node gap (v0.3.6 lesson), transient status line last.
+  Buttons guard on the METHOD (api?.exportToFile), not just the
+  global — a stale containers.js deploy fails loudly on the status
+  line instead of throwing mid-handler (the stale-settings.js
+  lesson, applied preemptively at the consumer side this time).
+  Cancels clear the status line; failures report the reason key.
+- DESCRIPTION CLASS CLEANUP: the intro descriptions under card
+  headings moved to the native preferences class
+  "description-deemphasized" (colour-only, from preferences.css) —
+  the native Labs look, per owner decision. The old pair
+  "description text-deemphasized" retired there.
+- LESSON (classname archaeology, three rounds): "description" is a
+  dead legacy XUL-era class in the redesigned prefs document;
+  "text-deemphasized" is the live design-system class
+  (design-system/text-and-typography.css: font-size + colour, hence
+  the small grey text that WAS rendering); "description-deemphasized"
+  is preferences.css's own colour-only helper. The assistant
+  theorized twice (first "both dead", then a wrong swap) over the
+  owner's correct firsthand observation of which class took — verify
+  classnames against the design-system source and believe the
+  observed rendering before theorizing.
+- The slotted checkbox/select/sync descriptions KEEP the
+  "description text-deemphasized" pair by decision: those live inside
+  native components that consume them; only the header intro
+  descriptions moved to the native prefs class.
+- DELIVERY HYGIENE (this arc): the transfer card initially shipped
+  without its intro description; the picker block initially shipped
+  with the legacy window-arg idiom and failed live (fixed in
+  containers.js v0.2.0's entry); one en.json typo ("width" → "with")
+  caught at check-in review. The "probe before paste" rule applied to
+  IDL signatures as well as runtime behavior next time.
+- Loader-bump note recorded at review: baycat-loader.uc.js header
+  reads v0.2.6 on disk while its LOAD_ORDER and the changelog already
+  cover slot 12 (containers.js) as v0.2.7 — header/changelog version
+  drift to reconcile at the next loader touch.
 
 ### v0.4.4 — Backup card opener bug fixed; containers card finalized
 - getBackupApi now reads window.BaycatWorkspaceBackup instead of
@@ -321,6 +360,44 @@ appended/prepended to the relevant section.
 ---
 
 ## containers.js (Baycat Containers)
+
+### v0.2.0 — Export/Import ALL containers (file-based transfer)
+- New API: exportToFile() / importFromFile() on window.BaycatContainers,
+  surfaced by the settings pane's "Export/Import containers" card
+  (settings.js v0.5.0). Owner-directed shape: pure file I/O via the
+  native nsIFilePicker — NO pref storage, NO sync; nothing persists.
+- Format decision: the file IS the catalogue schema
+  ({ v, ts, containers: [{ name, icon, color, hosts }] }), so a Baycat
+  export and the shipped containers.json are interchangeable; import
+  accepts both the wrapped object and a bare containers array.
+- Export scope: EVERY public container with ALL its associations,
+  read through CIS.getSiteAssociations() — the read-all API verified
+  in ContextualIdentityService.sys.mjs (no argument = every
+  association on the machine; the per-host getSiteAssociation() lookups
+  alone would have forced a lossy export). Stock containers included,
+  exported under their current localized label (getUserContextLabel) —
+  they round-trip as NAMED containers, the accepted consequence of
+  "ALL containers". Policy containers (enterprise) skipped both ways.
+- Import REPLACES: confirm-gated native YES/NO dialog, then Phase 1
+  removes every public container via CIS.remove() (cookies/site data
+  cleared natively — the right tool for a full replace, and it sweeps
+  tolerated leftovers like the MAC-residue Facebook container as a side
+  effect), then Phase 2 rebuilds from the file with fresh ids and
+  idempotent setSiteAssociation writes.
+- DOCTRINE AMENDMENT: this is the suite's first and only destructive
+  path, sanctioned by owner decision and gated by an explicit confirm
+  that states the data-loss consequence. fill()/fillAll() remain
+  strictly additive; never-steal still governs every non-import write.
+  Future additions must not treat this as precedent for quiet removal.
+- LESSON (picker): nsIFilePicker.init() takes a BROWSINGCONTEXT, not a
+  window — the legacy window idiom throws NS_ERROR_XPC_BAD_CONVERTER_JS
+  ("Could not convert JavaScript argument arg 0") before the dialog
+  opens. Correct call: window.docShell.browsingContext. Verified
+  against widget/nsIFilePicker.idl AFTER the live failure; probe-first
+  would have caught it (the idl was one read away).
+- Degradation: cancelled pickers and unreadable/bad files return
+  { ok: false, reason } distinct from real failures; the card clears
+  the status line on cancel instead of reporting it as an error.
 
 ### v0.1.2 — Rename + fetch-URL path update
 - containers-seed.js/.json → containers.js/.json throughout. The

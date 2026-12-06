@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.4.4
+// @version        0.5.0
 // ==/UserScript==
 
 (() => {
@@ -430,7 +430,7 @@
 
     // Static intro description - never overwritten.
     const intro = doc.createElementNS(HTML_NS, "div");
-    intro.className = "description text-deemphasized";
+    intro.className = "description-deemphasized";
     intro.textContent = msg("containersIdle");
     fieldset.appendChild(intro);
 
@@ -487,7 +487,7 @@
 
     // Pick-some description.
     const pickDesc = doc.createElementNS(HTML_NS, "div");
-    pickDesc.className = "description text-deemphasized";
+    pickDesc.className = "description-deemphasized";
     pickDesc.textContent = msg("containersAddSomeDesc");
     fieldset.appendChild(pickDesc);
 
@@ -513,73 +513,165 @@
     return card;
   };
 
+  // ---------------- containers transfer card ----------------
+    // Action card per the backup idiom: intro description, button row,
+    // transient status line last. The heavy lifting (file picker, replace
+    // confirm) lives in containers.js; this card only calls and reports.
+    // Guards on the METHOD, not just the global, so a stale deploy fails
+    // loudly here instead of throwing mid-handler.
+
+    const buildContainersTransferCard = (doc, win, msg) => {
+      const card = doc.createElementNS(HTML_NS, "moz-card");
+      const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+      fieldset.setAttribute("label", msg("containersTransferSection"));
+      fieldset.setAttribute("headinglevel", "3");
+      fieldset.setAttribute("hasheading", "");
+
+      // Static intro description - never overwritten.
+      const intro = doc.createElementNS(HTML_NS, "div");
+      intro.className = "description-deemphasized";
+      intro.textContent = msg("containersTransferDesc");
+      fieldset.appendChild(intro);
+
+      const status = doc.createElementNS(HTML_NS, "div");
+      status.id = "baycat-containers-transfer-status";
+      status.className = "description text-deemphasized";
+
+      const row = doc.createElementNS(HTML_NS, "div");
+
+      const mkButton = (id, labelKey, onClick) => {
+        const btn = doc.createElementNS(HTML_NS, "moz-button");
+        btn.id = id;
+        btn.setAttribute("label", msg(labelKey));
+        btn.addEventListener("click", onClick);
+        return btn;
+      };
+
+      row.appendChild(mkButton(
+        "baycat-containers-export", "containersExportButton", async () => {
+          const api = window.BaycatContainers;
+          if (!api?.exportToFile) {
+            status.textContent = msg("containersTransferFailed",
+              { reason: "containers.js not loaded" });
+            return;
+          }
+          status.textContent = msg("containersStatusWorking");
+          const res = await api.exportToFile();
+          if (res?.ok) {
+            status.textContent = msg("containersExportDone", {
+              containers: res.containers, sites: res.sites });
+          } else if (res?.reason === "cancelled") {
+            status.textContent = "";
+          } else {
+            status.textContent = msg("containersTransferFailed",
+              { reason: res?.reason || "?" });
+          }
+        }));
+      row.appendChild(doc.createTextNode(" "));
+
+      row.appendChild(mkButton(
+        "baycat-containers-import", "containersImportButton", async () => {
+          const api = window.BaycatContainers;
+          if (!api?.importFromFile) {
+            status.textContent = msg("containersTransferFailed",
+              { reason: "containers.js not loaded" });
+            return;
+          }
+          status.textContent = msg("containersStatusWorking");
+          const res = await api.importFromFile();
+          if (res?.ok) {
+            status.textContent = msg("containersImportDone", {
+              removed: res.removed, created: res.created,
+              added: res.added, failed: res.failed });
+          } else if (res?.reason === "cancelled") {
+            status.textContent = "";
+          } else {
+            status.textContent = msg("containersTransferFailed",
+              { reason: res?.reason || "?" });
+          }
+        }));
+
+      fieldset.appendChild(row);
+      fieldset.appendChild(status);
+      card.appendChild(fieldset);
+      return card;
+    };
+
   // ---------------- pane population ----------------
 
   // Only called after the pane's first Lit render: the setting-pane
   // template replaces any children appended earlier. Marker prevents
   // duplicate cards across retries.
   const populatePane = (pane, win, doc, msg) => {
-    if (pane.hasAttribute("data-baycat-populated")) return;
-    const section = pane.querySelector(":scope > section") || pane;
+      if (pane.hasAttribute("data-baycat-populated")) return;
+      const section = pane.querySelector(":scope > section") || pane;
 
-    for (const group of SECTIONS) {
-      try {
-        const items = PREFS.filter(p => p.section === group.id);
-        if (!items.length) continue;
+      for (const group of SECTIONS) {
+        try {
+          const items = PREFS.filter(p => p.section === group.id);
+          if (!items.length) continue;
 
-        const card = doc.createElementNS(HTML_NS, "moz-card");
-        const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-        fieldset.setAttribute("label", msg(group.labelKey));
-        fieldset.setAttribute("headinglevel", "3");
-        fieldset.setAttribute("hasheading", "");
+          const card = doc.createElementNS(HTML_NS, "moz-card");
+          const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+          fieldset.setAttribute("label", msg(group.labelKey));
+          fieldset.setAttribute("headinglevel", "3");
+          fieldset.setAttribute("hasheading", "");
 
-        for (const item of items) {
-          try {
-            fieldset.appendChild(buildRow(doc, item, msg));
-          } catch (e) {
-            log(`Row for ${item.pref} failed; skipped:`, e);
+          for (const item of items) {
+            try {
+              fieldset.appendChild(buildRow(doc, item, msg));
+            } catch (e) {
+              log(`Row for ${item.pref} failed; skipped:`, e);
+            }
           }
-        }
 
-        if (group.id === "sidePanel") {
-          try {
-            const stockFieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-            stockFieldset.setAttribute("label", msg("settingsStockPanels"));
-            stockFieldset.setAttribute("headinglevel", "4");
-            stockFieldset.setAttribute("hasheading", "");
-            stockFieldset.appendChild(buildStockRows(doc, msg));
-            fieldset.appendChild(doc.createElementNS(HTML_NS, "br"));
-            fieldset.appendChild(stockFieldset);
-          } catch (e) {
-            log("Stock panels block failed; skipped:", e);
+          if (group.id === "sidePanel") {
+            try {
+              const stockFieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+              stockFieldset.setAttribute("label", msg("settingsStockPanels"));
+              stockFieldset.setAttribute("headinglevel", "4");
+              stockFieldset.setAttribute("hasheading", "");
+              stockFieldset.appendChild(buildStockRows(doc, msg));
+              fieldset.appendChild(doc.createElementNS(HTML_NS, "br"));
+              fieldset.appendChild(stockFieldset);
+            } catch (e) {
+              log("Stock panels block failed; skipped:", e);
+            }
           }
-        }
 
-        card.appendChild(fieldset);
-        section.appendChild(card);
-      } catch (e) {
-        log(`Card "${group.labelKey}" failed; skipped:`, e);
+          card.appendChild(fieldset);
+          section.appendChild(card);
+        } catch (e) {
+          log(`Card "${group.labelKey}" failed; skipped:`, e);
+        }
       }
-    }
 
-    // Containers card: button-per-catalogue-entry, rendered from
-    // window.BaycatContainers (skipped silently when absent - mirrors
-    // the Backup card's degradation for workspace-backup.js).
-    try {
-      section.appendChild(buildContainersCard(doc, win, msg));
-    } catch (e) {
-      log("Containers card failed; skipped:", e);
-    }
+      // Containers card: button-per-catalogue-entry, rendered from
+      // window.BaycatContainers (skipped silently when absent - mirrors
+      // the Backup card's degradation for workspace-backup.js).
+      try {
+        section.appendChild(buildContainersCard(doc, win, msg));
+      } catch (e) {
+        log("Containers card failed; skipped:", e);
+      }
 
-    // Backup card: an action card, appended after the pref sections.
-    try {
-      section.appendChild(buildBackupCard(doc, win, msg));
-    } catch (e) {
-      log("Backup card failed; skipped:", e);
-    }
+      // Containers transfer card: export/import, between the catalogue
+      // card and Backup so the three read as a cluster.
+      try {
+        section.appendChild(buildContainersTransferCard(doc, win, msg));
+      } catch (e) {
+        log("Containers transfer card failed; skipped:", e);
+      }
 
-    pane.setAttribute("data-baycat-populated", "true");
-  };
+      // Backup card: an action card, appended after the pref sections.
+      try {
+        section.appendChild(buildBackupCard(doc, win, msg));
+      } catch (e) {
+        log("Backup card failed; skipped:", e);
+      }
+
+      pane.setAttribute("data-baycat-populated", "true");
+    };
 
   const refreshStamped = (doc, msg) => {
     for (const el of doc.querySelectorAll("[data-baycat-pref]")) {
