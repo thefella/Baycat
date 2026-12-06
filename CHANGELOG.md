@@ -104,6 +104,31 @@ appended/prepended to the relevant section.
 
 ## search-engines.js (Baycat Search Engines)
 
+### v0.1.1 — Name-keyed dedupe; duplicate-tolerant install
+- DIAGNOSED BY PROBE, not guesswork: after Add-all on a partially-
+  filled engine list reported "2 engines failed", a Browser Console
+  probe of getEngines() printed every engine's REAL name and
+  installURL. Three findings: (1) the manifests declare ShortNames
+  "Kagi" and "Brave", not the catalogue's constructed "Kagi Search"
+  / "Brave Search" - the two mismatches were exactly the two
+  "failures" (duplicate installs the service rejected); (2) the
+  installURL getter reads undefined on this release build for every
+  engine - the primary dedupe leg was never firing, names are the
+  ONLY reliable dedupe key on this build (fifth build-drift datum);
+  (3) a pre-existing owner-installed Kagi was correctly recognized
+  once names matched - the catalogue DEFERS to engines already on
+  the machine, it does not own the engine list. Design principle
+  recorded: user-installed engines win; the card never fights them.
+- CATALOGUE names corrected to the manifests' own ShortNames.
+- Safety net beneath name drift: the install call now try/catches,
+  treating duplicate/already-in-list rejections as { ok: true,
+  already: true } instead of failure - dedupe-miss drift can never
+  read as a break. Message-string match (already|duplicate) is
+  provisional; the exact duplicate exception class is unverified on
+  this build.
+- VERIFIED live by owner: "Added 0, skipped 6 already installed."
+  with a pre-existing manual Kagi among them.
+
 ### v0.1.0 — Privacy search-engine catalogue (native OpenSearch installs)
 - Feature: curated catalogue of privacy engines, installed through
   the NATIVE Services.search OpenSearch flow. Installed engines are

@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {
@@ -23,18 +23,12 @@
   // Manifest URLs are probed live at install time; a dead or moved
   // manifest fails loudly with the service's own reason.
   const CATALOGUE = [
-      { id: "kagi",      name: "Kagi Search",  labelKey: "searchEngineKagi",
-        manifest: "https://kagi.com/opensearch.xml" },
-      { id: "startpage", name: "Startpage",    labelKey: "searchEngineStartpage",
-        manifest: "https://www.startpage.com/sp/cdn/opensearch/en/opensearch.xml" },
-      { id: "brave",     name: "Brave Search", labelKey: "searchEngineBrave",
-        manifest: "https://search.brave.com/opensearch.xml" },
-      { id: "qwant",     name: "Qwant",        labelKey: "searchEngineQwant",
-        manifest: "https://www.qwant.com/opensearch.xml" },
-      { id: "ecosia",    name: "Ecosia",       labelKey: "searchEngineEcosia",
-        manifest: "https://www.ecosia.org/opensearch.xml" },
-      { id: "mojeek",    name: "Mojeek",       labelKey: "searchEngineMojeek",
-        manifest: "https://www.mojeek.com/opensearch.xml" },
+      { id: "kagi",      name: "Kagi",  labelKey: "searchEngineKagi", manifest: "https://kagi.com/opensearch.xml" },
+      { id: "startpage", name: "Startpage",    labelKey: "searchEngineStartpage", manifest: "https://www.startpage.com/sp/cdn/opensearch/en/opensearch.xml" },
+      { id: "brave",     name: "Brave", labelKey: "searchEngineBrave", manifest: "https://search.brave.com/opensearch.xml" },
+      { id: "qwant",     name: "Qwant",        labelKey: "searchEngineQwant", manifest: "https://www.qwant.com/opensearch.xml" },
+      { id: "ecosia",    name: "Ecosia",       labelKey: "searchEngineEcosia", manifest: "https://www.ecosia.org/opensearch.xml" },
+      { id: "mojeek",    name: "Mojeek",       labelKey: "searchEngineMojeek", manifest: "https://www.mojeek.com/opensearch.xml" },
     ];
 
   // The search service has no XPCOM contract in this generation of
@@ -58,9 +52,16 @@
           return { ok: true, already: true };
         if (engines.some(e => e.name === entry.name))
           return { ok: true, already: true };
-        await svc.addOpenSearchEngine(entry.manifest);
-        log("Installed", entry.id);
-        return { ok: true };
+        try {
+            await svc.addOpenSearchEngine(entry.manifest);
+          } catch (e) {
+            const m = (e?.message || String(e)).toLowerCase();
+            if (m.includes("already") || m.includes("duplicate"))
+              return { ok: true, already: true };
+            throw e;
+          }
+          log("Installed", entry.id);
+          return { ok: true };
       } catch (e) {
         return { ok: false, reason: e?.message || String(e) };
       }
