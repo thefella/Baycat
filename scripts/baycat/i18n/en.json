@@ -99,5 +99,22 @@
     "containersImportConfirmTitle": "Replace all containers?",
     "containersImportConfirmMsg": "This will delete all your current containers (including their cookies and site data) and replace them with {{count}} container(s) from the chosen file. This cannot be undone.",
     "containersImportDone": "Imported {{created}} container(s) with {{added}} URL(s); removed {{removed}} old container(s) ({{failed}} failed).",
-    "containersTransferFailed": "Transfer failed: {{reason}}"
+    "containersTransferFailed": "Transfer failed: {{reason}}",
+    "searchEnginesSection": "Search engines",
+    "searchEnginesIdle": "Add privacy-focused search engines. Installed engines appear in the browser's own search settings, where you can remove them or make one your default.",
+    "searchEnginesAddAll": "Add all search engines",
+    "searchEnginesAddSomeDesc": "Or add just the ones you want:",
+    "searchEnginesAddedAll": "Added {{added}}, skipped {{skipped}} already installed.",
+    "searchEnginesAddAllFailed": "{{count}} engine(s) failed to install.",
+    "searchEnginesAdded": "Added {{name}}.",
+    "searchEnginesAlready": "{{name}} is already installed.",
+    "searchEnginesFailed": "{{name}} failed: {{reason}}",
+    "searchEnginesWorking": "Working…",
+    "searchEnginesMissing": "search-engines.js not loaded",
+    "searchEngineKagi": "Kagi",
+    "searchEngineStartpage": "Startpage",
+    "searchEngineBrave": "Brave Search",
+    "searchEngineQwant": "Qwant",
+    "searchEngineEcosia": "Ecosia",
+    "searchEngineMojeek": "Mojeek"
 }

@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.2
+// @version        0.5.3
 // ==/UserScript==
 
 (() => {
@@ -627,6 +627,86 @@
       return card;
     };
 
+  // ---------------- search engines card ----------------
+  // Action card per the containers idiom: static intro, Add-all
+  // zone, add-some description, per-engine buttons, transient status
+  // line last. Guards on the METHOD (api?.add). Native search
+  // settings own removal and default selection.
+  const buildSearchEnginesCard = (doc, win, msg) => {
+    const BSE = window.BaycatSearchEngines || null;
+
+    const card = doc.createElementNS(HTML_NS, "moz-card");
+    const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+    fieldset.setAttribute("label", msg("searchEnginesSection"));
+    fieldset.setAttribute("headinglevel", "3");
+    fieldset.setAttribute("hasheading", "");
+
+    const intro = doc.createElementNS(HTML_NS, "div");
+    intro.className = "description-deemphasized";
+    intro.textContent = msg("searchEnginesIdle");
+    fieldset.appendChild(intro);
+
+    const status = doc.createElementNS(HTML_NS, "div");
+    status.id = "baycat-searchengines-status";
+    status.className = "description text-deemphasized";
+
+    const run = fn => async () => {
+      const api = window.BaycatSearchEngines;
+      if (!api?.add) {
+        status.textContent = msg("searchEnginesMissing");
+        return;
+      }
+      status.textContent = msg("searchEnginesWorking");
+      status.textContent = await fn(api);
+    };
+
+    const row1 = doc.createElementNS(HTML_NS, "div");
+    const addAll = doc.createElementNS(HTML_NS, "moz-button");
+    addAll.id = "baycat-searchengines-add-all";
+    addAll.setAttribute("label", msg("searchEnginesAddAll"));
+    addAll.disabled = !BSE;
+    addAll.addEventListener("click", run(async api => {
+      const res = await api.addAll();
+      return res.ok
+        ? msg("searchEnginesAddedAll",
+            { added: res.added, skipped: res.skipped })
+        : msg("searchEnginesAddAllFailed", { count: res.failed.length });
+    }));
+    row1.appendChild(addAll);
+    fieldset.appendChild(row1);
+
+    const pickDesc = doc.createElementNS(HTML_NS, "div");
+    pickDesc.className = "description-deemphasized";
+    pickDesc.textContent = msg("searchEnginesAddSomeDesc");
+    fieldset.appendChild(pickDesc);
+
+    const row2 = doc.createElementNS(HTML_NS, "div");
+    row2.setAttribute("style","display:flex; flex-wrap:wrap; gap:.5em;");
+    if (BSE) {
+      for (const entry of BSE.list()) {
+        const name = msg(entry.labelKey);
+        const btn = doc.createElementNS(HTML_NS, "moz-button");
+        btn.setAttribute("label", name);
+        btn.addEventListener("click", run(async api => {
+          const res = await api.add(entry.id);
+          if (res.already)
+            return msg("searchEnginesAlready", { name });
+          if (res.ok)
+            return msg("searchEnginesAdded", { name });
+          return msg("searchEnginesFailed",
+            { name, reason: res.reason || "?" });
+        }));
+        row2.appendChild(btn);
+        row2.appendChild(doc.createTextNode(" "));
+      }
+    }
+    fieldset.appendChild(row2);
+
+    fieldset.appendChild(status);
+    card.appendChild(fieldset);
+    return card;
+  };
+
   // ---------------- pane population ----------------
 
   // Only called after the pane's first Lit render: the setting-pane
@@ -692,6 +772,13 @@
       } catch (e) {
         log("Containers transfer card failed; skipped:", e);
       }
+
+      // Search engines card: the last action card.
+    try {
+      section.appendChild(buildSearchEnginesCard(doc, win, msg));
+    } catch (e) {
+      log("Search engines card failed; skipped:", e);
+    }
 
       // Backup card: an action card, appended after the pref sections.
       try {

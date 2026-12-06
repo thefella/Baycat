@@ -12,6 +12,10 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.9 — Slot 14: search-engines.js (standalone)
+- One-line LOAD_ORDER addition after third-party-signin.js. Native
+  OpenSearch engine installs via SearchService; no suite dependencies.
+
 ### v0.2.8 — Slot 13: third-party-signin.js (standalone)
 - One-line LOAD_ORDER addition after containers.js. Cancels
   third-party ambient sign-in prompt requests; no suite dependencies.
@@ -98,6 +102,56 @@ appended/prepended to the relevant section.
 - cfg: defaultPref("baycat.privacy.blockSigninPrompts", true) in a
   new "Baycat Privacy" section.
 
+## search-engines.js (Baycat Search Engines)
+
+### v0.1.0 — Privacy search-engine catalogue (native OpenSearch installs)
+- Feature: curated catalogue of privacy engines, installed through
+  the NATIVE Services.search OpenSearch flow. Installed engines are
+  ordinary user-installed engines - removable from the browser's own
+  search settings (unlike built-in config engines, which merely
+  hide), and the default engine stays a native-user decision,
+  keeping Baycat entirely clear of the default-override hijack
+  allowlist machinery. Autocomplete/suggestion URLs ride along
+  natively: OpenSearchParser extracts every Url element including
+  x-suggestions+json (and the rel="suggestions" application/json
+  variant it normalizes per bug 1425827), so engines publish their
+  own suggestions and nothing is lost in our path.
+- Catalogue (all six manifest URLs verified serving XML in the
+  owner's browser BEFORE the feature shipped): Kagi, Startpage
+  (path from Startpage's own support docs - root /opensearch.xml
+  404s; Thunderbird instructions document the /sp/cdn/... URL),
+  Brave, Qwant, Ecosia, Mojeek. DDG EXCLUDED: standard DDG is
+  already a built-in config engine (duplicate-name collision), and
+  lite.duckduckgo.com serves no manifest at any candidate path.
+  Startpage note: Firefox 154 ships it built-in for DE/FR/NL/AT/CH
+  only - manual add remains the UK path, which is this card.
+- LESSON (build drift, twice in one feature): the reference
+  mozilla-central checkout is NOT the running release build.
+  (1) getEngineByInstallURL exists at line 403 of the checkout's
+  SearchService.sys.mjs but is ABSENT on the owner's build -
+  "svc.getEngineByInstallURL is not a function". (2) The search
+  service has no XPCOM contract this generation - Services.search
+  is undefined under fx-autoconfig. RULE adopted: SearchService-
+  flavored API seams are probed live in the owner's Browser Console
+  before delivery; tree-attested alone is not enough. Dedupe now
+  walks getEngines() comparing the public installURL getter (null
+  for pre-record engines) with a name-match fallback - both ancient
+  stable surfaces.
+- LESSON (stale import URL): resource://gre/modules/SearchService
+  .sys.mjs FAILED on the owner's build - the module moved to the
+  moz-src:/// mount (verified against every in-tree consumer:
+  TopSitesFeed, search-detection api, newtab tests). Guessing
+  resource:// URLs from convention is over; read in-tree imports.
+- LESSON (unverified assumption, owner-caught): Startpage's root
+  /opensearch.xml was "attested" from support-doc inference and
+  shipped in the first catalogue; the owner's direct browser test
+  killed it. The corrected URL comes from Startpage's own
+  instructions and was owner-verified before re-inclusion. Same
+  failure family as the v0.5.1 getVal lesson: verify the seam, not
+  the story around it.
+- Settings surface: the card (settings.js v0.5.3); loader slot 14
+  (v0.2.9).
+
 ## history-expiry.js (Baycat History Expiry)
 
 ### v0.1.2 — Header slimmed; history relocated here
@@ -121,6 +175,22 @@ appended/prepended to the relevant section.
 ---
 
 ## settings.js (Baycat Settings Pane)
+
+### v0.5.3 — Search engines card
+- New "Search engines" action card (after Backup): static intro,
+  Add-all button, add-some description, per-engine buttons, transient
+  status line last - the containers-card idiom verbatim. Guards on
+  the METHOD (api?.add). Native search settings own removal and
+  default-engine selection; the card only installs.
+- INLINE STYLE EXCEPTION (owner-added, second authorized instance):
+  the per-engine button row carries
+  style="display:flex; flex-wrap:wrap; gap:.5em;" like the containers
+  card - the same documented exception (one attribute, no native
+  flex-wrap container exists for this surface), applied for better
+  wrapping. NOT a licence; revisit if a design-system flex container
+  lands upstream.
+- i18n: searchEngines* keys + six searchEngine* labels (neutral
+  drafts, owner rewords).
 
 ### v0.5.2 — Privacy section; third-party sign-in prompt checkbox
 - New "Privacy" section between Tabs and History (SECTIONS entry +
