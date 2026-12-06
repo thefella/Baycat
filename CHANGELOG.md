@@ -74,6 +74,47 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.1 — switchDuringNavigation surfaced on the Containers card
+- New checkbox row on the Containers card (between the intro
+  description and the add-all zone): "Automatically open sites in
+  their containers" — the native pref
+  privacy.containers.switchDuringNavigation.enabled, surfaced per
+  the "cfg owns defaults, card owns the runtime toggle" split.
+- Placement rationale: the pref gates BOTH the in-navigation
+  enforcement (DocumentLoadListener) AND the native site-association
+  settings card. Unchecking disables both — native-faithful, the real
+  master switch — so the label describes Firefox behavior ("open a
+  website in its assigned container"), not Baycat seeds.
+- Ownership split realized: cfg ships defaultPref(..., true) so cfg
+  installs default ON; stock Firefox ships dark (false) so bare
+  manual installs see OFF; writes go to the USER pref via
+  setBoolPref, leaving the default owned by the cfg.
+- LESSON (getVal vs. effective value): the first draft read the
+  pref through getVal(), whose prefHasUserValue gate + hardcoded
+  default is only sound for baycat.* prefs where WE own the default.
+  For a native pref whose default comes from elsewhere (cfg
+  defaultPref ≠ user value; stock dark), that misreports a
+  cfg-less install as ON while enforcement is actually OFF. Caught
+  at code review BEFORE live testing, re-delivered with
+  Services.prefs.getBoolPref(pref, false) — the effective value —
+  in both buildContainersCard and refreshStamped. Rule:
+  getVal() for prefs we own; raw getBoolPref for native prefs.
+- LESSON (fresh-read, third offense): wording was drafted against a
+  pre-check-in copy of en.json while the owner had ALREADY added
+  both containersSwitch keys in his own words. Caught only when he
+  challenged it ("did you even read my changed i18n file?").
+  Before proposing ANY wording, read the pack from disk.
+- Live refresh: toggle joined the pref-observer watch list, so
+  about:config flips reflect instantly in an open pane.
+- Wording finalized by owner over three rounds (singular/plural,
+  parenthetical consistency, off-state clause): "Open a website in
+  its assigned container, if it has one. (Using native Firefox
+  settings.) If this is off, you can still manually open a website
+  in a container."
+
+- VERIFIED after testing (owner, both directions): checkbox→pref write
+  and pref→checkbox live refresh both work.
+
 ### v0.5.0 — Export/Import card; dead-class cleanup
 - New "Export/Import containers" action card between Containers and
   Backup (so the cluster reads: catalogue → transfer → backup), per

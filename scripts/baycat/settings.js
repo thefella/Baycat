@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.0
+// @version        0.5.1
 // ==/UserScript==
 
 (() => {
@@ -35,6 +35,7 @@
   const STOCK_PREF   = "baycat.sidePanel.stockPanels";
   const TABRES_PREF  = "baycat.tabResources.enabled";
   const HISTORY_PREF = "baycat.history.retention";
+  const SWITCH_NAV_PREF = "privacy.containers.switchDuringNavigation.enabled";
 
   const STOCK_IDS = [
     { id: "bookmarks",  labelKey: "stockPanelBookmarks" },
@@ -417,101 +418,126 @@
 
   // ---------------- containers card ----------------
 
-  // Suite globals live on THIS window (the loader's browser window).
-  // win.opener is null when prefs opens as a tab - never rely on it.
-  const buildContainersCard = (doc, win, msg) => {
-    const BC = window.BaycatContainers || null;
+    // Suite globals live on THIS window (the loader's browser window).
+    // win.opener is null when prefs opens as a tab - never rely on it.
+    const buildContainersCard = (doc, win, msg) => {
+      const BC = window.BaycatContainers || null;
 
-    const card = doc.createElementNS(HTML_NS, "moz-card");
-    const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-    fieldset.setAttribute("label", msg("containersSection"));
-    fieldset.setAttribute("headinglevel", "3");
-    fieldset.setAttribute("hasheading", "");
+      const card = doc.createElementNS(HTML_NS, "moz-card");
+      const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+      fieldset.setAttribute("label", msg("containersSection"));
+      fieldset.setAttribute("headinglevel", "3");
+      fieldset.setAttribute("hasheading", "");
 
-    // Static intro description - never overwritten.
-    const intro = doc.createElementNS(HTML_NS, "div");
-    intro.className = "description-deemphasized";
-    intro.textContent = msg("containersIdle");
-    fieldset.appendChild(intro);
+      // Static intro description - never overwritten.
+      const intro = doc.createElementNS(HTML_NS, "div");
+      intro.className = "description-deemphasized";
+      intro.textContent = msg("containersIdle");
+      fieldset.appendChild(intro);
 
-    // Transient feedback line - the only element clicks write to.
-    const status = doc.createElementNS(HTML_NS, "div");
-    status.id = "baycat-containers-status";
-    status.className = "description text-deemphasized";
+      // Native enforcement toggle: the master switch for in-navigation
+      // container switching AND the native site-association UI card.
+      // Reads the EFFECTIVE value (cfg defaultPref or stock dark alike);
+      // writes the user pref, leaving the default owned by the cfg.
+      const switchSc = doc.createElementNS(HTML_NS, "setting-control");
+      const switchCb = doc.createElementNS(HTML_NS, "moz-checkbox");
+      switchCb.setAttribute("data-baycat-container-switch", SWITCH_NAV_PREF);
+      switchCb.setAttribute("label", msg("containersSwitchLabel"));
 
-    const describeResult = res => {
-      if (!res.ok) {
-        return msg("containersStatusFailed", { name: res.name,
-          reason: res.reason || "?" });
-      }
-      if (res.hostsFailed.length) {
-        return msg("containersStatusPartial", {
+      const switchDesc = doc.createElementNS(HTML_NS, "div");
+      switchDesc.slot = "description";
+      switchDesc.className = "description text-deemphasized";
+      switchDesc.textContent = msg("containersSwitchDesc");
+      switchCb.appendChild(switchDesc);
+
+      switchCb.checked = Services.prefs.getBoolPref(SWITCH_NAV_PREF, false);
+
+      const onSwitchToggle = () =>
+        Services.prefs.setBoolPref(SWITCH_NAV_PREF, switchCb.checked);
+      switchCb.addEventListener("change", onSwitchToggle);
+      switchCb.addEventListener("command", onSwitchToggle);
+
+      switchSc.appendChild(switchCb);
+      fieldset.appendChild(switchSc);
+
+      // Transient feedback line - the only element clicks write to.
+      const status = doc.createElementNS(HTML_NS, "div");
+      status.id = "baycat-containers-status";
+      status.className = "description text-deemphasized";
+
+      const describeResult = res => {
+        if (!res.ok) {
+          return msg("containersStatusFailed", { name: res.name,
+            reason: res.reason || "?" });
+        }
+        if (res.hostsFailed.length) {
+          return msg("containersStatusPartial", {
+            name: res.name, added: res.hostsAdded,
+            failed: res.hostsFailed.length });
+        }
+        if (res.created) {
+          return msg("containersStatusCreated", {
+            name: res.name, added: res.hostsAdded });
+        }
+        return msg("containersStatusMerged", {
           name: res.name, added: res.hostsAdded,
-          failed: res.hostsFailed.length });
+          skipped: res.hostsSkipped });
+      };
+
+      const run = fn => async () => {
+        const api = window.BaycatContainers;
+        if (!api) return;
+        await api.ready;
+        status.textContent = msg("containersStatusWorking");
+        status.textContent = fn(api);
+      };
+
+      // Add-all zone.
+      const row1 = doc.createElementNS(HTML_NS, "div");
+      const addAll = doc.createElementNS(HTML_NS, "moz-button");
+      addAll.id = "baycat-containers-add-all";
+      addAll.setAttribute("label", msg("containersAddAll"));
+      addAll.disabled = !BC;
+      addAll.addEventListener("click", run(api => {
+        const results = api.fillAll();
+        const failed = results.filter(r => !r.ok);
+        if (failed.length) {
+          return msg("containersAddAllFailed", { count: failed.length });
+        }
+        const added = results.reduce((n, r) => n + r.hostsAdded, 0);
+        return msg("containersAddAllDone", {
+          count: results.length, added });
+      }));
+      row1.appendChild(addAll);
+      fieldset.appendChild(row1);
+
+      // Pick-some description.
+      const pickDesc = doc.createElementNS(HTML_NS, "div");
+      pickDesc.className = "description-deemphasized";
+      pickDesc.textContent = msg("containersAddSomeDesc");
+      fieldset.appendChild(pickDesc);
+
+      // Per-container buttons, wrapped flex.
+      const row2 = doc.createElementNS(HTML_NS, "div");
+      row2.setAttribute("style",
+        "display:flex; flex-wrap:wrap; gap:.5em;");
+      if (BC) {
+        for (const def of BC.list()) {
+          const btn = doc.createElementNS(HTML_NS, "moz-button");
+          btn.setAttribute("label", def.name);
+          btn.addEventListener("click", run(api =>
+            describeResult(api.fill(def.name))));
+          row2.appendChild(btn);
+        }
       }
-      if (res.created) {
-        return msg("containersStatusCreated", {
-          name: res.name, added: res.hostsAdded });
-      }
-      return msg("containersStatusMerged", {
-        name: res.name, added: res.hostsAdded,
-        skipped: res.hostsSkipped });
+      fieldset.appendChild(row2);
+
+      // Feedback line, last.
+      fieldset.appendChild(status);
+
+      card.appendChild(fieldset);
+      return card;
     };
-
-    const run = fn => async () => {
-      const api = window.BaycatContainers;
-      if (!api) return;
-      await api.ready;
-      status.textContent = msg("containersStatusWorking");
-      status.textContent = fn(api);
-    };
-
-    // Add-all zone.
-    const row1 = doc.createElementNS(HTML_NS, "div");
-    const addAll = doc.createElementNS(HTML_NS, "moz-button");
-    addAll.id = "baycat-containers-add-all";
-    addAll.setAttribute("label", msg("containersAddAll"));
-    addAll.disabled = !BC;
-    addAll.addEventListener("click", run(api => {
-      const results = api.fillAll();
-      const failed = results.filter(r => !r.ok);
-      if (failed.length) {
-        return msg("containersAddAllFailed", { count: failed.length });
-      }
-      const added = results.reduce((n, r) => n + r.hostsAdded, 0);
-      return msg("containersAddAllDone", {
-        count: results.length, added });
-    }));
-    row1.appendChild(addAll);
-    fieldset.appendChild(row1);
-
-    // Pick-some description.
-    const pickDesc = doc.createElementNS(HTML_NS, "div");
-    pickDesc.className = "description-deemphasized";
-    pickDesc.textContent = msg("containersAddSomeDesc");
-    fieldset.appendChild(pickDesc);
-
-    // Per-container buttons, wrapped flex.
-    const row2 = doc.createElementNS(HTML_NS, "div");
-    row2.setAttribute("style",
-      "display:flex; flex-wrap:wrap; gap:.5em;");
-    if (BC) {
-      for (const def of BC.list()) {
-        const btn = doc.createElementNS(HTML_NS, "moz-button");
-        btn.setAttribute("label", def.name);
-        btn.addEventListener("click", run(api =>
-          describeResult(api.fill(def.name))));
-        row2.appendChild(btn);
-      }
-    }
-    fieldset.appendChild(row2);
-
-    // Feedback line, last.
-    fieldset.appendChild(status);
-
-    card.appendChild(fieldset);
-    return card;
-  };
 
   // ---------------- containers transfer card ----------------
     // Action card per the backup idiom: intro description, button row,
@@ -674,29 +700,34 @@
     };
 
   const refreshStamped = (doc, msg) => {
-    for (const el of doc.querySelectorAll("[data-baycat-pref]")) {
-      const item =
-        PREFS.find(p => p.pref === el.getAttribute("data-baycat-pref"));
-      if (!item) continue;
-      if (item.kind === "bool") {
-        el.checked = getVal(item.pref, item.def, item.kind);
-      } else {
-        el.value = String(getVal(item.pref, item.def, item.kind));
+      for (const el of doc.querySelectorAll("[data-baycat-pref]")) {
+        const item =
+          PREFS.find(p => p.pref === el.getAttribute("data-baycat-pref"));
+        if (!item) continue;
+        if (item.kind === "bool") {
+          el.checked = getVal(item.pref, item.def, item.kind);
+        } else {
+          el.value = String(getVal(item.pref, item.def, item.kind));
+        }
       }
-    }
-    const current = stockList();
-    for (const el of doc.querySelectorAll("[data-baycat-stock]")) {
-      el.checked = current.includes(el.getAttribute("data-baycat-stock"));
-    }
-    // Backup card live state: the sync checkbox follows the pref, and
-    // the restore button enables as soon as a backup exists.
-    for (const el of doc.querySelectorAll("[data-baycat-sync-pref]")) {
-      el.checked = Services.prefs.getBoolPref(SYNC_HINT_PREF, false);
-      el.disabled = !backupExists();
-    }
-    const restoreBtn = doc.getElementById("baycat-restore-button");
-    if (restoreBtn) restoreBtn.disabled = !backupExists();
-  };
+      const current = stockList();
+      for (const el of doc.querySelectorAll("[data-baycat-stock]")) {
+        el.checked = current.includes(el.getAttribute("data-baycat-stock"));
+      }
+      // Backup card live state: the sync checkbox follows the pref, and
+      // the restore button enables as soon as a backup exists.
+      for (const el of doc.querySelectorAll("[data-baycat-sync-pref]")) {
+        el.checked = Services.prefs.getBoolPref(SYNC_HINT_PREF, false);
+        el.disabled = !backupExists();
+      }
+      const restoreBtn = doc.getElementById("baycat-restore-button");
+      if (restoreBtn) restoreBtn.disabled = !backupExists();
+      // Containers enforcement toggle follows the native pref's
+      // effective value (cfg default or stock dark alike).
+      for (const el of doc.querySelectorAll("[data-baycat-container-switch]")) {
+        el.checked = Services.prefs.getBoolPref(SWITCH_NAV_PREF, false);
+      }
+    };
 
   // ---------------- nav button ----------------
 
@@ -859,11 +890,12 @@
         }
 
       const watch = [
-        ...PREFS.map(p => p.pref),
-        STOCK_PREF,
-        SYNC_HINT_PREF,
-        BACKUP_PREF_READ,
-      ];
+          ...PREFS.map(p => p.pref),
+          STOCK_PREF,
+          SYNC_HINT_PREF,
+          BACKUP_PREF_READ,
+          SWITCH_NAV_PREF,
+        ];
       const observers = watch.map(name => {
         const fn = () => refreshStamped(doc, msg);
         Services.prefs.addObserver(name, fn);
