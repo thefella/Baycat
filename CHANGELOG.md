@@ -12,6 +12,10 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.8 — Slot 13: third-party-signin.js (standalone)
+- One-line LOAD_ORDER addition after containers.js. Cancels
+  third-party ambient sign-in prompt requests; no suite dependencies.
+
 ### v0.2.7 — Slot 12: containers.js (defines window.BaycatContainers)
 - One-line LOAD_ORDER addition after workspace-backup.js. The module
   is fetched-JSON based (catalogue-driven; see containers.js section);
@@ -56,6 +60,44 @@ appended/prepended to the relevant section.
 
 ---
 
+## third-party-signin.js (Baycat Third-Party Sign-In)
+
+### v0.1.0 — Third-party sign-in prompt blocking (channel observer)
+- Feature origin: Vivaldi's "third-party sign-in" setting (block
+  sign-in prompts from identity services). Research findings that
+  shaped the port: Vivaldi/Chromium gate the FedCM permission;
+  FIREFOX DOES NOT SHIP FedCM (implementation paused Aug 2025; only
+  the Login Status API has shipped), so there is no browser-mediated
+  prompt to gate. What Firefox users actually see is ambient prompt
+  plumbing: Google One Tap iframes from accounts.google.com/gsi/
+  (uBlock's canonical filter ||accounts.google.com/gsi/$frame,
+  third-party). Provider survey: Apple/Microsoft/Facebook EXCLUDED by
+  design - their sign-in is deliberate button/widget plumbing, no
+  ambient prompt; Facebook's SDK is shared with embedded comments, so
+  blocking it would break site functionality. AdGuard's policy
+  explicitly exempts social login widgets; the ecosystem norm is
+  Google-only. Owner rulings: prompts only (not buttons), third-party
+  blocked by default, accounts.google.com ONLY at /gsi/ (top-level
+  OAuth flows stay first-party untouched).
+- Implementation: http-on-modify-request observer (seam verified in
+  in-tree tests), pref-gated hot path, mozIThirdPartyUtil
+  (@mozilla.org/thirdpartyutil;1) isThirdPartyChannel - its IDL
+  documents that a LOAD_DOCUMENT_URI top-level load is treated
+  first-party mid-load, so deliberate sign-in navigation is exempt by
+  DESIGN, not by exception. Registry entry = { host, pathPrefix };
+  currently one entry (accounts.google.com /gsi/iframe), shaped as a
+  registry so future IdPs or a FedCM arrival (then the real gate is a
+  dom.security.fedcm.* cfg pref - watch item) are one-line additions.
+  Cancel with Cr.NS_ERROR_ABORT; each window registers an observer,
+  so a property-bag stamp makes the cancel single-shot; no-window
+  channels throw in the third-party check and fail OPEN (never break
+  a load). Log tag [Baycat][3rdPartySignin] per owner.
+- Live behaviour verified by owner: prompt suppressed on affected
+  sites, deliberate sign-in buttons unaffected, pref flip in
+  about:config takes effect instantly.
+- cfg: defaultPref("baycat.privacy.blockSigninPrompts", true) in a
+  new "Baycat Privacy" section.
+
 ## history-expiry.js (Baycat History Expiry)
 
 ### v0.1.2 — Header slimmed; history relocated here
@@ -79,6 +121,29 @@ appended/prepended to the relevant section.
 ---
 
 ## settings.js (Baycat Settings Pane)
+
+### v0.5.2 — Privacy section; third-party sign-in prompt checkbox
+- New "Privacy" section between Tabs and History (SECTIONS entry +
+  one bool PREFS item): baycat.privacy.blockSigninPrompts (def true),
+  surfaced via the standard buildCheckboxRow. Named for the behavior,
+  not the thing (signinPrompts:false-meaning-blocked would have been a
+  trap). Watch list derives from PREFS, so live refresh both directions
+  came free. Flat pref per owner call (no nesting); the module itself
+  shipped in third-party-signin.js v0.1.0 (see its section).
+- DELIVERY PROCESS (a bad day, recorded honestly): the settings.js
+  stage was delivered CORRUPTED twice - a "whole file" paste assembled
+  from a cached tool read and a memory-transcribed block, both
+  scrambled mid-generation (mangled lines, invalid syntax, duplicated
+  entries), with the defects partially announced mid-message instead
+  of stopping cleanly. Protocol changes adopted at owner direction:
+  (1) micro-block delivery for dense files - owner inserts, then Lumo
+  verifies every region from disk before testing; (2) never transcribe
+  a large block from memory when the file can be read; (3) say so
+  immediately when a delivery is suspect. Owner also corrected Lumo's
+  claim that the cfg line was pending - it was already on disk; verify
+  before asserting absence.
+- i18n: settingsSectionPrivacy, blockSigninPromptsLabel,
+  blockSigninPromptsDesc (neutral drafts, owner rewords).
 
 ### v0.5.1 — switchDuringNavigation surfaced on the Containers card
 - New checkbox row on the Containers card (between the intro

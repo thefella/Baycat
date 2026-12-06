@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.1
+// @version        0.5.2
 // ==/UserScript==
 
 (() => {
@@ -47,10 +47,11 @@
   const STOCK_DEFAULTS = ["bookmarks", "history", "downloads"];
 
   const SECTIONS = [
-    { id: "sidePanel", labelKey: "settingsSectionSidePanel" },
-    { id: "tabs",      labelKey: "settingsSectionTabs" },
-    { id: "history",   labelKey: "settingsSectionHistory" },
-  ];
+      { id: "sidePanel", labelKey: "settingsSectionSidePanel" },
+      { id: "tabs",      labelKey: "settingsSectionTabs" },
+      { id: "privacy",   labelKey: "settingsSectionPrivacy" },
+      { id: "history",   labelKey: "settingsSectionHistory" },
+    ];
 
   const PREFS = [
     { section: "sidePanel", kind: "bool",
@@ -69,6 +70,9 @@
     { section: "tabs", kind: "bool",
       pref: TABRES_PREF, def: false,
       labelKey: "tabResourcesLabel", descKey: "tabResourcesDesc" },
+    { section: "privacy", kind: "bool",
+      pref: "baycat.privacy.blockSigninPrompts", def: true,
+      labelKey: "blockSigninPromptsLabel", descKey: "blockSigninPromptsDesc" },
     { section: "history", kind: "int",
       pref: HISTORY_PREF, def: -1,
       labelKey: "historyRetentionLabel", descKey: "historyRetentionDesc",
