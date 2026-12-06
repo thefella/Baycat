@@ -166,6 +166,56 @@ case "$PLATFORM" in
 esac
 PROFILES_INI="$DATA_DIR/profiles.ini"
 
+# ---------------------------------------------- friendly profile names -----
+# Best-effort display names: modern Firefox (selectable profiles) keeps
+# them in a per-group sqlite db under "Profile Groups/"; legacy Profile
+# Manager profiles keep them as Name= in profiles.ini. No sqlite3, no
+# match, no file - all just mean "no name", never an error.
+profile_display_name() {
+    local full="$1"
+    local base="$(basename "$1")"
+    [[ -n "$base" ]] || return 0
+
+    # 1. Modern store: scan every group db, match by folder basename.
+    if command -v sqlite3 >/dev/null 2>&1; then
+        local pg="$DATA_DIR/Profile Groups"
+        if [[ -d "$pg" ]]; then
+            local db path name
+            while IFS= read -r db; do
+                while IFS='|' read -r path name; do
+                    if [[ -n "$name" && \
+                          "$(basename "$path")" == "$base" ]]; then
+                        echo "$name"; return 0
+                    fi
+                done < <(sqlite3 -readonly "$db" \
+                    "SELECT path, name FROM Profiles;" 2>/dev/null)
+            done < <(find "$pg" -name '*.sqlite' -type f 2>/dev/null)
+        fi
+    fi
+
+    # 2. Legacy: Name=/Path= pairs, section order-independent. Compares
+    #    the full ini Path= form ("Profiles/xxx.default-release").
+    if [[ -f "$PROFILES_INI" ]]; then
+        awk -v want="$full" '
+            function flush() {
+                if (p != "" && p == want && n != "") { print n; exit }
+            }
+            /^\[/   { flush(); n = ""; p = ""; next }
+            /^Name=/ { n = substr($0, 6) }
+            /^Path=/ { p = substr($0, 6) }
+            END { flush() }
+        ' "$PROFILES_INI"
+    fi
+    return 0
+}
+
+# Folder name, decorated with the display name if one was found.
+profile_label() {
+    local nm
+    nm="$(profile_display_name "$1")"
+    if [[ -n "$nm" ]]; then echo "$1 ($nm)"; else echo "$1"; fi
+}
+
 # ------------------------------------------------------ profile discovery --
 pick_profile() {
     local given="${2:-${PROFILE_PATH:-}}"
@@ -181,8 +231,41 @@ pick_profile() {
         return
     fi
 
+    # Enumeration priority: the modern selectable-profiles store is
+    # AUTHORITATIVE when it exists - it is what Firefox's own Profiles
+    # UI shows. Legacy ini-only profiles (absent from every group db,
+    # e.g. an old .default that the modern UI hides) are skipped; pass
+    # such a profile explicitly by folder name to target it anyway.
     local -a paths=()
-    if [[ -f "$PROFILES_INI" ]]; then
+    local listed_any=0
+    if command -v sqlite3 >/dev/null 2>&1; then
+        local pg="$DATA_DIR/Profile Groups"
+        if [[ -d "$pg" ]]; then
+            local db path known
+            while IFS= read -r db; do
+                while IFS= read -r path; do
+                    [[ -n "$path" ]] || continue
+                    known=0
+                    for p in "${paths[@]:-}"; do
+                        if [[ "$(basename "$p")" == "$(basename "$path")" ]]; then
+                            known=1; break
+                        fi
+                    done
+                    (( known )) && continue
+                    # Only offer rows whose folder actually exists.
+                    if [[ -d "$DATA_DIR/$path" ]]; then
+                        paths+=("$path")
+                        listed_any=1
+                    fi
+                done < <(sqlite3 -readonly "$db" \
+                    "SELECT path FROM Profiles;" 2>/dev/null)
+            done < <(find "$pg" -name '*.sqlite' -type f 2>/dev/null)
+        fi
+    fi
+
+    # Fallback: no modern store (older Firefox, or sqlite3 unavailable) -
+    # the ini is the whole truth there, so it stays the source.
+    if (( ! listed_any )) && [[ -f "$PROFILES_INI" ]]; then
         while IFS= read -r p; do
             [[ -n "$p" ]] && paths+=("$p")
         done < <(grep -E '^Path=' "$PROFILES_INI" | cut -d= -f2- | sed 's|^/||')
@@ -200,7 +283,7 @@ pick_profile() {
         echo "Multiple Firefox profiles found - pick one:"
         local i=1
         for p in "${paths[@]}"; do
-            echo "  [$i] $p"
+            echo "  [$i] $(profile_label "$p")"
             ((i++))
         done
         printf "Choice: "
@@ -223,14 +306,19 @@ pick_profile() {
     fi
     echo "Pass one explicitly, e.g.:  $0 \"$APP_RES_DIR\" <profile-name-or-path>"
     echo "Available candidates:"
-    for p in "${paths[@]:-none}"; do echo "  $p"; done
+    for p in "${paths[@]:-none}"; do echo "  $(profile_label "$p")"; done
     exit 1
 }
 PROFILE_DIR=""
 pick_profile "$@"
 CHROME_DIR="$PROFILE_DIR/chrome"
 
-echo "Profile    : $PROFILE_DIR"
+PROFILE_LABEL="$(profile_display_name "${PROFILE_DIR#"$DATA_DIR"/}")"
+if [[ -n "$PROFILE_LABEL" ]]; then
+    echo "Profile    : $PROFILE_DIR  ($PROFILE_LABEL)"
+else
+    echo "Profile    : $PROFILE_DIR"
+fi
 echo
 
 # --------------------------------------------------------------- download --
@@ -326,9 +414,9 @@ mkdir -p "$CHROME_DIR/JS/$JS_DIR"
 cp -R "$BC_SRC/$SRC_SCRIPTS_DIR/$JS_DIR/." "$CHROME_DIR/JS/$JS_DIR/"
 echo "  chrome/JS/$JS_DIR/  ($(find "$CHROME_DIR/JS/$JS_DIR" -type f | wc -l | tr -d ' ') files)"
 
-# -- container seed data (fetched by containers-seed.js) ----------------------
+# -- container seed data (fetched by containers.js) ---------------------------
 # Lives in containers/ in the repo and deploys into the suite folder so
-# containers-seed.js reaches it at the same chrome://userscripts/content/
+# containers.js reaches it at the same chrome://userscripts/content/
 # baycat/ base as the i18n packs. Wholesale-refreshed with the scripts.
 cp "$BC_SRC/containers/containers.json" "$CHROME_DIR/JS/$JS_DIR/"
 echo "  chrome/JS/$JS_DIR/containers.json"
@@ -376,29 +464,13 @@ Windows notes:
 fi
 
 cat <<NEXT
-Done. Remaining manual steps:
+Done. Restart Firefox and clear the startup cache so everything loads:
 
-  1. Verify the hardening defaults landed (they ride config.js as
-     defaults, so no "modified" flag appears):
-       about:config -> browser.ai.control.default should read "blocked"
-     toolkit.legacyUserProfileCustomizations.stylesheets now defaults
-     to true - nothing to set manually.
-  2. Clear the startup cache: about:support -> "Clear startup cache..."
-     and let Firefox restart.
-  3. Verify in the Browser Console:
-       - fx-autoconfig banner, then [Baycat][Loader] reports the suite
-         scripts, [Baycat][Workspaces] and [Baycat][SidePanel] Ready lines.
-       - Right-click a workspace -> Change icon: the picker grid should
-         show the full icon set. Empty/missing icons = the img/icons
-         deploy step failed - re-check the installer output above.
+    about:support -> "Clear startup cache..."
 
-Quick console test:
-  BaycatSidePanels.listStockPanels()
-  BaycatSidePanels.openPanel("history")
-  BaycatWorkspaces.createWorkspace("Work")
-  - pin a tab, switch workspaces, check attribution, restart, re-check.
+See the README's "Verifying It Worked" section to confirm it all loaded.
 
-Remember: app-side files (config.js) are wiped by Firefox updates - re-run
-this script after every Firefox update. user.js is intentionally ignored
-by the installer; apply it manually for now.
+Firefox updates can occasionally wipe the app-side config.js - if Baycat
+stops working after an update, simply re-run this installer.
+$PLATFORM_NOTE
 NEXT

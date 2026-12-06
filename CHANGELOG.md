@@ -864,6 +864,60 @@ appended/prepended to the relevant section.
 
 ---
 
+## install-baycat.sh (Installer)
+
+### 2026-12-06 — User-facing wrap-up; friendly profile names; hidden-profile handling
+- WRAP-UP REWRITE: the ~25-line "Remaining manual steps" block (dev
+  verification items, "Quick console test", user.js note) cut to a short
+  close: clear the startup cache (about:support), pointer to the
+  README's "Verifying It Worked" section, and a softened update caveat
+  ("Firefox updates CAN occasionally wipe the app-side config.js" —
+  owner experience: several Floorp/Firefox updates without needing a
+  re-run; the old absolute "wiped on every update" was overstated).
+- BUG FIXED (pre-existing): PLATFORM_NOTE was defined but never
+  printed — the unquoted heredoc replacement now interpolates it, so
+  Windows notes actually appear on Windows.
+- COMMENT FIXED (pre-existing): "container seed data (fetched by
+  containers-seed.js)" — the script is containers.js.
+- FRIENDLY PROFILE NAMES (best-effort, degrades gracefully):
+  profile_display_name resolves a display name for the chooser, the
+  failure listing, and the confirmation echo — (1) modern selectable-
+  profiles store: every .sqlite under "Profile Groups/", queried with
+  sqlite3 -readonly, matched by folder BASENAME; (2) legacy profiles.ini
+  Name=, matched on the full Path= form; (3) bare folder. sqlite3
+  missing or no match just means no name — never an error. POSIX-
+  compliant (linear dedup, no associative arrays; macOS bash-3.2 safe).
+- LESSON (basename vs. full path, first iteration): the ini enumerates
+  RELATIVE paths with a "Profiles/" prefix, and pick_profile passes
+  them through unprefixed-data-dir joins. Comparing the sqlite path
+  basename against the FULL prefixed folder string silently broke the
+  modern-store lookup for every profile, leaving the stale legacy
+  Name= (e.g. "default") to answer — a priority inversion caused by a
+  form mismatch, not by source precedence. Compare basenames for the
+  db, full Path= forms for the ini.
+- ENUMERATION PRIORITY (second iteration): modern store is AUTHORITATIVE
+  when it exists — it is what Firefox's own Profiles UI shows. The ini
+  became the fallback (no modern store / no sqlite3). Discovery via a
+  live case: a three-folder machine where the old ".default" profile is
+  a legacy ini-only orphan (no StoreID), hidden by both the modern UI
+  AND about:profiles — Firefox only surfaces what's in the group db.
+  Such orphans are skipped from the chooser; the explicit-argument
+  route (<app> <folder-name>) still targets them. Accepted trade,
+  matching Firefox's own visibility decision.
+- Existence guard added on merged rows (only offer db profiles whose
+  folder actually resolves under the data dir).
+- KNOWN LEFTOVER (pre-existing, not fixed): IsRelative=0 profiles
+  (absolute Path= in the ini) are mis-joined with DATA_DIR/ — inherited
+  from the pre-existing enumeration, flagged at review.
+- DELIVERY PROCESS (owner-directed): full whole-file delivery from a
+  fresh disk read (two parts), replacing anchored-block delivery for
+  this multi-region change — "too piecemeal for such a complicated
+  document". Subsequent fixes (basename mismatch, then enumeration
+  priority) shipped as complete replacement functions, one defect per
+  redelivery, verified against the disk copy each time.
+
+---
+
 ## icon-pack.js (Baycat Icon Pack)
 
 ### v0.2.2 — Header slimmed; history relocated here
