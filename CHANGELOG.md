@@ -201,6 +201,40 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.4 — Masked-default bug fix; getVal reads effective values
+- BUG (owner-reported): the tab-resources checkbox didn't survive a
+  restart despite the pref being on - the PREFS entry shipped def:
+  false while cfg ships defaultPref(..., true). getVal's
+  prefHasUserValue gate returned the hardcoded def whenever no USER
+  value existed, so the checkbox displayed the mirror, not the pref.
+  The FEATURE stayed honest (tab-resources.js reads raw getBoolPref,
+  like the v0.5.1 lesson taught) - only the checkbox lied.
+- Third instance of the family: v0.5.1 (switchDuringNavigation),
+  then this, plus a latent near-miss in baycat.history.retention
+  (pane def -1 with NO cfg default until the owner added one this
+  session, aligning all three sources).
+- Immediate fix: def true in the PREFS entry (owner-applied).
+- STRUCTURAL FIX (Layer 2): getVal restructured to effective-value
+  reads - getIntPref/getStringPref/getBoolPref with (name, def)
+  overloads return the fallback ONLY when no value exists at all
+  (user OR default), so cfg-owned defaults flow to the UI directly
+  and the def: fields become last-resort cosmetics. Applies to
+  every row via the shared getVal; no other call sites changed.
+- CONVENTION (Layer 1, recorded): PREFS def: values must mirror cfg
+  defaultPref values; any edit touching either side checks the
+  other. Layer 3 (a check-in consistency probe snippet) remains a
+  backlog item.
+- Same-session follow-up (owner all-prefs defence pass): the cfg grew
+  defaultPref lines for every suite pref - baycat.workspaces.store
+  seeded with the manager's own fresh-store JSON (a DATA store, not a
+  setting: live data must NEVER go in the cfg; the manager's writes
+  shadow any default from first save), workspaces.active and
+  workspaceBackup as empty strings (reader-verified benign states),
+  sync-hint false. Also found and fixed the last def-mirror
+  divergence: baycat.sidePanel.side pane def "end" vs cfg "start" -
+  corrected to "start" (cfg authoritative). README updated by owner
+  to document the new prefs in cfg order.
+
 ### v0.5.3 — Search engines card
 - New "Search engines" action card (after Backup): static intro,
   Add-all button, add-some description, per-engine buttons, transient

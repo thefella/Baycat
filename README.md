@@ -195,19 +195,21 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 
 ## Preferences
 
-| Pref                           | Default                            | Function                              |
-| ------------------------------ | ---------------------------------- | ------------------------------------- |
-| *baycat.sidePanel.enabled*     | true                               | Show the side panel rail              |
-| *baycat.sidePanel.side*        | end                                | Side for panels                       |
-| *baycat.sidePanel.stockPanels* | bookmarks,history,downloads        | Visible built-in panels               |
-| *baycat.sidePanel.floatWidth*  | 340                                | Width of floating panels (px)         |
-| *baycat.sidePanel.float*       | false                              | Float side panels over the page       |
-| *baycat.sidePanel.panels*      | `[]`                               | Web panels and their settings         |
-| *baycat.tabResources.enabled*  | true                               | Show RAM & CPU on tabs                |
-| *baycat.history.retention*     | -1                                 | Length of time to keep history (days) |
-| *baycat.workspaces.store*      | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)             |
-| *baycat.workspaces.active*     | *null*                             | The active workspace                  |
-| *baycat.workspaceBackup*       | *null*                             | Backed-up workspaces and pinned tabs  |
+| Pref                                                   | Default                            | Function                              |
+| ------------------------------------------------------ | ---------------------------------- | ------------------------------------- |
+| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail              |
+| *baycat.sidePanel.side*                                | start                              | Side for panels                       |
+| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels               |
+| *baycat.sidePanel.float*                               | false                              | Float side panels over the page       |
+| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)         |
+| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings         |
+| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                |
+| *baycat.history.retention*                             | -1                                 | Length of time to keep history (days) |
+| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts      |
+| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)             |
+| *baycat.workspaces.active*                             | *null*                             | The active workspace                  |
+| *baycat.workspaceBackup*                               | *null*                             | Backed-up workspaces and pinned tabs  |
+| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces                       |
 
 ## Troubleshooting
 

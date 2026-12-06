@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.3
+// @version        0.5.4
 // ==/UserScript==
 
 (() => {
@@ -58,7 +58,7 @@
       pref: "baycat.sidePanel.enabled", def: true,
       labelKey: "sidePanelEnabledLabel", descKey: "sidePanelEnabledDesc" },
     { section: "sidePanel", kind: "select-string",
-      pref: "baycat.sidePanel.side", def: "end",
+      pref: "baycat.sidePanel.side", def: "start",
       labelKey: "sidePanelSideLabel",
       options: [
         { value: "start", labelKey: "sidePanelSideStart" },
@@ -68,7 +68,7 @@
       pref: "baycat.sidePanel.float", def: false,
       labelKey: "sidePanelFloatOverPage" },
     { section: "tabs", kind: "bool",
-      pref: TABRES_PREF, def: false,
+      pref: TABRES_PREF, def: true,
       labelKey: "tabResourcesLabel", descKey: "tabResourcesDesc" },
     { section: "privacy", kind: "bool",
       pref: "baycat.privacy.blockSigninPrompts", def: true,
@@ -178,13 +178,17 @@
 
   // ---------------- pref access ----------------
 
-  const getVal = (name, def, kind) => {
-    const b = Services.prefs;
-    if (!b.prefHasUserValue(name)) return def;
-    if (kind === "int")           return b.getIntPref(name);
-    if (kind === "select-string") return b.getStringPref(name);
-    return b.getBoolPref(name);
-  };
+  // Effective-value read: with no USER value the pref may still carry a
+    // DEFAULT (cfg defaultPref or stock) - read it rather than trusting a
+    // mirror of it. `def` remains only as the last-resort fallback for a
+    // pref with no default anywhere. Mirrors the v0.5.1 switchDuringNavigation
+    // lesson, applied generally.
+    const getVal = (name, def, kind) => {
+      const b = Services.prefs;
+      if (kind === "int")           return b.getIntPref(name, def);
+      if (kind === "select-string") return b.getStringPref(name, def);
+      return b.getBoolPref(name, def);
+    };
 
   const setVal = (name, val, kind) => {
     if (kind === "int") Services.prefs.setIntPref(name, val);
