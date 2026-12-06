@@ -2,16 +2,29 @@
 
 **Customisation suite for [Mozilla Firefox](https://www.mozilla.org/firefox/)**.
 
+> [!TIP]
+> **TL;DR** — Workspaces, side panels and container presets for Firefox, plus hardened privacy defaults — one script to install.
+>
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/thefella/Baycat/main/install-baycat.sh -o install-baycat.sh
+> chmod +x install-baycat.sh
+> ./install-baycat.sh
+> ```
+
 Baycat adds native-feeling functionality to Firefox. Some of the features include:
 
-- Hardened Firefox config.
-- Workspaces (with per-workspace pinned tabs).
-- Keyboard workspace cycling (`Alt/Option+Shift+←/→`).
-- Sidebar web panels.
-- Backup for workspaces and pinned tabs.
-- Auto-delete history after a set amount of time.
+- Hardened Firefox configuration (privacy, telemetry and network defaults).
+- Workspaces, with per-workspace pinned tabs, a custom icon picker and
+  keyboard cycling (`Alt/Option+Shift+←/→`).
+- A side panel rail: Firefox's built-in panels (bookmarks, history,
+  downloads, synced tabs, open tabs) plus your own web panels, docked
+  left or right, with an optional float-over-page mode.
+- Backup and restore for workspaces and pinned tabs, optionally carried
+  between machines via Firefox Sync.
+- Container tabs pre-populated from a curated catalogue of common
+  websites — add them all or pick individually.
+- Auto-delete browsing history after a set amount of time.
 - RAM and CPU usage on tab hover.
-- Optional container tabs pre-populated with common websites.
 - Some quality of life browser tweaks.
 
 | | |
@@ -33,6 +46,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - [Verifying It Worked](#verifying-it-worked)
 - [Updating & Reinstalling](#updating--reinstalling)
 - [Uninstalling](#uninstalling)
+- [Preferences](#preferences)
 - [Troubleshooting](#troubleshooting)
 - [Acknowledgements](#acknowledgements)
 
@@ -40,22 +54,22 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 
 ## What's Included
 
-The installer handles the plumbing: it fetches and installs both halves of [fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) (the `config.js` bootstrapper into the Firefox install, plus the `chrome/JS`, `chrome/resources` and `chrome/utils` runtime into your profile), then drops in the suite.
+The installer handles the plumbing: it fetches and installs both halves of [fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) (the `config.js` bootstrapper into the Firefox install, plus the `chrome/JS`, `chrome/resources` and `chrome/utils` runtime into your profile), then drops in the suite — scripts, stylesheets, the container catalogue and the workspace icon pack.
 
 ## Repo Structure
 
 ```
 Baycat/
 ├── install-baycat.sh              # One-shot installer (macOS / Linux / Windows)
-├── containers/                     
-│   └── containers.json.           # Lists of pre-populated containers
-├── prefs/                          
+├── containers/
+│   └── containers.json            # Lists of pre-populated containers
+├── prefs/
 │   └── baycat.cfg                 # Default user preferences
-│	img/                            
-│	└── icons                      # Icons for workspaces
+├── img/
+│   └── icons                      # Icons for workspaces
 ├── scripts/
 │   ├── baycat-loader.uc.js        # The only auto-loaded script
-│   └── baycat/                    
+│   └── baycat/
 │       ├── containers.js          # Import the containers and URLs
 │       ├── history-expiry.js      # Auto-delete history
 │       ├── i18n.js                # Internationalisation
@@ -68,7 +82,7 @@ Baycat/
 │       ├── workspace-manager.js   # Core functions of workspaces
 │       ├── workspace-pins.js      # Per-workspace pinned-tab ordering
 │       ├── workspace-ui.js        # User interface of workspaces
-│       └── i18n/                  
+│       └── i18n/
 │           └── en.json            # English language file
 └── css/
     ├── baycat.css                 # Entry-point stylesheet (@import hub)
@@ -110,30 +124,36 @@ No cloning needed — you only download the installer itself. It fetches this re
 PROFILE_PATH=/path/to/profile ./install-baycat.sh
 ```
 
-Profile names are resolved relative to the platform's Firefox data directory (`~/Library/Application Support/Firefox/` on macOS, `~/.mozilla/firefox/` on Linux, `%APPDATA%\Mozilla\Firefox\` on Windows), so a bare folder name works.
+Profile names are resolved relative to the platform's Firefox data directory (`~/Library/Application Support/Firefox/` on macOS, `~/.mozilla/firefox/` on Linux, `%APPDATA%\Mozilla\Firefox` on Windows), so a bare folder name works.
 
 ### What the installer does
 
 1. **Downloads** `fx-autoconfig` and this repo (tarballs, verified & extracted to a temp dir).
-2. **App side** — installs `config.js` + `defaults/pref/config-prefs.js` into the Firefox install directory (existing `config.js` is backed up with a timestamp).
+2. **App side** — installs `config.js` (fx-autoconfig's boot stanza with Baycat's preference defaults from `prefs/baycat.cfg` appended after it) plus `defaults/pref/config-prefs.js` into the Firefox install directory. An existing `config.js` is backed up with a timestamp first.
 3. **Profile side** — installs `chrome/JS`, `chrome/resources`, `chrome/utils` into your profile.
-4. **Suite** — installs the loader to `chrome/JS/`, refreshes `chrome/JS/baycat/` and `chrome/CSS/baycat/` wholesale (stale copies of renamed/retired files are removed), and copies the entry stylesheet to `chrome/CSS/`.
+4. **Suite** — installs the loader to `chrome/JS/`, refreshes `chrome/JS/baycat/` and `chrome/CSS/baycat/` wholesale (stale copies of renamed/retired files are removed), copies the entry stylesheet to `chrome/CSS/`, deploys the container catalogue (`containers.json`) into `chrome/JS/baycat/`, and the workspace icon pack into `chrome/resources/baycat/icons/`.
 5. **Wires up `userChrome.css`** — appends a single `@import` line (never duplicated).
-6. **Prefs** — add default user prefs to `about:config`.
+6. **Prefs** — the defaults from `prefs/baycat.cfg` ride `config.js`, so they appear in `about:config` as defaults.
 
 > **Note:** Firefox updates can sometimes *replace* the install directory, wiping the app-side `config.js`. **Re-run this script if a Firefox update stops Baycat from working** — the profile-side files survive updates untouched.
 
 ## Manual Installation (any OS)
 
-Works wherever Firefox works — adapt paths to your platform's profile folder.
+Works wherever Firefox works — adapt paths to your platform's profile and install directories.
 
 1. Install [fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) following its README:
    - `program/config.js` → `<Firefox install>/` (and `defaults/pref/config-prefs.js`)
    - `profile/chrome/{JS,resources,utils}` → `<profile>/chrome/`
-2. Copy `scripts/baycat-loader.uc.js` → `<profile>/chrome/JS/`
-3. Copy `scripts/baycat/` → `<profile>/chrome/JS/baycat/`
-4. Copy `css/baycat.css` → `<profile>/chrome/CSS/` and `css/baycat/` → `<profile>/chrome/CSS/baycat/`
-5. Add to `<profile>/chrome/userChrome.css`:
+2. Append this repo's `prefs/baycat.cfg` to that `config.js` (the installer concatenates the two; upstream stays first):
+   ```bash
+   cat prefs/baycat.cfg >> "<Firefox install>/config.js"
+   ```
+3. Copy `scripts/baycat-loader.uc.js` → `<profile>/chrome/JS/`
+4. Copy `scripts/baycat/` → `<profile>/chrome/JS/baycat/` (includes the `i18n/` packs)
+5. Copy `containers/containers.json` → `<profile>/chrome/JS/baycat/` — the containers feature fetches it from there at startup
+6. Copy `img/icons/` → `<profile>/chrome/resources/baycat/icons/` — workspace icon artwork, served from `chrome://userChrome/content/baycat/icons/`
+7. Copy `css/baycat.css` → `<profile>/chrome/CSS/` and `css/baycat/` → `<profile>/chrome/CSS/baycat/`
+8. Add to `<profile>/chrome/userChrome.css`:
 
    ```css
    /* Baycat */
@@ -144,11 +164,7 @@ Works wherever Firefox works — adapt paths to your platform's profile folder.
 
 ## Post-Install Configuration
 
-This should be done by the install script, but if you used the manual install, in `about:config`, set:
-
-| Preference | Value |
-|------------|-------|
-| `toolkit.legacyUserProfileCustomizations.stylesheets` | `true` |
+The stylesheet pref (`toolkit.legacyUserProfileCustomizations.stylesheets`) ships locked on via `prefs/baycat.cfg`, so there is nothing to set if you installed with the cfg file — manual installers who skipped step 2 should set it to `true` in `about:config`.
 
 Then clear the startup cache: `about:support` → **"Clear startup cache…"** and let Firefox restart.
 
@@ -171,26 +187,27 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 
 ## Uninstalling
 
-- Remove `config.js` and `defaults/pref/config-prefs.js` from the Firefox install directory
-- Delete the loader and the `baycat` folders from `<profile>/chrome/JS/` and `<profile>/chrome/CSS/`
-- Remove the `/* Baycat */` import block from `<profile>/chrome/userChrome.css`
-- Optionally delete any prefs in `about:config` that start with `baycat.`.
+- **App side** — if the installer made a backup, restore the newest `config.js.bak.<timestamp>` to `config.js`; otherwise delete `config.js`. Remove `defaults/pref/config-prefs.js`.
+- **Profile side** — delete `chrome/JS/baycat-loader.uc.js`, the `chrome/JS/baycat/` folder, `chrome/CSS/baycat.css`, the `chrome/CSS/baycat/` folder, and the `chrome/resources/baycat/` folder (icon artwork).
+- **userChrome.css** — remove the `/* Baycat */` import block; if the file contains nothing else, it can be deleted.
+- **Prefs (optional)** — in `about:config`, reset the `baycat.*` preferences (`baycat.sidePanel.*`, `baycat.workspaces.store` and `.active`, `baycat.workspaceBackup`, `baycat.tabResources.enabled`, `baycat.history.retention`, *etc.*), plus any `services.sync.prefs.sync.baycat.*` sync hints.
+- Containers you created through the Containers card are ordinary Firefox ones — remove them via Firefox's own container management if you don't want them. Workspaces and their pinned tabs live entirely in the prefs above, so they go with the reset.
 
 ## Preferences
 
-| Pref                           | Default                     | Function                              |
-| ------------------------------ | --------------------------- | ------------------------------------- |
-| *baycat.sidePanel.disabled*    | false                       | Show/hide side panels                 |
-| *baycat.sidePanel.side*        | start                       | Side for panels                       |
-| *baycat.sidePanel.stockPanels* | bookmarks,history,downloads | Default stock panels                  |
-| *baycat.sidePanel.floatWidth*  | 340                         | Width of panels (px)                  |
-| *baycat.sidePanel.float*       | false                       | Float side panels over page           |
-| *baycat.sidePanel.panels*      | *null*                      | Web panels and settings               |
-| *baycat.tabResources.enabled*  | true                        | Show RAM & CPU on tabs                |
-| *baycat.history.retention*     | -1                          | Length of time to keep history (days) |
-| *baycat.workspaces.store*      | {"workspaces":[{}]}         | List of workspaces (json)             |
-| *baycat.workspaces.active*     | *null*                      | The active workspace                  |
-| *baycat.workspaceBackup*       | *null*                      | Backed-up workspaces and pinned tabs  |
+| Pref                           | Default                            | Function                              |
+| ------------------------------ | ---------------------------------- | ------------------------------------- |
+| *baycat.sidePanel.enabled*     | true                               | Show the side panel rail              |
+| *baycat.sidePanel.side*        | end                                | Side for panels                       |
+| *baycat.sidePanel.stockPanels* | bookmarks,history,downloads        | Visible built-in panels               |
+| *baycat.sidePanel.floatWidth*  | 340                                | Width of floating panels (px)         |
+| *baycat.sidePanel.float*       | false                              | Float side panels over the page       |
+| *baycat.sidePanel.panels*      | `[]`                               | Web panels and their settings         |
+| *baycat.tabResources.enabled*  | true                               | Show RAM & CPU on tabs                |
+| *baycat.history.retention*     | -1                                 | Length of time to keep history (days) |
+| *baycat.workspaces.store*      | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)             |
+| *baycat.workspaces.active*     | *null*                             | The active workspace                  |
+| *baycat.workspaceBackup*       | *null*                             | Backed-up workspaces and pinned tabs  |
 
 ## Troubleshooting
 
@@ -198,10 +215,7 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | Nothing loads after a Firefox update | Re-run the installer — app-side `config.js` is wiped by updates.                                                            |
 | Scripts load, CSS doesn't            | Check `userChrome.css` contains the `@import` and the pref `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`. |
-| `Loaded` lines but no behaviour      | Check for `[Baycat][Workspaces] Ready.` in the console; if missing, see the `FAILED` lines above it.                        |
-| Suite half-loaded, `SKIPPED` in log  | The workspace manager failed to load — its dependents were skipped by design. Fix the manager error shown above the skip.   |
-| Multiple profiles, wrong one patched | Pass the profile explicitly: `./install-baycat.sh <install-dir> <profile>`.                                                 |
-| Script not loading at all            | It must be listed in `LOAD_ORDER` in `baycat-loader.uc.js` — nothing loads implicitly.                                      |
+| A feature is missing                 | Check the Browser Console for `[Baycat]` lines — the loader logs `Loaded`/`FAILED`/`SKIPPED` per script; fix the first error shown. |
 
 ## Acknowledgements
 

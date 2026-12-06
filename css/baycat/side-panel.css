@@ -78,7 +78,7 @@
 
 
 /* Hide Baycat Side Panel */
-@media -moz-pref("baycat.sidePanel.disabled") {
+@media not -moz-pref("baycat.sidePanel.enabled") {
   #baycat-sidepanel-rail {
     display: none !important;
   }
