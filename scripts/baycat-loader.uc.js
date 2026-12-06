@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.6
+// @version        0.2.7
 // ==/UserScript==
 
 (() => {
