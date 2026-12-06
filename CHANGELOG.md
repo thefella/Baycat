@@ -915,6 +915,18 @@ appended/prepended to the relevant section.
   document". Subsequent fixes (basename mismatch, then enumeration
   priority) shipped as complete replacement functions, one defect per
   redelivery, verified against the disk copy each time.
+- CHANGELOG-EDITING RULE (written after damaging this file): my only
+  write surface is this file, and an insertion edit anchored ON
+  EXISTING TEXT consumed that text (the icon-pack.js section header
+  vanished; its entry dangled headerless for several reads before the
+  owner caught the risk and I confirmed the damage). Repair then
+  failed on a line-break misremembered because I reconstructed from
+  memory instead of re-reading the file. RULES FOR MYSELF, permanent:
+  (1) insert BEFORE a header with the header RETAINED in new_string,
+  never swallowed; (2) never anchor on content remembered from
+  earlier in the session — re-read the file section first, every
+  time; (3) after any edit to this file, re-read the edited region
+  to verify structure before reporting success.
 
 ---
 
