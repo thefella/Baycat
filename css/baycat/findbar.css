@@ -1,6 +1,6 @@
 /* Baycat - Find Bar */
 
-@media -moz-pref("baycat.findbarTop") {
+@media -moz-pref("baycat.findbar.top") {
     .browserContainer {
         & > findbar {
             border-bottom: 1px solid var(--chrome-content-separator-color) !important;

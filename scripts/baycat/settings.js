@@ -36,6 +36,8 @@
   const TABRES_PREF  = "baycat.tabResources.enabled";
   const HISTORY_PREF = "baycat.history.retention";
   const SWITCH_NAV_PREF = "privacy.containers.switchDuringNavigation.enabled";
+  const DYNAMIC_PREF   = "baycat.sidePanel.dynamicWebPanel";
+  const FINDBAR_PREF   = "baycat.findbar.top";
 
   const STOCK_IDS = [
     { id: "bookmarks",  labelKey: "stockPanelBookmarks" },
@@ -47,46 +49,53 @@
   const STOCK_DEFAULTS = ["bookmarks", "history", "downloads"];
 
   const SECTIONS = [
-      { id: "sidePanel", labelKey: "settingsSectionSidePanel" },
-      { id: "tabs",      labelKey: "settingsSectionTabs" },
-      { id: "privacy",   labelKey: "settingsSectionPrivacy" },
-      { id: "history",   labelKey: "settingsSectionHistory" },
-    ];
+    { id: "sidePanel",  labelKey: "settingsSectionSidePanel" },
+    { id: "tabs",       labelKey: "settingsSectionTabs" },
+    { id: "privacy",    labelKey: "settingsSectionPrivacy" },
+    { id: "appearance", labelKey: "settingsSectionAppearance" },
+    { id: "history",    labelKey: "settingsSectionHistory" },
+  ];
 
   const PREFS = [
-    { section: "sidePanel", kind: "bool",
-      pref: "baycat.sidePanel.enabled", def: true,
-      labelKey: "sidePanelEnabledLabel", descKey: "sidePanelEnabledDesc" },
-    { section: "sidePanel", kind: "select-string",
-      pref: "baycat.sidePanel.side", def: "start",
-      labelKey: "sidePanelSideLabel",
-      options: [
-        { value: "start", labelKey: "sidePanelSideStart" },
-        { value: "end",   labelKey: "sidePanelSideEnd" },
-      ] },
-    { section: "sidePanel", kind: "bool",
-      pref: "baycat.sidePanel.float", def: false,
-      labelKey: "sidePanelFloatOverPage" },
-    { section: "tabs", kind: "bool",
-      pref: TABRES_PREF, def: true,
-      labelKey: "tabResourcesLabel", descKey: "tabResourcesDesc" },
-    { section: "privacy", kind: "bool",
-      pref: "baycat.privacy.blockSigninPrompts", def: true,
-      labelKey: "blockSigninPromptsLabel", descKey: "blockSigninPromptsDesc" },
-    { section: "history", kind: "int",
-      pref: HISTORY_PREF, def: -1,
-      labelKey: "historyRetentionLabel", descKey: "historyRetentionDesc",
-      options: [
-        { value: 0,   labelKey: "historyOptionSessionOnly" },
-        { value: 1,   labelKey: "historyOptionOneDay" },
-        { value: 7,   labelKey: "historyOptionOneWeek" },
-        { value: 30,  labelKey: "historyOptionOneMonth" },
-        { value: 91,  labelKey: "historyOptionThreeMonths" },
-        { value: 183, labelKey: "historyOptionSixMonths" },
-        { value: 365, labelKey: "historyOptionOneYear" },
-        { value: -1,  labelKey: "historyOptionForever" },
-      ] },
-  ];
+      { section: "sidePanel", kind: "bool",
+        pref: "baycat.sidePanel.enabled", def: true,
+        labelKey: "sidePanelEnabledLabel", descKey: "sidePanelEnabledDesc" },
+      { section: "sidePanel", kind: "select-string",
+        pref: "baycat.sidePanel.side", def: "start",
+        labelKey: "sidePanelSideLabel",
+        options: [
+          { value: "start", labelKey: "sidePanelSideStart" },
+          { value: "end",   labelKey: "sidePanelSideEnd" },
+        ] },
+      { section: "sidePanel", kind: "bool",
+        pref: "baycat.sidePanel.float", def: false,
+        labelKey: "sidePanelFloatOverPage" },
+      { section: "sidePanel", kind: "bool",
+        pref: DYNAMIC_PREF, def: true,
+        labelKey: "sidePanelDynamicLabel", descKey: "sidePanelDynamicDesc" },
+      { section: "tabs", kind: "bool",
+        pref: TABRES_PREF, def: true,
+        labelKey: "tabResourcesLabel", descKey: "tabResourcesDesc" },
+      { section: "privacy", kind: "bool",
+        pref: "baycat.privacy.blockSigninPrompts", def: true,
+        labelKey: "blockSigninPromptsLabel", descKey: "blockSigninPromptsDesc" },
+      { section: "appearance", kind: "bool",
+        pref: FINDBAR_PREF, def: false,
+        labelKey: "findbarTopLabel", descKey: "findbarTopDesc" },
+      { section: "history", kind: "int",
+        pref: HISTORY_PREF, def: -1,
+        labelKey: "historyRetentionLabel", descKey: "historyRetentionDesc",
+        options: [
+          { value: 0,   labelKey: "historyOptionSessionOnly" },
+          { value: 1,   labelKey: "historyOptionOneDay" },
+          { value: 7,   labelKey: "historyOptionOneWeek" },
+          { value: 30,  labelKey: "historyOptionOneMonth" },
+          { value: 91,  labelKey: "historyOptionThreeMonths" },
+          { value: 183, labelKey: "historyOptionSixMonths" },
+          { value: 365, labelKey: "historyOptionOneYear" },
+          { value: -1,  labelKey: "historyOptionForever" },
+        ] },
+    ];
 
   // ---------------- backup card helpers ----------------
   // Suite globals live on THIS window (the loader's browser window).

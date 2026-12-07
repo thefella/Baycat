@@ -2,6 +2,12 @@
 
 **Customisation suite for [Mozilla Firefox](https://www.mozilla.org/firefox/)**.
 
+<div align="center">
+
+![Angular SVG image of a feline head looking directly at you, with a circle going around its head.](/img/baycat_optimised.svg)
+
+</div>
+
 > [!TIP]
 > **TL;DR** — Workspaces, side panels and container presets for Firefox, plus hardened privacy defaults — one script to install.
 >
@@ -63,6 +69,8 @@ Baycat/
 ├── install-baycat.sh              # One-shot installer (macOS / Linux / Windows)
 ├── containers/
 │   └── containers.json            # Lists of pre-populated containers
+├── docs/
+│   └── extensions.md              # List of recommended extensions
 ├── prefs/
 │   └── baycat.cfg                 # Default user preferences
 ├── img/
@@ -71,12 +79,15 @@ Baycat/
 │   ├── baycat-loader.uc.js        # The only auto-loaded script
 │   └── baycat/
 │       ├── containers.js          # Import the containers and URLs
+│       ├── dynamic-web-panel.js   # Add a quick panel to the side panels
 │       ├── history-expiry.js      # Auto-delete history
 │       ├── i18n.js                # Internationalisation
 │       ├── icon-pack.js           # Display icons for workspaces
+│       ├── search-encings.js      # Add privacy-focused search engines
 │       ├── settings.js            # Settings pane in preferences
 │       ├── side-panel-manager.js  # Side panel organisation
 │       ├── tab-resources.js       # Show resource usage on tab hover
+|       ├── third-party-signin.js  # Block third-party signin prompts
 │       ├── workspace-backup.js    # Backup workspaces and pinned tabs
 │       ├── workspace-keys.js      # Keyboard workspace cycling
 │       ├── workspace-manager.js   # Core functions of workspaces
@@ -87,6 +98,7 @@ Baycat/
 └── css/
     ├── baycat.css                 # Entry-point stylesheet (@import hub)
     └── baycat/
+        ├── findbar.css            # Find bar layout
         ├── side-panel.css         # Side panels layout
         ├── tab-audio.css          # No click audio icon
         ├── tab-resources.css      # RAM and CPU on tab hover
@@ -203,9 +215,11 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.sidePanel.float*                               | false                              | Float side panels over the page       |
 | *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)         |
 | *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings         |
+| *baycat.sidePanel.dynamicWebPanel*                     | true                               | Show Quick Panel                      |
 | *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                |
 | *baycat.history.retention*                             | -1                                 | Length of time to keep history (days) |
 | *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts      |
+| *baycat.findbar.top*                                   | true                               | Move the find bar to the top          |
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)             |
 | *baycat.workspaces.active*                             | *null*                             | The active workspace                  |
 | *baycat.workspaceBackup*                               | *null*                             | Backed-up workspaces and pinned tabs  |
