@@ -3,7 +3,8 @@
    Folder imports are relative to this file's location.
 */
 
-@import url("./baycat/workspaces.css");
-@import url("./baycat/side-panel.css");
-@import url("./baycat/tab-resources.css");
-@import url("./baycat/tab-audio.css");
+@import url("baycat/workspaces.css");
+@import url("baycat/side-panel.css");
+@import url("baycat/tab-resources.css");
+@import url("baycat/tab-audio.css");
+@import url("baycat/findbar.css");

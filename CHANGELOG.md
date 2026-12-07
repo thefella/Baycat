@@ -602,6 +602,18 @@ appended/prepended to the relevant section.
 
 ## containers.js (Baycat Containers)
 
+### v0.2.1 — containerForURL (public association lookup)
+- New API method for consumers (first: side-panel-manager's
+  container-aware browsers, v0.9.4/v0.9.5): resolves a URL or bare
+  host to its associated container's userContextId, or 0 when none.
+  Walks host -> www-stripped domain -> dotted form, try/catched
+  throughout (a broken lookup degrades to 0 = default context, never
+  throws into the caller). Read-only: no writes, no seeding.
+- Motivation recorded in the side-panel v0.9.4/v0.9.5 entries: our
+  seeder's setSiteAssociation writes register seed hosts with the
+  same machinery native "Always open in this container" uses, so
+  panel loads need the SAME lookup the enforcement machinery uses.
+
 ### v0.2.0 — Export/Import ALL containers (file-based transfer)
 - New API: exportToFile() / importFromFile() on window.BaycatContainers,
   surfaced by the settings pane's "Export/Import containers" card
@@ -927,6 +939,101 @@ appended/prepended to the relevant section.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.9.5 — Container-aware panel browsers (construction-time stamp)
+- THE BUG (owner-reported): opening a web panel whose host is
+  container-associated (google.com -> id 9, via our seeder's
+  setSiteAssociation writes — the same machinery native "Always open
+  in this container" uses) DIVERTED: with
+  privacy.containers.switchDuringNavigation.enabled on, the
+  wrong-container enforcement cancelled the panel browser's
+  default-context load and opened a proper container tab instead —
+  duplicate tab, panel left blank at about:blank.
+- PROBE TRAIL (three rounds, all owner-run): (1) box dump showed the
+  diverted browser at about:blank with originAttributes.userContextId
+  0 — the load never committed; (2) a throwaway browser built with a
+  camelCase userContextId attribute ALSO read 0; (3) the same probe
+  with LOWERCASE usercontextid read 9, stable at 500ms and 2500ms.
+- TWO LESSONS from the trail: (1) a <browser>'s browsing context
+  (cookie jar) is fixed at CONSTRUCTION — load options cannot
+  retarget a live context; the userContextId load option is honoured
+  when Firefox creates a fresh context, which never happens for an
+  already-built panel browser. (2) XUL attribute names are
+  case-sensitive XML: camelCase "userContextId" is a DIFFERENT
+  attribute that Gecko ignores; the atom Gecko reads is lowercase
+  "usercontextid" (the same spell as the native tab[usercontextid]
+  styling). Attribute-name casing is part of the seam — verify the
+  ATOM, not the in-tree property spelling.
+- FIX (live-verified by owner: panel renders in the container's
+  session, no duplicate tab): containerIdFor() resolves the panel's
+  container via window.BaycatContainers.containerForURL (new,
+  containers.js v0.2.1); getBrowserFor stamps the lowercase
+  usercontextid attribute BEFORE appendChild so the context is born
+  in the container; a browser whose attribute no longer matches the
+  resolved container is destroyed and rebuilt ("rebuilding browser"
+  log) — covering both pre-0.9.5 browsers (attribute absent = 0) and
+  the dynamic panel, whose container can change between sends.
+  sendToDynamicPanel now routes BOTH cases through showPanel so the
+  rebuild check always runs (the old direct-load branch would have
+  bypassed it).
+- Migration: first open of every pre-0.9.5 web panel on an
+  associated site triggers exactly one rebuild, by design.
+- WATCH ITEM (accepted, not fixed): an in-panel link click crossing
+  into a DIFFERENT container's site is an in-page navigation in the
+  old context; native enforcement may still divert it. Future fix
+  candidate: rebuild on detected mid-session container mismatch.
+- Build-drift datum: bc.userContextId reads undefined on this build;
+  use browsingContext.originAttributes for context reads.
+- Also retained from the v0.9.4 delivery: showPanel reloads whenever
+  the browser's URL differs from the panel's currentURL (previously
+  only when blank) — a reopen after a failed/diverted load used to
+  show whatever stale page the browser held, silently.
+
+### v0.9.4 — Load-time container option (SUPERSEDED by v0.9.5 same session)
+- First attempt at the panel-divert bug (full diagnosis in the
+  v0.9.5 entry): resolve the URL's container and pass userContextId
+  in the fixupAndLoadURIString load options, plus the new
+  window.BaycatContainers.containerForURL helper (containers.js
+  v0.2.1). Load-order safe: containers.js (slot 12) precedes this
+  file (slot 13) and the helper is read lazily at load time anyway.
+- VERIFIED BROKEN live: the "container-aware load" log line fired
+  with the right id, but the load still diverted — probe dump showed
+  the browser at about:blank, originAttributes.userContextId 0.
+  A live context cannot be retargeted, and the camelCase spelling
+  was inert besides (see v0.9.5 lessons). The load-option leg was
+  REMOVED in v0.9.5: construction owns the container now.
+- Kept from this delivery: the showPanel stale-reopen fix (see
+  v0.9.5's last bullet).
+
+### v0.9.3 — Dynamic web panel (reserved slot; companion module)
+- BACKFILL NOTE: shipped in a separate session; entry recorded here
+  retroactively when the v0.9.4/v0.9.5 arc exposed the gap
+  (v0.9.2 jumped straight to 0.9.4 on disk).
+- New API method sendToDynamicPanel(url): find-or-create the
+  reserved "dynamic" panel entry (id is the literal "dynamic"), then
+  REPLACE its homeURL/currentURL and load it. Deliberately bypasses
+  addWebPanel: no MAX_WEBPANELS cap, no random id, replace-semantics
+  by design (the slot always mirrors the last-sent page).
+- Rail surface: the dynamic entry gets a fixed glyph
+  (layout-columns.svg via DYNAMIC_ICON — also referenced by
+  dynamic-web-panel.js), the dynamicPanelTitle i18n label, NO
+  context menu (context="" — nothing to remove), and is omitted
+  entirely from the rail while baycat.sidePanel.dynamicWebPanel is
+  off; the pref observer also hides the panel if the dynamic slot
+  is open when the pref flips off. registerPanelFavicon fires at
+  send time so the title-bar icon matches the sent page.
+- Original routing (v0.9.3 as shipped): if the dynamic panel was
+  already open, load directly into the existing browser behind a
+  same-URL check; otherwise showPanel. SUPERSEDED in v0.9.5 — both
+  routes now go through showPanel so the container rebuild check
+  always runs (direct-loading could keep a browser born in one
+  container serving a different container's page).
+- Companion module: dynamic-web-panel.js v0.1.x (loader slot after
+  side-panel-manager) supplies the two entry points — a urlbar page
+  action (PageActions.Action, pinned to urlbar, gated on enabled +
+  web URL via onLocationChange/setDisabled) and a tab context-menu
+  item — both calling sendToDynamicPanel. Its own lessons live in
+  its section.
 
 ### v0.9.2 — Fail-fast at the button (caps, UX layer)
 - The v0.9.1 refusal placement was wrong UX: a user at the cap was

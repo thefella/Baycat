@@ -1,0 +1,11 @@
+/* Baycat - Find Bar */
+
+@media -moz-pref("baycat.findbarTop") {
+    .browserContainer {
+        & > findbar {
+            border-bottom: 1px solid var(--chrome-content-separator-color) !important;
+            border-top: none !important;
+            grid-area: notificationbox !important;
+        }
+    }
+}

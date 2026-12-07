@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.9.2
+// @version        0.9.5
 // ==/UserScript==
 
 (() => {
@@ -36,6 +36,10 @@
   const WS_ACTIVE_PREF = "baycat.workspaces.active";
   const FLOAT_PREF     = "baycat.sidePanel.float";
   const FWIDTH_PREF    = "baycat.sidePanel.floatWidth";
+  const DYN_PREF       = "baycat.sidePanel.dynamicWebPanel";
+  const DYNAMIC_ID     = "dynamic";
+  // v0.9.3: layout-columns glyph — also referenced by dynamic-web-panel.js.
+  const DYNAMIC_ICON   = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
 
   const ID_RE         = /^[a-z0-9-]{1,32}$/;
   const DEFAULT_WIDTH = 340;
@@ -707,6 +711,13 @@
         b.setAttribute("src", url);
         return;
       }
+      // v0.9.5: the browser's container is fixed at CONSTRUCTION -
+      // getBrowserFor stamps the lowercase usercontextid attribute
+      // before appendChild (XUL attribute names are case-sensitive;
+      // camelCase is a different attribute and is ignored - verified
+      // live). Load options cannot retarget a live context: the v0.9.4
+      // attempt logged its id but left the context at 0 and the
+      // wrong-container machinery still cancelled the load.
       const uri = Services.io.newURI(url);
       b.fixupAndLoadURIString(url, {
         triggeringPrincipal:
@@ -871,8 +882,37 @@
       registerPanelFavicon(panelId, spec);
     };
 
+    // v0.9.5: resolve the panel URL's container BEFORE construction.
+    // A browser's context (cookie jar) is fixed at birth; the lowercase
+    // usercontextid attribute is the spell Gecko reads.
+    const containerIdFor = panel => {
+      try {
+        const id = window.BaycatContainers?.containerForURL?.(
+          panel.currentURL || panel.homeURL);
+        return id || 0;
+      } catch (e) {
+        return 0;
+      }
+    };
+
     const getBrowserFor = panel => {
-      if (browsers.has(panel.id)) return browsers.get(panel.id);
+      const wantId = panel.kind === "web" ? containerIdFor(panel) : 0;
+
+      const existing = browsers.get(panel.id);
+      if (existing) {
+        let haveId = 0;
+        try {
+          haveId = parseInt(existing.getAttribute("usercontextid"), 10) || 0;
+        } catch (e) {}
+        if (haveId === wantId) return existing;
+        // v0.9.5: the dynamic panel's container can change between
+        // sends; a live context cannot be retargeted, so rebuild.
+        try { existing.remove(); } catch (e) {}
+        browsers.delete(panel.id);
+        if (activeBrowser === existing) activeBrowser = null;
+        log("panel", panel.id, ": container", haveId, "->", wantId,
+          "- rebuilding browser");
+      }
 
       const b = el("browser", { flex: "1", hidden: "true" });
 
@@ -886,6 +926,11 @@
         b.setAttribute("maychangeremoteness", "true");
         b.setAttribute("remote", "true");
         b.setAttribute("nodefaultsrc", "true");
+        if (wantId) {
+          // LOWERCASE - do not camelCase; see the v0.9.4 lesson.
+          b.setAttribute("usercontextid", String(wantId));
+          log("browser for", panel.id, "born in container", wantId);
+        }
       }
 
       b.addEventListener("DOMTitleChanged", () => {
@@ -955,11 +1000,14 @@
       splitter.hidden = floatMode();
       panelBox.setAttribute("data-active-panel", panel.id);
 
-      let loaded = false;
-      try {
-        loaded = b.currentURI && b.currentURI.spec !== "about:blank";
-      } catch (e) {}
-      if (!loaded) loadInto(b, panel, panel.currentURL || panel.homeURL);
+      // v0.9.4: load whenever the browser's URL differs from the
+        // panel's currentURL, not merely when it is blank — a reopen
+        // after a failed/diverted load used to show whatever stale
+        // page the browser held, silently.
+        const wanted = panel.currentURL || panel.homeURL;
+        let cur = "";
+        try { cur = b.currentURI?.spec || ""; } catch (e) {}
+        if (cur !== wanted) loadInto(b, panel, wanted);
 
       // v0.8.5: the web-progress listener may attach AFTER the first
       // STATE_STOP, so the opening load never heals. Fire directly.
@@ -1034,14 +1082,21 @@
       }
 
       for (const panel of parsePanels()) {
-          const btn = el("toolbarbutton", {
-            class: "baycat-rail-button",
-            label: labelFor(panel),
-            image: panel.favicon || "page-icon:" + panel.homeURL,
-            tooltiptext: labelFor(panel),
-            "data-baycat-panel": panel.id,
-            context: "baycat-webpanel-context",
-          });
+        if (panel.id === DYNAMIC_ID && !dynamicEnabled()) continue;
+        const dynamic = panel.id === DYNAMIC_ID;
+        const btn = el("toolbarbutton", {
+          class: "baycat-rail-button",
+          label: dynamic
+            ? msg("dynamicPanelTitle")
+            : labelFor(panel),
+          image: dynamic
+            ? DYNAMIC_ICON
+            : panel.favicon || "page-icon:" + panel.homeURL,
+          tooltiptext: dynamic
+            ? msg("dynamicPanelTitle") : labelFor(panel),
+          "data-baycat-panel": panel.id,
+          context: dynamic ? "" : "baycat-webpanel-context",
+        });
           btn.addEventListener("command", () => {
             if (activeId() === panel.id) hidePanel();
             else showPanel(panel);
@@ -1245,14 +1300,25 @@
         else buildPanelSection();
       };
 
-      const onSideChange  = () => applyFloat();
-      const onFloatChange = () => applyFloat();
+      const dynamicEnabled = () =>
+          Services.prefs.getBoolPref(DYN_PREF, true);
+
+        const onDynamicPrefChange = () => {
+          const on = dynamicEnabled();
+          if (!on && activeId() === DYNAMIC_ID) hidePanel();
+          buildPanelSection();
+          updatePanelChecks();
+        };
+
+        const onSideChange  = () => applyFloat();
+        const onFloatChange = () => applyFloat();
 
       Services.prefs.addObserver(DATA_PREF,    onPanelPrefChange);
       Services.prefs.addObserver(ENABLED_PREF, onEnabledChange);
       Services.prefs.addObserver(SIDE_PREF,     onSideChange);
       Services.prefs.addObserver(STOCK_PREF,    onStockPrefChange);
       Services.prefs.addObserver(FLOAT_PREF,    onFloatChange);
+      Services.prefs.addObserver(DYN_PREF,      onDynamicPrefChange);
       if (BW) {
         const onWsPref = () => {
           buildWorkspaceSection();
@@ -1287,6 +1353,48 @@
           log("Added web panel", id, norm);
           return id;
         },
+
+        sendToDynamicPanel(url) {
+          // v0.9.3: find-or-create the reserved "dynamic" entry, then
+          // replace its content. Bypasses addWebPanel: no cap, no
+          // random-id generation, replace-semantics by design.
+          const norm = normaliseURL(url);
+          if (!norm) {
+            log("dynamic panel: rejected invalid URL:", url);
+            return false;
+          }
+          const panels = parsePanels();
+          let entry = panels.find(p => p.id === DYNAMIC_ID);
+          let made = false;
+          if (!entry) {
+            entry = {
+              id: DYNAMIC_ID,
+              kind: "web",
+              homeURL: norm,
+              currentURL: norm,
+            };
+            panels.push(entry);
+            made = true;
+          } else {
+            entry.homeURL = norm;
+            entry.currentURL = norm;
+          }
+          writePanels(panels);
+          registerPanelFavicon(DYNAMIC_ID, norm);
+          log("dynamic panel", made ? "created:" : "updated:", norm);
+          if (made) {
+            buildPanelSection();
+            updatePanelChecks();
+          }
+          // v0.9.5: both routes go through showPanel so getBrowserFor
+          // can rebuild the browser when the new URL's container differs
+          // from the one it was born in; showPanel's cur!==wanted check
+          // (v0.9.4) avoids reloading an identical URL.
+          const panel = allPanels().find(p => p.id === DYNAMIC_ID);
+          if (panel) showPanel(panel);
+          return true;
+        },
+
         removeWebPanel(id) {
           writePanels(parsePanels().filter(p => p.id !== id));
           log("Removed web panel", id);

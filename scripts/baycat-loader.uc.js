@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.9
+// @version        0.2.10
 // ==/UserScript==
 
 (() => {
@@ -32,6 +32,7 @@
     "containers.js",          // 12. defines window.BaycatContainers (container catalogue + fill)
     "third-party-signin.js",  // 13. cancels third-party sign-in prompt requests (standalone)
     "search-engines.js",      // 14. native OpenSearch engine installs (standalone)
+    "dynamic-web-panel.js",   // 15. depends on side-panel-manger
   ];
 
   try {

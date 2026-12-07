@@ -14,7 +14,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.0
+// @version        0.2.1
 // ==/UserScript==
 
 (() => {
@@ -127,6 +127,35 @@
           hosts: [...c.hosts],
         }));
       },
+
+      /**
+         * Public association lookup for consumers (e.g. side-panel-manager
+         * container-aware loads): resolves a URL/host to its associated
+         * container's userContextId, or 0 when none. Walks host ->
+         * domain -> dotted-base-domain, matching the seeder's and MAC's
+         * semantics (the plain domain IS the stored key for all our
+         * seeds; the dotted form is looked up defensively only).
+         */
+        containerForURL(urlOrHost) {
+          let host = urlOrHost;
+          try {
+            const u = new URL(urlOrHost);
+            host = u.hostname;
+          } catch (e) {}
+          if (!host) return 0;
+          host = host.toLowerCase();
+          try {
+            for (const candidate of [
+              host,
+              host.replace(/^www\./, ""),
+              "." + host.replace(/^www\./, ""),
+            ]) {
+              const id = CIS.getSiteAssociation(candidate);
+              if (id) return id;
+            }
+          } catch (e) {}
+          return 0;
+        },
 
       fill(name) {
         const result = (extra) => ({
