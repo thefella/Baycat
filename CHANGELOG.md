@@ -201,6 +201,45 @@ appended/prepended to the relevant section.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.5 — Dynamic toggle row; Appearance card (findbar at top)
+- New checkbox row at the tail of the Side panel card, directly
+  beneath "Float panels over the page": the dynamic web panel /
+  urlbar page action / tab context-menu item, surfaced via the
+  standard buildCheckboxRow against baycat.sidePanel.dynamicWebPanel
+  (def true, mirroring both consumer modules). Row is generic over
+  PREFS, so live refresh from about:config flips came free from the
+  existing watch list. i18n reused the owner's existing
+  sidePanelDynamicLabel/DynamicDesc keys — added in the pack before
+  this card existed, zero new wording needed.
+- NEW SECTION CARD "Appearance", between Privacy and History (one
+  SECTIONS entry): hosts chrome/appearance tweaks that have no
+  section of their own. "Misc" was considered and rejected at owner
+  direction — junk-drawer naming invites disorder; the card is
+  named for the family, expecting future chrome-CSS experiments to
+  land there. First row: baycat.findbar.top (def false, dark =
+  native bottom placement), owner-authored CSS gated behind
+  @media -moz-pref() in css/baycat/findbar.css — grid-area swap to
+  notificationbox places the findbar above the content area.
+  -moz-pref media re-evaluates on pref flip, so the checkbox is
+  instant-effect, no restart (observed live).
+- Related same-session rename (en.json, owner wording, visible
+  strings only): the dynamic panel's rail title and action reworded
+  from "Sent page"/"Send to side panel" to QUICK PANEL framing —
+  "Quick panel"/"Send to quick panel", description aimed at the
+  multitasking/reference use-case ("keeping a reference page open
+  alongside what you're doing, without giving it a tab"). Internal
+  identifiers (DYNAMIC_ID, sendToDynamicPanel, i18n key names)
+  deliberately UNCHANGED — the rename is presentation-only.
+  Candidate names surveyed and rejected: Side View (Mozilla Test
+  Pilot borrowed identity; names container not action), Scratch /
+  Temp / Mirror / Companion / Reference panels (each undersold one
+  half of the speed-vs-purpose framing); "quick" carries the how,
+  the description carries the why.
+- Known pack drift, flagged not fixed: en.json carries a duplicate
+  "sidePanelFloatOverPage" key (identical value, JSON-parse benign
+  but lint-worthy) — cleanup pending owner pass.
+- Header bumped 0.5.4 -> 0.5.5.
+
 ### v0.5.4 — Masked-default bug fix; getVal reads effective values
 - BUG (owner-reported): the tab-resources checkbox didn't survive a
   restart despite the pref being on - the PREFS entry shipped def:
