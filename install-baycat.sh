@@ -18,9 +18,14 @@
 #                                        concatenation (upstream boot stanza
 #                                        first, Baycat hardening appended
 #                                        after; upstream stays byte-for-byte)
+#        prefs/user.js                 -> OPTIONAL import (prompted, or
+#                                        --userjs / --no-userjs): spliced as
+#                                        a marked block into the profile's
+#                                        user.js; user content outside the
+#                                        markers is preserved byte-for-byte.
 #      and appends ONE @import line for baycat.css into userChrome.css
 #      (idempotent). No other userChrome.css writes are made. Subfolders
-#      are refreshed wholesale. user.js is intentionally ignored.
+#      are refreshed wholesale.
 #
 # Platforms:
 #   - macOS:  Firefox.app bundle (Resources inside the bundle).
@@ -35,6 +40,8 @@
 #   ./install-baycat.sh                          # autodetect everything
 #   ./install-baycat.sh /path/to/firefox-install # app dir or bundle first
 #   ./install-baycat.sh <app> <profile-name-or-path>
+#   ./install-baycat.sh --userjs    # import the hardening user.js, no prompt
+#   ./install-baycat.sh --no-userjs # skip the user.js import, no prompt
 #   PROFILE_PATH=/path/to/profile ./install-baycat.sh
 #
 # NOTE: app-side files (config.js) are wiped by Firefox updates on every
@@ -42,6 +49,18 @@
 # files survive updates.
 #
 set -euo pipefail
+
+# -- optional flags (stripped from positionals; bash 3.2-safe) --------------
+IMPORT_USERJS="ask"
+_newargs=()
+for _a in "$@"; do
+    case "$_a" in
+        --userjs)    IMPORT_USERJS="yes" ;;
+        --no-userjs) IMPORT_USERJS="no" ;;
+        *) _newargs[${#_newargs[@]}]="$_a" ;;
+    esac
+done
+set -- ${_newargs[@]+"${_newargs[@]}"}
 
 FX_RAW_REPO="MrOtherGuy/fx-autoconfig"
 FX_BRANCH="master"
@@ -62,6 +81,12 @@ ICON_DST_DIR="resources/baycat/icons"
 # Hardening defaults: appended to the autoconfig config.js by concatenation
 # (never spliced), so upstream fx-autoconfig changes flow through untouched.
 CFG_SRC="prefs/baycat.cfg"
+
+# Hardening user.js: optionally imported into the profile (prompt, or
+# --userjs / --no-userjs). Installed as a marked block; user content in
+# an existing user.js is preserved byte-for-byte outside the markers.
+# Re-applied by Firefox at every startup once present.
+USERJS_SRC="prefs/user.js"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -348,6 +373,7 @@ echo
     for f in "$BC_SRC/$SRC_SCRIPTS_DIR/$LOADER" \
              "$BC_SRC/$SRC_CSS_DIR/baycat.css" \
              "$BC_SRC/$CFG_SRC" \
+             "$BC_SRC/$USERJS_SRC" \
              "$BC_SRC/containers/containers.json"; do
     if [[ ! -f "$f" ]]; then
         echo "ERROR: $BAYCAT_REPO@$BAYCAT_BRANCH does not contain: ${f#$BC_SRC/}"
@@ -451,6 +477,62 @@ else
 fi
 echo
 
+# -- optional hardening user.js (--userjs / --no-userjs / prompted) ---------
+# Marked-block discipline, same as the userChrome.css import: our block
+# is replaced wholesale on re-runs; anything outside the markers is the
+# user's and is preserved byte-for-byte. Fresh installs write the markers
+# too (NOT a bare copy), so a later re-run's splice finds its anchor
+# instead of appending a duplicate block.
+USERJS="$PROFILE_DIR/user.js"
+SRC_USERJS="$BC_SRC/$USERJS_SRC"
+JBEGIN="/* ---- BEGIN Baycat hardening (managed by install-baycat.sh) ---- */"
+JEND="/* ---- END Baycat hardening ---- */"
+
+if [[ "$IMPORT_USERJS" == "ask" ]]; then
+    if [[ -t 0 ]]; then
+        echo
+        echo "Optional: Baycat hardening user.js (privacy/security prefs,"
+        echo "applied as USER prefs at every startup - about:config edits"
+        echo "to them snap back on restart)."
+        printf "Import into this profile's user.js? [Y/n] "
+        read -r ans || ans=""
+        case "$ans" in
+            [nN]*) IMPORT_USERJS="no" ;;
+            *)     IMPORT_USERJS="yes" ;;
+        esac
+    else
+        IMPORT_USERJS="yes"   # non-interactive: parity with old cfg behaviour
+    fi
+fi
+
+if [[ "$IMPORT_USERJS" == "yes" ]]; then
+    if [[ ! -f "$USERJS" ]]; then
+        {
+            printf '%s\n' "$JBEGIN"
+            cat "$SRC_USERJS"
+            printf '%s\n' "$JEND"
+        } > "$USERJS"
+        echo "  user.js            (installed)"
+    else
+        STRIPPED="$TMP/userjs.stripped"
+        awk -v b="$JBEGIN" -v e="$JEND" '
+            $0 == b { inblk = 1; next }
+            $0 == e { inblk = 0; next }
+            !inblk  { print }
+        ' "$USERJS" > "$STRIPPED"
+        {
+            printf '\n%s\n' "$JBEGIN"
+            cat "$SRC_USERJS"
+            printf '%s\n' "$JEND"
+        } >> "$STRIPPED"
+        mv "$STRIPPED" "$USERJS"
+        echo "  user.js            (Baycat block refreshed; user content kept)"
+    fi
+elif [[ "$IMPORT_USERJS" == "no" ]]; then
+    echo "  user.js            (skipped - use --userjs to import)"
+fi
+echo
+
 # ------------------------------------------------------------ wrap-up ------
 PLATFORM_NOTE=""
 if [[ "$PLATFORM" == "windows" ]]; then
@@ -472,5 +554,9 @@ See the README's "Verifying It Worked" section to confirm it all loaded.
 
 Firefox updates can occasionally wipe the app-side config.js - if Baycat
 stops working after an update, simply re-run this installer.
+
+The hardening user.js re-applies its prefs at every startup; to undo
+one, remove its line AND reset the pref in about:config (removing the
+line alone leaves the old value in prefs.js).
 $PLATFORM_NOTE
 NEXT

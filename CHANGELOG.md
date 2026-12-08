@@ -1210,7 +1210,97 @@ appended/prepended to the relevant section.
 
 ---
 
+## prefs/ (baycat.cfg + user.js — Hardening)
+
+### 2026-12-08 — Two-file split; three-tier cfg doctrine; cross-audit
+- THE DOCTRINE (earned across four same-day failure instances): Firefox
+  rewrites prefs it considers its own, at startup, through the default
+  branch — and several consumers ignore default-only settings outright.
+  Instances: (1) browser.ai.control.* ignored cfg defaultPref values
+  until a USER value existed (the pane showed blocked; enforcement
+  didn't run — the "shows toggled, acts off" failure); (2) the FF142+
+  telemetry self-re-enabler (arkenfox issue #1993) flips
+  datareporting.* back on; (3) the quicksuggest pair resurrected;
+  (4) activity-stream widgets re-enabled. The ETP category pref
+  (browser.contentblocking.category) was the original precedent,
+  recorded in the cfg since before the split. THREE TIERS RESULT:
+  lockPref = machine-immune (telemetry family — nothing can rewrite,
+  greyed in about:config); user.js/pref = boot-forced user values
+  (wins every startup race, pane changes reset on restart);
+  defaultPref = the pane can override (Baycat suite prefs only, where
+  the settings pane legitimately owns user choice).
+- THE SPLIT: monolithic baycat.cfg divided into baycat.cfg (locks +
+  baycat.* + swallow marker — machine-forced, never declined) and
+  prefs/user.js (all other hardening as user_pref — user can decline,
+  edit, or replace at install time). Partition rule, permanent: a pref
+  lives in EXACTLY ONE file; tier changes MOVE a pref, never copy it.
+  Mutual heading pointers in both files; zero overlap at check-in.
+  user.js loses lockPref and clearPref semantics (accepted: the
+  telemetry locks stayed in cfg precisely for lock tier).
+- INSTALLER SUPPORT: see the install-baycat.sh 2026-12-08 entry.
+- CROSS-AUDIT (arkenfox current, Betterfox Securefox/Fastfox, pyllyukko
+  archival): Baycat converges with arkenfox's recent additions
+  (showSponsoredCheckboxes FF140, amp/wikipedia featureGates FF141,
+  quicksuggest pair, PB media memory cache). ADOPTED from the audit:
+  safebrowsing downloads remote lookups off (SB stays local-list),
+  browser.formfill.enable false, RFP in private windows only
+  (privacy.resistFingerprinting.pbmode — lowercase spelling verified
+  in-tree and in about:config; hybrid armour: FPP daily / RFP private),
+  dom.private-attribution.submission.enabled false,
+  security.csp.reporting.enabled false (FF140),
+  privacy.antitracking.isolateContentScriptResources true (FF139),
+  in-app promo trio (vpn_promo, vpnpromourl, moreFromMozilla),
+  default-browser-agent (Windows), NextDNS DoH via Firefox's built-in
+  preset (network.trr.mode 3; URI as observed on-build, not inferred),
+  and a measured performance block (notify.interval, skia font cache,
+  urgent-start connections, start-delay, ssl_tokens cache).
+  REJECTED, recorded: pyllyukko's breakage tier (clipboard events,
+  sensors, WebGL off — Google-Docs-class breakage; speech recognition
+  is covered by the modern AI-controls block anyway); full-time RFP
+  (FPP is the deliberate daily posture); the CAPTIVE-PORTAL TRIO —
+  left as a commented block after owner review found credible reports
+  of portal login failures: detectors gate passage on seeing the
+  probe, so killing the detector can brick connectivity on
+  portal-dependent hotel/gym networks. LESSON: for any "disable the
+  detector" pref, the blast radius is the dependent deployment's
+  behaviour, not ours — verify what the detection FEEDS before
+  recommending the kill. Also rejected: extreme Fastfox values
+  (processCount 16, GB-scale caches, 3000 connections).
+- storageVersion REMOVED (was inherited from the monolithic cfg):
+  a machine-owned migration marker re-stamped to 1 at every boot is
+  a standing fight with the very AS machinery the doctrine warns
+  about. Markers owned by Firefox belong in neither file.
+- user_pref semantics documented in-file: re-applied at every
+  startup; removing a line does NOT revert the pref (persists in
+  prefs.js until manually reset).
+
 ## install-baycat.sh (Installer)
+
+### 2026-12-08 — Optional hardening user.js import (marked-block splice)
+- New prefs/user.js deployed as an OPTIONAL import: --userjs /
+  --no-userjs flags, interactive [Y/n] prompt when a TTY (default
+  yes), non-interactive runs default to import (parity with the old
+  always-applied cfg). Repo-sanity check now covers the file.
+- MERGE DISCIPLINE (userChrome.css idiom applied to user.js): marked
+  BEGIN/END block — absent, append; present, replace our block
+  wholesale; user content outside the markers preserved
+  byte-for-byte. FRESH installs write the markers too (NOT a bare
+  copy) — a bare copy would leave no anchor, so the next run's splice
+  would append a duplicate hardening block, duplicating every pref.
+  Deliberately caught at design time; the draft that got this wrong
+  never reached disk.
+- Two-file rationale (owner ruling over a derived-transform design):
+  the partition between machine-forced and human-owned is clean, so
+  two literal files carry no maintenance overhead; hand-maintaining
+  a single source and deriving both artifacts was rejected. The
+  guard: comm -12 over both files' quoted pref names (empty = no
+  overlap) before check-in.
+- Whole-file delivery (two blocks), extending the 2026-12-06
+  precedent for this script; verified from disk read-back after
+  paste. Wrap-up text documents the retreat path honestly: removing
+  the block leaves prior values in prefs.js; undo = delete line +
+  reset pref in about:config.
+- Header docs updated: user.js no longer "intentionally ignored".
 
 ### 2026-12-06 — User-facing wrap-up; friendly profile names; hidden-profile handling
 - WRAP-UP REWRITE: the ~25-line "Remaining manual steps" block (dev
