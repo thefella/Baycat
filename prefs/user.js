@@ -7,7 +7,7 @@
 // change it manually or delete the line plus the pref.
 //
 // Name: Baycat user.js
-// Version: 1
+// Version: 2
 // URL: https://github.com/thefella/Baycat/
 //
 // Telemetry 📡
@@ -96,6 +96,7 @@ user_pref("network.http.max-urgent-start-excessive-connections-per-host", 5); //
 user_pref("network.http.request.max-start-delay", 5); // caps how long the connection manager waits (default 10)
 user_pref("network.auth.subresource-http-auth-allow", 1); // HTTP auth prompts only from same-origin subresources
 user_pref("network.ssl_tokens_cache_capacity", 10240); // caches TLS session resumption tokens (default 8192)
+user_pref("network.IDN_show_punycode", true); // Use Punycode in International Domain Names to stop spoofing
 user_pref("security.ssl.require_safe_negotiation", true); // refuse unsafe TLS renegotiation
 user_pref("security.tls.enable_0rtt_data", false); // no TLS 1.3 zero-round-trip early data (replay risk)
 user_pref("security.cert_pinning.enforcement_level", 2); // strict certificate-pinning enforcement (default 1)
@@ -104,6 +105,7 @@ user_pref("browser.xul.error_pages.expert_bad_cert", true); // show details/butt
 user_pref("browser.places.speculativeConnect.enabled", false); // don't preconnect to URLs from history/bookmarks
 user_pref("browser.urlbar.speculativeConnect.enabled", false); // don't preconnect to typed/autocomplete URLs
 user_pref("media.peerconnection.enabled", false); // disable WebRTC entirely
+user_pref("pdfjs.enableScripting", false); // no JavaScript inside PDFs
 // user_pref("security.tls.version.max", 4); // permit TLS 1.3
 
 
@@ -212,6 +214,7 @@ user_pref("browser.urlbar.yelpRealtime.featureGate", false); // no realtime Yelp
 user_pref("_baycat.userpref", "15: well, simple!"); // debugging
 user_pref("extensions.getAddons.showPane", false); // disable recommendation pane in about:addons
 user_pref("extensions.htmlaboutaddons.recommendations.enabled", false); // no recommended/sponsored add-ons in AMO views
+user_pref("extensions.postDownloadThirdPartyPrompt", false); // show download prompt even for recommended extensions
 
 
 //! ---- Media -----------------------------------------------------------------
