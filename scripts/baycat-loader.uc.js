@@ -24,7 +24,7 @@
     "i18n.js",                // 4. defines window.BaycatI18n (async fetch)
     "icon-pack.js",           // 5. defines icons
     "workspace-ui.js",        // 6. depends on the workspace-manager + i18n
-    "side-panel-manager.js",  // 7. side panel subsystem manager (web panels);
+    "side-panel-manager.js",  // 7. side panel subsystem manager (web panels)
     "tab-resources.js",       // 8. tab hover preview resources (standalone)
     "history-expiry.js",      // 9. Places history retention (standalone)
     "settings.js",            // 10. about:preferences pane
