@@ -217,6 +217,7 @@ toolbarbutton.baycat-rail-button {
     gap: var(--baycat-header-gap);
     padding: var(--baycat-header-pad);
     border-bottom: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
+    border-top: 1px solid var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
 
 #baycat-sidepanel-header .baycat-panel-title {
@@ -294,6 +295,15 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon > .toolbarbutton-icon {
     }
 }
 
+
+
+#baycat-sidepanel-box[data-side="start"] {
+  border-right: solid 1px var(--chrome-content-separator-color, rgba(0,0,0,0.1);
+}
+
+#baycat-sidepanel-box[data-side="end"] {
+  border-left: solid 1px var(--chrome-content-separator-color, rgba(0,0,0,0.1);
+}
 
 
 
