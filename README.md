@@ -4,7 +4,7 @@
 
 <div align="center">
 
-![Angular SVG image of a feline head looking directly at you, with a circle going around its head.](/img/baycat_optimised.svg)
+![Angular SVG image of a feline head looking directly at you, with a circle going around its head.](/img/baycat.svg)
 
 </div>
 
@@ -19,17 +19,19 @@
 
 Baycat adds native-feeling functionality to Firefox. Some of the features include:
 
-- Hardened Firefox configuration (privacy, telemetry and network defaults).
+- Hardened Firefox configuration — telemetry is blocked and locked, and you have the option to install a hardened `user.js` file (and merge your own custom preferences).
 - Workspaces, with per-workspace pinned tabs, a custom icon picker and
   keyboard cycling (`Alt/Option+Shift+←/→`).
-- A side panel rail: Firefox's built-in panels (bookmarks, history,
+- A side panel: Firefox's built-in panels (bookmarks, history,
   downloads, synced tabs, open tabs) plus your own web panels, docked
   left or right, with an optional float-over-page mode.
+- Quick Panel: a web panel that you can send the current page to.
 - Backup and restore for workspaces and pinned tabs, optionally carried
   between machines via Firefox Sync.
 - Container tabs pre-populated from a curated catalogue of common
   websites — add them all or pick individually.
 - Auto-delete browsing history after a set amount of time.
+- Block third-party signin prompts.
 - RAM and CPU usage on tab hover.
 - Some quality of life browser tweaks.
 
@@ -72,7 +74,9 @@ Baycat/
 ├── docs/
 │   └── extensions.md              # List of recommended extensions
 ├── prefs/
-│   └── baycat.cfg                 # Default user preferences
+│   ├── baycat.cfg                 # Baycat and locked preferences
+│   ├── custom_prefs.js            # Example custom preferences
+│   └── user.js                    # Default user preferences
 ├── img/
 │   └── icons                      # Icons for workspaces
 ├── scripts/
@@ -83,7 +87,7 @@ Baycat/
 │       ├── history-expiry.js      # Auto-delete history
 │       ├── i18n.js                # Internationalisation
 │       ├── icon-pack.js           # Display icons for workspaces
-│       ├── search-encings.js      # Add privacy-focused search engines
+│       ├── search-engines.js      # Add privacy-focused search engines
 │       ├── settings.js            # Settings pane in preferences
 │       ├── side-panel-manager.js  # Side panel organisation
 │       ├── tab-resources.js       # Show resource usage on tab hover
@@ -145,9 +149,13 @@ Profile names are resolved relative to the platform's Firefox data directory (`~
 3. **Profile side** — installs `chrome/JS`, `chrome/resources`, `chrome/utils` into your profile.
 4. **Suite** — installs the loader to `chrome/JS/`, refreshes `chrome/JS/baycat/` and `chrome/CSS/baycat/` wholesale (stale copies of renamed/retired files are removed), copies the entry stylesheet to `chrome/CSS/`, deploys the container catalogue (`containers.json`) into `chrome/JS/baycat/`, and the workspace icon pack into `chrome/resources/baycat/icons/`.
 5. **Wires up `userChrome.css`** — appends a single `@import` line (never duplicated).
-6. **Prefs** — the defaults from `prefs/baycat.cfg` ride `config.js`, so they appear in `about:config` as defaults.
+6. **Prefs** — the defaults from `prefs/baycat.cfg` ride `config.js`, so they appear in `about:config` as defaults. The installer optionally copies (`[Y/n]` prompt) the Baycat `user.js` into your profile folder. If you wish to override any of these, you can add an `custom_prefs.js` into your profile folder (example given in repo) and the script will merge this into the `user.js` after the existing entries, giving them priority.
 
-> **Note:** Firefox updates can sometimes *replace* the install directory, wiping the app-side `config.js`. **Re-run this script if a Firefox update stops Baycat from working** — the profile-side files survive updates untouched.
+> [!NOTE]
+> Firefox updates can sometimes *replace* the install directory, wiping the app-side `config.js`. **Re-run this script if a Firefox update stops Baycat from working** — the profile-side files survive updates untouched.
+
+> [!TIP]
+> If you've chosen to install the Baycat `user.js`, you can add any extra preferences to your `custom_prefs.js`, re-running the installer will copy them into the `user.js` file again. Without this, they won't take effect. Don't forget to restart the browser afterwards.
 
 ## Manual Installation (any OS)
 
@@ -202,7 +210,8 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 - **App side** — if the installer made a backup, restore the newest `config.js.bak.<timestamp>` to `config.js`; otherwise delete `config.js`. Remove `defaults/pref/config-prefs.js`.
 - **Profile side** — delete `chrome/JS/baycat-loader.uc.js`, the `chrome/JS/baycat/` folder, `chrome/CSS/baycat.css`, the `chrome/CSS/baycat/` folder, and the `chrome/resources/baycat/` folder (icon artwork).
 - **userChrome.css** — remove the `/* Baycat */` import block; if the file contains nothing else, it can be deleted.
-- **Prefs (optional)** — in `about:config`, reset the `baycat.*` preferences (`baycat.sidePanel.*`, `baycat.workspaces.store` and `.active`, `baycat.workspaceBackup`, `baycat.tabResources.enabled`, `baycat.history.retention`, *etc.*), plus any `services.sync.prefs.sync.baycat.*` sync hints.
+- **Prefs (optional)** — in `about:config`, reset the `baycat.*` preferences (list below), plus any `services.sync.prefs.sync.baycat.*` sync hints.
+- **User.js** — remove the two `BEGIN/END Baycat` blocks from `user.js`(or the whole file if it's only ours), and separately reset the affected prefs in about:config.
 - Containers you created through the Containers card are ordinary Firefox ones — remove them via Firefox's own container management if you don't want them. Workspaces and their pinned tabs live entirely in the prefs above, so they go with the reset.
 
 ## Preferences
@@ -221,17 +230,18 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts      |
 | *baycat.findbar.top*                                   | true                               | Move the find bar to the top          |
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)             |
-| *baycat.workspaces.active*                             | *null*                             | The active workspace                  |
-| *baycat.workspaceBackup*                               | *null*                             | Backed-up workspaces and pinned tabs  |
+| *baycat.workspaces.active*                             | ""                                 | The active workspace                  |
+| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs  |
 | *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces                       |
 
 ## Troubleshooting
 
-| Symptom                              | Fix                                                                                                                         |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Nothing loads after a Firefox update | Re-run the installer — app-side `config.js` is wiped by updates.                                                            |
-| Scripts load, CSS doesn't            | Check `userChrome.css` contains the `@import` and the pref `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`. |
+| Symptom                              | Fix                                                                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing loads after a Firefox update | Re-run the installer — app-side `config.js` is wiped by updates.                                                                    |
+| Scripts load, CSS doesn't            | Check `userChrome.css` contains the `@import` and the pref `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`.         |
 | A feature is missing                 | Check the Browser Console for `[Baycat]` lines — the loader logs `Loaded`/`FAILED`/`SKIPPED` per script; fix the first error shown. |
+| Installer ran but nothing appeared   | Re-run the install once more; if it persists, capture `bash -x` output.                                                             |
 
 ## Acknowledgements
 
