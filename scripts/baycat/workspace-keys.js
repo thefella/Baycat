@@ -9,23 +9,24 @@
 // ==/UserScript==
 
 (() => {
-  "use strict";
-  if (window.__baycatKeys) return;
-  window.__baycatKeys = true;
+    "use strict";
+    if (window.__baycatKeys) return;
+    window.__baycatKeys = true;
 
-  const cycle = dir => {
-    const BW = window.BaycatWorkspaces;
-    if (!BW) return;
-    const list = BW.listWorkspaces();
-    if (list.length < 2) return;
-    const idx = list.findIndex(w => w.id === BW.currentWorkspace);
-    const next = list[(idx + dir + list.length) % list.length];
-    BW.switchWorkspace(next.id);
-  };
+    const cycle = dir => {
+        const BW = window.BaycatWorkspaces;
+        if (!BW) return;
+        const list = BW.listWorkspaces();
+        if (list.length < 2) return;
+        const idx = list.findIndex(w => w.id === BW.currentWorkspace);
+        const next = list[(idx + dir + list.length) % list.length];
+        BW.switchWorkspace(next.id);
+    };
 
-  window.addEventListener("keydown", ev => {
-    if (!ev.altKey || !ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
-    if (ev.key === "ArrowRight") { cycle(+1); ev.preventDefault(); }
-    else if (ev.key === "ArrowLeft") { cycle(-1); ev.preventDefault(); }
-  }, true);
+    window.addEventListener("keydown", ev => {
+        if (!ev.altKey || !ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
+        if (ev.key === "ArrowRight") { cycle(+1);
+            ev.preventDefault(); } else if (ev.key === "ArrowLeft") { cycle(-1);
+            ev.preventDefault(); }
+    }, true);
 })();

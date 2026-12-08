@@ -1,25 +1,24 @@
 /* Baycat - Workspaces */
 
-
 /* Pinned tabs in other workspaces are tagged with the "baycat-workspace-hidden" attribute and are hidden purely visually. */
 tab[baycat-workspace-hidden] {
     display: none !important;
 }
-
 
 /* Workspace UI */
 #baycat-workspaces-button .toolbarbutton-icon {
     list-style-image: url("chrome://browser/skin/grid-sparkle.svg");
 }
 
-
 /* Reserve an identical icon slot on every Baycat row so the [checked]
    checkmark lines up like a native menu gutter instead of shifting text. */
-#allTabsMenu-allTabsView [data-baycat-workspace] > .toolbarbutton-icon {
-  width: var(--icon-size-small);
-  height: var(--icon-size-small);
-  margin-inline: 0 var(--space-xsmall);
+#allTabsMenu-allTabsView [data-baycat-workspace]>.toolbarbutton-icon {
+    width: var(--icon-size-small);
+    height: var(--icon-size-small);
+    margin-inline: 0 var(--space-xsmall);
 }
-#allTabsMenu-allTabsView [data-baycat-workspace]:not([checked]) > .toolbarbutton-icon {
-  visibility: hidden; /* keep the gutter even without a checkmark */
+
+#allTabsMenu-allTabsView [data-baycat-workspace]:not([checked])>.toolbarbutton-icon {
+    visibility: hidden;
+    /* keep the gutter even without a checkmark */
 }

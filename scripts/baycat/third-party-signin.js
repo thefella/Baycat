@@ -12,77 +12,76 @@
 // ==/UserScript==
 
 (() => {
-  "use strict";
-  if (window.__baycatThirdPartySignin) return;
-  window.__baycatThirdPartySignin = true;
+    "use strict";
+    if (window.__baycatThirdPartySignin) return;
+    window.__baycatThirdPartySignin = true;
 
-  const TAG = "[Baycat][3rdPartySignin]";
-  const log = (...a) => console.log(TAG, ...a);
+    const TAG = "[Baycat][3rdPartySignin]";
+    const log = (...a) => console.log(TAG, ...a);
 
-  const PREF = "baycat.privacy.blockSigninPrompts";
+    const PREF = "baycat.privacy.blockSigninPrompts";
 
-  // Prompt plumbing only, host + optional path-prefix per entry.
-  const ENTRIES = [
-    { host: "accounts.google.com", pathPrefix: "/gsi/iframe" },
-  ];
+    // Prompt plumbing only, host + optional path-prefix per entry.
+    const ENTRIES = [
+        { host: "accounts.google.com", pathPrefix: "/gsi/iframe" },
+    ];
 
-  const tpu = Cc["@mozilla.org/thirdpartyutil;1"]
-    .getService(Ci.mozIThirdPartyUtil);
+    const tpu = Cc["@mozilla.org/thirdpartyutil;1"]
+        .getService(Ci.mozIThirdPartyUtil);
 
-  let enabled = Services.prefs.getBoolPref(PREF, true);
+    let enabled = Services.prefs.getBoolPref(PREF, true);
 
-  const onPrefChange = () => {
-    enabled = Services.prefs.getBoolPref(PREF, true);
-    log(PREF, "->", enabled);
-  };
-  Services.prefs.addObserver(PREF, onPrefChange);
+    const onPrefChange = () => {
+        enabled = Services.prefs.getBoolPref(PREF, true);
+        log(PREF, "->", enabled);
+    };
+    Services.prefs.addObserver(PREF, onPrefChange);
 
-  const onModify = subject => {
-    if (!enabled) return;
+    const onModify = subject => {
+        if (!enabled) return;
 
-    let channel, uri;
-    try {
-      channel = subject.QueryInterface(Ci.nsIChannel);
-      uri = channel.URI;
-      if (!/^https?$/.test(uri.scheme)) return;
-    } catch (e) { return; }
+        let channel, uri;
+        try {
+            channel = subject.QueryInterface(Ci.nsIChannel);
+            uri = channel.URI;
+            if (!/^https?$/.test(uri.scheme)) return;
+        } catch (e) { return; }
 
-    let host, path;
-    try { host = uri.host; path = uri.filePath; }
-    catch (e) { return; }
+        let host, path;
+        try { host = uri.host;
+            path = uri.filePath; } catch (e) { return; }
 
-    const hit = ENTRIES.some(e =>
-      host === e.host &&
-      (!e.pathPrefix || path.startsWith(e.pathPrefix)));
-    if (!hit) return;
+        const hit = ENTRIES.some(e =>
+            host === e.host &&
+            (!e.pathPrefix || path.startsWith(e.pathPrefix)));
+        if (!hit) return;
 
-    // Each browser window registers one observer for the same
-    // channel; the stamp makes the cancel single-shot.
-    try {
-      const bag = subject.QueryInterface(Ci.nsIWritablePropertyBag);
-      if (bag.hasProperty("baycat-signin-cancelled")) return;
-      bag.setProperty("baycat-signin-cancelled", true);
-    } catch (e) {}
+        // Each browser window registers one observer for the same
+        // channel; the stamp makes the cancel single-shot.
+        try {
+            const bag = subject.QueryInterface(Ci.nsIWritablePropertyBag);
+            if (bag.hasProperty("baycat-signin-cancelled")) return;
+            bag.setProperty("baycat-signin-cancelled", true);
+        } catch (e) {}
 
-    let thirdParty = false;
-    try { thirdParty = tpu.isThirdPartyChannel(channel); }
-    catch (e) { return; } // no window attached: fail open
+        let thirdParty = false;
+        try { thirdParty = tpu.isThirdPartyChannel(channel); } catch (e) { return; } // no window attached: fail open
 
-    if (!thirdParty) return;
+        if (!thirdParty) return;
 
-    try {
-      channel.cancel(Cr.NS_ERROR_ABORT);
-      log("Cancelled prompt request:", uri.spec);
-    } catch (e) {}
-  };
+        try {
+            channel.cancel(Cr.NS_ERROR_ABORT);
+            log("Cancelled prompt request:", uri.spec);
+        } catch (e) {}
+    };
 
-  Services.obs.addObserver(onModify, "http-on-modify-request");
+    Services.obs.addObserver(onModify, "http-on-modify-request");
 
-  window.addEventListener("unload", () => {
-    Services.obs.removeObserver(onModify, "http-on-modify-request");
-    Services.prefs.removeObserver(PREF, onPrefChange);
-  }, { once: true });
+    window.addEventListener("unload", () => {
+        Services.obs.removeObserver(onModify, "http-on-modify-request");
+        Services.prefs.removeObserver(PREF, onPrefChange);
+    }, { once: true });
 
-  log("Registered; third-party sign-in prompts",
-      enabled ? "blocked." : "allowed.");
+    log("Registered; third-party sign-in prompts",
+        enabled ? "blocked." : "allowed.");
 })();

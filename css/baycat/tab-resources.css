@@ -1,12 +1,4 @@
-/*
- * Baycat tab hover preview - per-process resources line.
- *
- * Visually mirrors the native .tab-preview-pid-activeness row
- * (browser/themes/shared/tabbrowser/tab-hover-preview.css):
- * deemphasised colour, single ellipsised line. Colour token matches the
- * native row's --text-color-deemphasized, with a system fallback in the
- * suite's fallback style. Geometry stays native.
- */
+/* Baycat - Tab Resources */
 
 .tab-preview-resources {
     color: var(--text-color-deemphasized, graytext);
