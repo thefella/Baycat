@@ -505,29 +505,45 @@ if [[ "$IMPORT_USERJS" == "ask" ]]; then
     fi
 fi
 
+CBEGIN="/* ---- BEGIN Baycat user custom (from custom_prefs.js) ---- */"
+CEND="/* ---- END Baycat user custom ---- */"
+
 if [[ "$IMPORT_USERJS" == "yes" ]]; then
-    if [[ ! -f "$USERJS" ]]; then
-        {
-            printf '%s\n' "$JBEGIN"
-            cat "$SRC_USERJS"
-            printf '%s\n' "$JEND"
-        } > "$USERJS"
-        echo "  user.js            (installed)"
-    else
-        STRIPPED="$TMP/userjs.stripped"
-        awk -v b="$JBEGIN" -v e="$JEND" '
-            $0 == b { inblk = 1; next }
-            $0 == e { inblk = 0; next }
+    CUSTOM_JS="$PROFILE_DIR/custom_prefs.js"
+
+    # Strip both our managed blocks and any previous custom block, then
+    # rebuild: user content first, our hardening block, custom overrides
+    # last (later lines win in user.js, so custom_prefs.js overrides
+    # hardening).
+    STRIPPED="$TMP/userjs.stripped"
+    if [[ -f "$USERJS" ]]; then
+        awk -v b1="$JBEGIN" -v e1="$JEND" -v b2="$CBEGIN" -v e2="$CEND" '
+            $0 == b1 || $0 == b2 { inblk = 1; next }
+            $0 == e1 || $0 == e2 { inblk = 0; next }
             !inblk  { print }
         ' "$USERJS" > "$STRIPPED"
-        {
-            printf '\n%s\n' "$JBEGIN"
-            cat "$SRC_USERJS"
-            printf '%s\n' "$JEND"
-        } >> "$STRIPPED"
-        mv "$STRIPPED" "$USERJS"
-        echo "  user.js            (Baycat block refreshed; user content kept)"
+    else
+        : > "$STRIPPED"
     fi
+
+    {
+        printf '%s\n' "$JBEGIN"
+        cat "$SRC_USERJS"
+        printf '%s\n' "$JEND"
+    } >> "$STRIPPED"
+
+    if [[ -f "$CUSTOM_JS" ]]; then
+        {
+            printf '\n%s\n' "$CBEGIN"
+            cat "$CUSTOM_JS"
+            printf '%s\n' "$CEND"
+        } >> "$STRIPPED"
+        echo "  user.js            (hardening + custom_prefs.js overrides)"
+    else
+        echo "  user.js            (hardening; add <profile>/custom_prefs.js for overrides)"
+    fi
+
+    mv "$STRIPPED" "$USERJS"
 elif [[ "$IMPORT_USERJS" == "no" ]]; then
     echo "  user.js            (skipped - use --userjs to import)"
 fi
