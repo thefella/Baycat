@@ -12,6 +12,21 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.10 — Drift reconciled; dialogs pilot slot came and went unreleased
+- Header on disk had drifted to 0.2.10 (typed during the in-content
+  dialogs pilot session) while this file's last entry was v0.2.9 —
+  the same header/changelog drift pattern flagged twice before
+  (settings.js v0.5.0 note; containers.js v0.2.7). Reconciled here.
+- NET CONTENT of 0.2.10 vs 0.2.9, disk-verified after the revert: ONE
+  slot line — "dynamic-web-panel.js" (slot 15), the side-panel-manager
+  v0.9.3 companion module. That line predated the pilot but never had
+  its own loader entry; recorded retroactively so the numbering trail
+  is complete.
+- The pilot's "dialogs.js" slot line was added and then REMOVED inside
+  the same unreleased 0.2.10 window, so checked-in 0.2.10 never
+  contains it. Slots 1-15 are sequential again after the removal; no
+  renumbering needed. Full arc in the dialogs.js tombstone section.
+
 ### v0.2.9 — Slot 14: search-engines.js (standalone)
 - One-line LOAD_ORDER addition after third-party-signin.js. Native
   OpenSearch engine installs via SearchService; no suite dependencies.
@@ -61,6 +76,70 @@ appended/prepended to the relevant section.
 ### v0.2.3 — Slot 10: settings.js (about:preferences pane)
 ### v0.2.2 — Slot 9: history-expiry.js
 ### v0.2.1 — Slot 8: tab-resources.js
+
+---
+
+## dialogs.js (Baycat Dialogs) — REVERTED, never released
+
+Tombstone for the in-content dialogs pilot. Recorded because the seam
+was probe-proven and the design is fully specified — if a future
+feature ever needs a non-native modal, this is the researched path,
+not a blank slate.
+
+### The arc, complete
+- MOTIVATION: "style our original dialogs" — the suite's
+  Services.prompt modals (containers import confirm, workspace
+  delete, two side-panel confirms, workspace new/rename prompts)
+  are OS-native windows drawn by the OS, unable to inherit any
+  Firefox styling by construction.
+- SEAM PROVEN LIVE (multiple probes, owner-run): SubDialog /
+  SubDialogManager import from resource://gre/modules/SubDialog.sys
+  .mjs (NOT the resource:/// path first guessed); constructor takes
+  a template (.dialogOverlay -> .dialogBox -> title bar + dialogFrame
+  browser) cloned into a parent element; open() navigates the frame
+  via window.openDialog, so dialog content must be a chrome-served
+  document; the machinery injects in-content/common.css into the
+  frame itself. documentGlobal exists on the owner's build (the
+  suspected build drift was inverted — release newer than feared).
+  First probe's "nothing showed" was assistant error: the stack was
+  created hidden and never unhidden (the manager does that; bare
+  SubDialog does not).
+- PILOT, AS SHIPPED TO DISK (then fully removed): dialogs.js v0.1.0
+  (window.BaycatDialogs.confirm/alert, Promise-based, SubDialogManager
+  version); root dialogs/ folder (confirm.html, alert.html — frame
+  documents styled by the machinery's common.css injection);
+  css/baycat/dialogs.css (the preferences.css Dialog block ported
+  under #baycat-dialog-stack, design-system tokens only); loader slot
+  line; containers.js importFromFile swapped to BaycatDialogs.confirm.
+  NEVER RELEASED: the button-click result path (dialogclosing ->
+  detail.button) was designed from module source but never
+  click-tested; css/baycat.css's import of dialogs.css was added and
+  removed within the same session; en.json only gained the pre-existing
+  containersImportConfirmTitle/Msg keys, never the Ok/Cancel/defaults.
+- REVERT (owner decision, same session): SURFACE COST. The pilot
+  stood up a module class, a content folder, a MAINTAINED COPY of
+  native CSS (~50 lines ported from preferences.css — silent-drift
+  watch item by definition), plus more JS to drive it, all to restyle
+  four dialogs seen for seconds at rare moments. Doctrine was the
+  tiebreaker: keep it as native as possible; Services.prompt IS the
+  native answer, and "styling our dialogs" silently became "replacing
+  our dialogs", which is a feature decision that must arrive as one,
+  not as a styling side effect. All files deleted; loader slot line
+  removed; containers.js v0.2.1's confirmEx restored byte-shape intact
+  (disk-verified: header never left 0.2.1, STD_YES_NO_BUTTONS +
+  pressed!==0 gate back via Services.prompt).
+- LESSONS that outlive the code:
+  - A styling request against an unstyleable surface is a feature
+    decision in disguise. Surface the replacement-not-restyling
+    point BEFORE building; cost belongs in the decision, not the
+    retrospective.
+  - Verify what is actually ON DISK before reporting project state:
+    this session misreported the pilot as "unmerged, nothing to
+    unwind" while the loader line and containers swap had both
+    landed. Fresh reads, every time, no exceptions.
+  - The probe-then-build discipline worked exactly as designed: the
+    only failures were assistant-side bugs (wrong import path, hidden
+    stack), caught before any code shipped tested-wrong.
 
 ---
 
