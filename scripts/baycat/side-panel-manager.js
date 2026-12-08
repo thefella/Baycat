@@ -457,7 +457,7 @@
 
   // ---------------- workspaces section ----------------
 
-  const DEFAULT_WS_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
+  const DEFAULT_WS_ICON = "chrome://userChrome/content/baycat/icons/file-text.svg";
 
   const wsIconURL = ws => {
     const P = pack();

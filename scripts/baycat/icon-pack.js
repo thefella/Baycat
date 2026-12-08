@@ -2,7 +2,7 @@
 // @name           Baycat Icon Pack
 // @description    Registry of selectable workspace icons, served from
 //                 chrome://userChrome/content/baycat/icons/. Unknown ids
-//                 fall back to the default favicon.
+//                 fall back to the default icon.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
@@ -18,27 +18,27 @@
 
   const REGISTRY = [
     // Travel & transport
-    { id: "travel-plane",    label: "Travel (flight)",  url: url("plane.svg") },
-    { id: "travel-tilt",     label: "Travel (landing)", url: url("plane-tilt.svg") },
-    { id: "travel-map",      label: "Travel (map)",     url: url("map.svg") },
-    { id: "travel-pin",      label: "Travel (pin)",     url: url("map-pin.svg") },
-    { id: "travel-world",    label: "Travel (world)",   url: url("world-map.svg") },
-    { id: "travel-location", label: "Places",           url: url("location.svg") },
-    { id: "travel-road",     label: "Road trips",       url: url("truck.svg") },
-    { id: "travel-car",      label: "Driving",          url: url("car.svg") },
-    { id: "travel-walk",     label: "Walking",          url: url("walk.svg") },
-    { id: "travel-pack",     label: "Backpacking",      url: url("backpack.svg") },
+    { id: "travel-plane",    label: "Travel (flight)",   url: url("plane.svg") },
+    { id: "travel-tilt",     label: "Travel (landing)",  url: url("plane-tilt.svg") },
+    { id: "travel-map",      label: "Travel (map)",      url: url("map.svg") },
+    { id: "travel-pin",      label: "Travel (pin)",      url: url("map-pin.svg") },
+    { id: "travel-world",    label: "Travel (world)",    url: url("world-map.svg") },
+    { id: "travel-location", label: "Places",            url: url("location.svg") },
+    { id: "travel-road",     label: "Road trips",        url: url("truck.svg") },
+    { id: "travel-car",      label: "Driving",           url: url("car.svg") },
+    { id: "travel-walk",     label: "Walking",           url: url("walk.svg") },
+    { id: "travel-pack",     label: "Backpacking",       url: url("backpack.svg") },
     // Work & finance
-    { id: "work-briefcase",  label: "Work",             url: url("briefcase-2.svg") },
-    { id: "money-coin",      label: "Money",            url: url("cash-coin.svg") },
-    { id: "money-bag",       label: "Cash",             url: url("moneybag.svg") },
-    { id: "money-bank",      label: "Banking",          url: url("building-bank.svg") },
-    { id: "money-report",    label: "Finance",          url: url("report-money.svg") },
-    { id: "money-chart",     label: "Markets",          url: url("chart-bar.svg") },
+    { id: "work-briefcase",  label: "Work",              url: url("briefcase-2.svg") },
+    { id: "money-coin",      label: "Money",             url: url("cash-coin.svg") },
+    { id: "money-bag",       label: "Cash",              url: url("moneybag.svg") },
+    { id: "money-bank",      label: "Banking",           url: url("building-bank.svg") },
+    { id: "money-report",    label: "Finance",           url: url("report-money.svg") },
+    { id: "money-chart",     label: "Markets",           url: url("chart-bar.svg") },
     // Development & tech
-    { id: "dev-code",        label: "Development",      url: url("code.svg") },
-    { id: "dev-database",     label: "Data",             url: url("database.svg") },
-    { id: "dev-server",      label: "Infrastructure",   url: url("server-2.svg") },
+    { id: "dev-code",        label: "Development",       url: url("code.svg") },
+    { id: "dev-database",    label: "Data",              url: url("database.svg") },
+    { id: "dev-server",      label: "Infrastructure",    url: url("server-2.svg") },
     { id: "dev-network",     label: "Networking",        url: url("network.svg") },
     { id: "dev-desktop",     label: "Computing",         url: url("device-desktop.svg") },
     { id: "dev-laptop",      label: "Laptop",            url: url("device-laptop.svg") },
@@ -83,12 +83,12 @@
     { id: "nature-planet",   label: "Space",             url: url("planet.svg") },
     { id: "nature-cloud",    label: "Weather",           url: url("cloud.svg") },
     { id: "nature-heart",    label: "Wellbeing",         url: url("heart.svg") },
-    { id: "nature-wheat",    label: "Farming",          url: url("wheat.svg") },
+    { id: "nature-wheat",    label: "Farming",           url: url("wheat.svg") },
     { id: "nature-seed",     label: "Garden",            url: url("seedling.svg") },
     { id: "nature-dog",      label: "Pets",              url: url("dog.svg") },
   ];
 
-  const DEFAULT_URL = "chrome://global/skin/icons/defaultFavicon.svg";
+  const DEFAULT_URL = "chrome://userChrome/content/baycat/icons/file-text.svg";
 
   const byId = id => REGISTRY.find(i => i.id === id) || null;
 

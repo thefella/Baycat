@@ -1278,6 +1278,26 @@ appended/prepended to the relevant section.
 
 ## icon-pack.js (Baycat Icon Pack)
 
+### v0.2.3 — Default workspace icon: file-text glyph (owner edit)
+- The default workspace's rail button previously showed the stock
+  globe (defaultFavicon.svg). Owner changed it to the bundled
+  file-text.svg (chrome://userChrome/content/baycat/icons/) in TWO
+  places, and the pair matters:
+  (1) THIS file's DEFAULT_URL — the LIVE default: urlFor(ws)
+  returns it for any workspace with no icon set, and the default
+  workspace never has one (the picker only sets explicit icons);
+  this is the line that actually changed the rendering, verified
+  live by owner.
+  (2) side-panel-manager.js's DEFAULT_WS_ICON — a DEAD fallback in
+  normal operation (pack-first ordering: wsIconURL consults the
+  pack, whose urlFor always answers, so the manager constant only
+  fires if icon-pack.js failed to load). Owner edited it first and
+  observed no change — hence this lesson recorded: the default icon
+  lives in the PACK, not the manager; future default-icon changes
+  edit DEFAULT_URL here.
+- No registry or API changes. Header bump pending owner (0.2.2 ->
+  0.2.3 at check-in).
+
 ### v0.2.2 — Header slimmed; history relocated here
 - Former header note: the 60-icon Tabler set is served from
   chrome://userChrome/content/baycat/icons/; the installer copies
