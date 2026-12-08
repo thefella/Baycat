@@ -1270,9 +1270,30 @@ appended/prepended to the relevant section.
   a machine-owned migration marker re-stamped to 1 at every boot is
   a standing fight with the very AS machinery the doctrine warns
   about. Markers owned by Firefox belong in neither file.
+- PARROT MARKERS (owner-designed, replacing the single _baycat.swallow
+  key the suite carried since the beginning): each file now stamps its
+  OWN key at section boundaries with numbered Python-Holy-Grail values
+  and a SUCCESS sentinel at the end — _baycat.cfg (four checkpoints in
+  the cfg, sequential defaultPref writes to the same key mean the
+  effective value names the furthest section that executed, and the
+  try/catch swallowing a mid-file failure pinpoints where), _baycat.
+  userpref (18 checkpoints, one per hardening section, riding the
+  same last-write-wins semantics — user.js has no try/catch, so any
+  parse/apply abort shows up as a non-SUCCESS value naming the last
+  healthy section), and _baycat.custompref in custom_prefs.js.
+  Layered diagnostics are now free: one about:config glance per key
+  tells you which FILE and how FAR INTO it. Marker namespaces are
+  file-owned — custom_prefs.js must not stamp another file's key
+  (the first draft stamped the cfg's key; caught because it would
+  have overwritten the cfg's marker every boot, breaking the
+  "config.js wiped" diagnostic). The swallow probe is DEAD —
+  post-update checks now read _baycat.cfg and expect the SUCCESS
+  value; README verification section to be updated at next touch.
 - user_pref semantics documented in-file: re-applied at every
   startup; removing a line does NOT revert the pref (persists in
   prefs.js until manually reset).
+- user.js banners normalised to 80 columns (cosmetic-only whole-file
+  redelivery; pref lines byte-identical).
 
 ## install-baycat.sh (Installer)
 
@@ -1289,6 +1310,29 @@ appended/prepended to the relevant section.
   would append a duplicate hardening block, duplicating every pref.
   Deliberately caught at design time; the draft that got this wrong
   never reached disk.
+- custom_prefs.js OVERRIDE SUPPORT: an optional <profile>/
+  custom_prefs.js is spliced as its OWN marked block AFTER the
+  hardening block — later lines win in user.js, so personal
+  overrides (device name, a private DoH endpoint) beat the managed
+  set without editing it; removing the file and re-running deletes
+  the block cleanly. Name history: custom.js -> custom_prefs.js
+  (owner ruling: a name mimicking a live filename is a footgun).
+- DELIVERY-HYGIENE NEAR-MISS (caught at post-paste review): the
+  first paste STACKED the new custom-merging import block on top of
+  the old one instead of replacing it — two live blocks would have
+  rewritten user.js twice per run, each pass appending another
+  hardening block. Receipt lesson: for block-REPLACEMENT
+  deliveries, the post-paste check must confirm the OLD region is
+  GONE, not just that the new one is present.
+- INCIDENT (cause unresolved): one fresh-install run after a full
+  app+profile wipe installed nothing (no app-side files, no chrome
+  folders); an identical second run succeeded. Script logic
+  reviewed clean against the failure, upstream paths verified
+  live on both halves, no configuration delta between the runs.
+  Recorded as transient — suspects: a codeload download
+  imperfection passing the tar -tzf integrity check, or
+  first-run-after-wipe profile state the second run normalised.
+  If it recurs, keep the bash -x trace before anything else.
 - Two-file rationale (owner ruling over a derived-transform design):
   the partition between machine-forced and human-owned is clean, so
   two literal files carry no maintenance overhead; hand-maintaining
