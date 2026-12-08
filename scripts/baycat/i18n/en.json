@@ -42,6 +42,7 @@
     "dynamicPanelTitle": "Quick Panel",
     "sidePanelDynamicLabel": "Send to Quick Panel",
     "sidePanelDynamicDesc": "Show a button in the address bar and a tab menu item that send the page to the Quick Panel.",
+    "quickPanelPlaceholderMsg": "Welcome to the Quick Panel! Right-click a tab and then 'Send to Quick Panel', or use the address bar icon to send pages here.",
     "tabResourcesMeasuring": "Measuring resources…",
     "settingsPaneName": "Baycat",
     "settingsPaneTooltip": "Baycat settings",

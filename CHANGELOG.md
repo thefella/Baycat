@@ -1058,6 +1058,134 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.9.9 — Quick Panel rail position restored (separator, QP, web panels)
+- OWNER BUG REPORT: newly added web panels rendered ABOVE the Quick
+  Panel. Regression mechanics: under v0.9.3 the Quick Panel lived in
+  the store array (first-created entry, so above later adds). The
+  v0.9.6 dedicated-button refactor rendered it AFTER the web-panel
+  loop — silently flipping the historical order. A refactor that
+  moves a button's render site is a placement change; flag it at
+  delivery time next time.
+- FIX: buildPanelSection renders in fixed order - stock panels,
+  separator, DEDICATED QUICK PANEL BUTTON, web-panel loop, add
+  button. The separator condition widened to
+  (parsePanels().length || dynamicEnabled()) so the divider between
+  stock and Baycat web entries also renders when only the Quick
+  Panel exists (it is a peer of the web entries, not of the stock
+  ones). The web-panel loop keeps its DYNAMIC_ID skip.
+- PROCESS FAILURE, RECORDED HONESTLY: the first delivery of this fix
+  violated the standing delivery rule - instructions to "cut block X
+  and paste it after line Y" instead of the required
+  replace-this-with-that fenced blocks. Owner (rightly) rejected it.
+  Redelivered as whole-region replacement, accepted. The rule is not
+  stylistic: assembly instructions are where paste errors and
+  drift live.
+
+### v0.9.8 — Quick Panel rail button is a FIXED GLYPH (favicon machinery fenced out)
+- OWNER BUG REPORT: after sending a page, the Quick Panel's rail
+  button took the site's favicon instead of the layout-columns
+  glyph. Cause: the favicon machinery predates the v0.9.6
+  dedicated-button design and still treated DYNAMIC_ID like any web
+  panel - registerPanelFavicon (called by sendToDynamicPanel) and
+  the heal path's setPanelIcon both reached
+  buttonForPanel(DYNAMIC_ID), repainting the dedicated button and
+  persisting the favicon onto the store entry (surviving restarts).
+- FIX, THREE GUARDS: persistFavicon and setPanelIcon early-return on
+  DYNAMIC_ID (no paint, no persist); registerPanelFavicon guards
+  BEFORE the network fetch (a send now does no favicon fetch at all);
+  cleanStore strips any favicon already persisted onto the dynamic
+  entry by pre-fix sends (retroactive cleanup, runs at boot).
+- Belt-and-braces note: the dedicated button always sets
+  image: DYNAMIC_ICON at build time and ignores entry favicons, so
+  the paint guards defend the attr-write path only - correct.
+
+### v0.9.7 — CSP finding; parent-writes-placeholder (quick-panel.html static)
+- ROOT CAUSE FOUND, THE HARD WAY: chrome://userscripts documents are
+  served under a CSP that strips INLINE SCRIPTS. The first
+  quick-panel.html filled #msg from an inline <script> reading
+  location.search — the script never executed, silently. Masked twice
+  over: (1) the query-string param happened to equal the static
+  <title>, so the title looked correct either way; (2) the <style>
+  block DOES apply (vertical centering rendered), so the page looked
+  healthy. Probe trail: query string verified arriving intact in the
+  frame (location.search had the full message), #msg empty, and
+  frame-side eval() blocked by CSP — which named the governing
+  policy and closed the case. PERMANENT CONSTRAINT: any suite HTML
+  served from chrome://userscripts must be STATIC; all logic lives
+  in the chrome parent. Inline <style> is allowed; inline <script>
+  is not.
+- FIX: quick-panel.html is now scriptless (inline script deleted).
+  placeholderPanel() no longer builds a query-string URL — message
+  and title ride the panel object (placeholderMsg, name).
+  writePlaceholderText(panel, b): parent-side writer with a ~10s
+  retry loop (250ms interval, tolerates not-yet-ready documents),
+  writing #msg textContent and document.title from the privileged
+  parent — outside CSP's jurisdiction.
+- SECOND BUG IN THE SAME ARC (owner-found via the missing log line):
+  writePlaceholderText was first hooked ONLY into onPanelLoad (the
+  web-progress STATE_STOP path) — and chrome-type panel loads
+  never emitted that event, so the writer never fired for the
+  placeholder at all. Lesson: the progress-listener machinery is a
+  WEB-panel lifecycle; chrome-kind panels cannot rely on it.
+  Fix: showPanel fires writePlaceholderText directly at open time;
+  the onPanelLoad hook stays as belt-and-braces. Verified live by
+  owner: text appears.
+- DEPLOYMENT GAP (recorded against Lumo): the v0.9.6 delivery claimed
+  "the panels/ folder rides the wholesale scripts copy - no installer
+  change needed" without accounting for the installer fetching
+  from GitHub@main, NOT the local working copy. The placeholder file
+  reached the profile only after check-in + installer re-run. Lesson:
+  deliveries that add suite FILES must state the check-in/installer/
+  restart cycle explicitly.
+- Deployment note: quick-panel.html ships via the wholesale
+  scripts/baycat/ copy; the panels/ subfolder needs no installer
+  changes (verified in install-baycat.sh's cp -R).
+- i18n: quickPanelPlaceholderMsg ("Pages you send appear here
+  temporarily. Use the address-bar action or the tab context menu
+  to send a page.") - neutral draft, owner rewords. Consumed by the
+  manager (placeholderPanel), not the frame.
+
+### v0.9.6 — Quick Panel placeholder (blank-state content)
+- OWNER REQUEST: at startup the Quick Panel showed a blank area;
+  seed it with our own content page. Owner chose the LEAST invasive
+  of three offered behaviours (surface it, don't smuggle it):
+  "placeholder only when blank" — the store entry minting stays
+  exactly as v0.9.3 designed it, and only the truly blank state
+  (no entry, or currentURL empty/about:blank) shows the placeholder.
+  A stored VALID URL still loads normally; a stored URL that FAILED
+  to load is NOT covered (owner ruling - verify if that blank case
+  recurs).
+- NEW FILE scripts/baycat/panels/quick-panel.html: placeholder page,
+  in-content design system via <link> to
+  chrome://global/skin/in-content/common.css (LINKED, not copied -
+  the dialogs.css lesson held: no maintained CSS copies), body
+  flexes #msg centered vertically, deemphasized text colour on
+  tokens. Restyleable by owner at will.
+- MECHANICS: DYNAMIC_PLACEHOLDER_BASE constant; dynamicEntry() /
+  dynamicBlank(entry) / placeholderPanel() helpers. The synthetic
+  placeholder panel is kind "chrome" (rides a chrome-typed browser -
+  the v0.7.2 docshell lesson; container and persistence machinery
+  untouched). allPanels() includes the synthetic panel whenever
+  dynamicEnabled() and no store entry exists - so the browser
+  survives pruneBrowsers; buildPanelSection renders a DEDICATED
+  Quick Panel button (previously the button only existed once
+  something had been sent - the root of the startup-blank), and the
+  store-entry loop skips DYNAMIC_ID entirely to avoid double
+  buttons. showDynamicPanel() chooses placeholder-vs-entry at open
+  time. getBrowserFor: a browser born as placeholder
+  (data-baycat-placeholder attr) is DESTROYED when a real web panel
+  is shown for the same id - the v0.9.5 rebuild mechanics extended,
+  so the first real send replaces the placeholder browser cleanly
+  ("placeholder rebuilt for web content" log).
+- DEBUG ARCADE ALONG THE WAY: the owner first reported the rail
+  BUTTON missing after the v0.9.6 paste - the probe chain traced it
+  (NO button in DOM -> store/pref/running-version discriminator
+  probe) and the button returned; the glyph itself was exonerated
+  by owner argument ("it was working before - it's not the glyph")
+  which was CORRECT and beat Lumo's stroke-grafting theory. Trust
+  working-before-then-broken evidence over plausible mechanism
+  theories.
+
 ### v0.9.5 — Container-aware panel browsers (construction-time stamp)
 - THE BUG (owner-reported): opening a web panel whose host is
   container-associated (google.com -> id 9, via our seeder's

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Quick Panel</title>
+  <link rel="stylesheet" href="chrome://global/skin/in-content/common.css" />
+  <!-- Static by design: this document is served from
+       chrome://userscripts, whose CSP strips inline scripts. The
+       manager writes #msg and the title from the chrome parent
+       after load. Yours to restyle - keep colours on tokens so
+       light/dark follow the theme. -->
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      height: 100vh;
+      box-sizing: border-box;
+      padding: 0 1.5em;
+      text-align: center;
+    }
+    #msg {
+      margin: 0;
+      color: var(--text-color-deemphasized);
+    }
+  </style>
+</head>
+<body>
+  <p id="msg"></p>
+</body>
+</html>

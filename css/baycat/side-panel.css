@@ -298,11 +298,11 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon > .toolbarbutton-icon {
 
 
 #baycat-sidepanel-box[data-side="start"] {
-  border-right: solid 1px var(--chrome-content-separator-color, rgba(0,0,0,0.1);
+  border-right: solid 1px var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
 
 #baycat-sidepanel-box[data-side="end"] {
-  border-left: solid 1px var(--chrome-content-separator-color, rgba(0,0,0,0.1);
+  border-left: solid 1px var(--chrome-content-separator-color, rgba(0,0,0,0.1));
 }
 
 

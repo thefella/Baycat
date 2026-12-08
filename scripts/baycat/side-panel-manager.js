@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.9.5
+// @version        0.9.9
 // ==/UserScript==
 
 (() => {
@@ -38,8 +38,8 @@
   const FWIDTH_PREF    = "baycat.sidePanel.floatWidth";
   const DYN_PREF       = "baycat.sidePanel.dynamicWebPanel";
   const DYNAMIC_ID     = "dynamic";
-  // v0.9.3: layout-columns glyph — also referenced by dynamic-web-panel.js.
   const DYNAMIC_ICON   = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
+  const DYNAMIC_PLACEHOLDER_BASE = "chrome://userscripts/content/baycat/panels/quick-panel.html";
 
   const ID_RE         = /^[a-z0-9-]{1,32}$/;
   const DEFAULT_WIDTH = 340;
@@ -245,6 +245,54 @@
   };
 
   const labelFor = p => (p.name && p.name.trim()) || domainOf(p.homeURL);
+
+  // ---------------- dynamic (Quick) panel placeholder ----------------
+
+    const dynamicEntry = () =>
+      parsePanels().find(p => p.id === DYNAMIC_ID) || null;
+
+    // "Blank" = no store entry, or one whose current URL carries no
+    // content (empty / about:blank). A valid stored URL still loads.
+    const dynamicBlank = entry =>
+      !entry || !entry.currentURL || entry.currentURL === "about:blank";
+
+    // Synthetic panel for the placeholder. kind "chrome" so it rides a
+    // chrome-typed browser (v0.7.2 lesson) and never touches the container
+    // or persistence machinery; "placeholder" flags the browser for the
+    // v0.9.5 rebuild check to destroy on the first real send.
+    const placeholderPanel = () => ({
+      id: DYNAMIC_ID,
+      kind: "chrome",
+      name: msg("dynamicPanelTitle"),
+      placeholderMsg: msg("quickPanelPlaceholderMsg"),
+      homeURL: DYNAMIC_PLACEHOLDER_BASE,
+      currentURL: DYNAMIC_PLACEHOLDER_BASE,
+      placeholder: true,
+    });
+
+    // v0.9.7: CSP strips inline scripts from chrome://userscripts
+    // documents, so the parent writes the placeholder text after
+    // load. Privileged parent mutating a chrome child is outside
+    // CSP's jurisdiction.
+    const writePlaceholderText = (panel, b) => {
+      let tries = 0;
+      const write = () => {
+        try {
+          const d = b.browsingContext?.window?.document;
+          const el = d?.getElementById("msg");
+          if (el && !el.textContent) {
+            el.textContent = panel.placeholderMsg;
+            d.title = panel.name;
+            log("placeholder text written.");
+            return;
+          }
+          if (!el && ++tries < 40) setTimeout(write, 250);
+        } catch (e) {
+          if (++tries < 40) setTimeout(write, 250);
+        }
+      };
+      write();
+    };
 
   // ---------------- DOM scaffolding ----------------
 
@@ -766,6 +814,9 @@
       panelSection.querySelector(`[data-baycat-panel="${id}"]`);
 
     const persistFavicon = (panelId, spec) => {
+      // v0.9.8: the Quick Panel's rail button is a FIXED glyph - the
+      // favicon machinery never touches its button or store entry.
+      if (panelId === DYNAMIC_ID) return;
       // v0.8.6: parsePanels(), NOT allPanels() - same junk-entry bug as
       // persistCurrentURL.
       const panels = parsePanels();
@@ -777,6 +828,7 @@
     };
 
     const setPanelIcon = (panelId, spec) => {
+      if (panelId === DYNAMIC_ID) return; // v0.9.8: fixed glyph
       const btn = buttonForPanel(panelId);
       if (btn) btn.setAttribute("image", spec);
       persistFavicon(panelId, spec);
@@ -810,6 +862,9 @@
     };
 
     const registerPanelFavicon = async (panelId, pageSpec) => {
+
+        if (panelId === DYNAMIC_ID) return false; // v0.9.8: fixed glyph - no fetch, no register
+
       try {
         const loc = await iconSpecFromPage(pageSpec);
         if (!loc) {
@@ -899,22 +954,36 @@
       const wantId = panel.kind === "web" ? containerIdFor(panel) : 0;
 
       const existing = browsers.get(panel.id);
-      if (existing) {
-        let haveId = 0;
-        try {
-          haveId = parseInt(existing.getAttribute("usercontextid"), 10) || 0;
-        } catch (e) {}
-        if (haveId === wantId) return existing;
-        // v0.9.5: the dynamic panel's container can change between
-        // sends; a live context cannot be retargeted, so rebuild.
-        try { existing.remove(); } catch (e) {}
-        browsers.delete(panel.id);
-        if (activeBrowser === existing) activeBrowser = null;
-        log("panel", panel.id, ": container", haveId, "->", wantId,
-          "- rebuilding browser");
-      }
+        if (existing) {
+          const placeholderBorn =
+            existing.getAttribute("data-baycat-placeholder") === "true";
+          let haveId = 0;
+          try {
+            haveId = parseInt(existing.getAttribute("usercontextid"), 10) || 0;
+          } catch (e) {}
+          if (panel.kind === "web" && placeholderBorn) {
+            // v0.9.6: the placeholder browser must never serve real web
+            // content — destroy it so a clean web browser is born.
+            try { existing.remove(); } catch (e) {}
+            browsers.delete(panel.id);
+            if (activeBrowser === existing) activeBrowser = null;
+            log("panel", panel.id, ": placeholder rebuilt for web content");
+          } else if (haveId === wantId) {
+            return existing;
+          } else {
+            try { existing.remove(); } catch (e) {}
+            browsers.delete(panel.id);
+            if (activeBrowser === existing) activeBrowser = null;
+            log("panel", panel.id, ": container", haveId, "->", wantId,
+              "- rebuilding browser");
+          }
+        }
 
       const b = el("browser", { flex: "1", hidden: "true" });
+
+      if (panel.placeholder) {
+          b.setAttribute("data-baycat-placeholder", "true");
+        }
 
       if (panel.kind === "chrome") {
         b.setAttribute("autoscroll", "false");
@@ -939,14 +1008,15 @@
       });
 
       const onPanelLoad = () => {
-        updateTitleFromBrowser(b);
-        refreshDim();
-        if (panel.kind === "web") {
-          persistCurrentURL(panel.id);
-          try { healFavicon(panel.id, b); }
-          catch (e) { log("favicon heal failed:", e); }
-        }
-      };
+          updateTitleFromBrowser(b);
+          refreshDim();
+          if (panel.placeholder) writePlaceholderText(panel, b);
+          if (panel.kind === "web") {
+            persistCurrentURL(panel.id);
+            try { healFavicon(panel.id, b); }
+            catch (e) { log("favicon heal failed:", e); }
+          }
+        };
 
       const progressListener = {
         QueryInterface: ChromeUtils.generateQI([
@@ -1009,6 +1079,12 @@
         try { cur = b.currentURI?.spec || ""; } catch (e) {}
         if (cur !== wanted) loadInto(b, panel, wanted);
 
+        // v0.9.7: chrome-type loads may never emit the STATE_STOP the
+          // progress listener gates on, so the placeholder write is fired
+          // from HERE with its own retry loop, independent of progress
+          // events. The onPanelLoad hook stays as belt-and-braces.
+          if (panel.placeholder) writePlaceholderText(panel, b);
+
       // v0.8.5: the web-progress listener may attach AFTER the first
       // STATE_STOP, so the opening load never heals. Fire directly.
       if (panel.kind === "web") {
@@ -1033,6 +1109,13 @@
       updatePanelChecks();
     };
 
+    // v0.9.6: Quick Panel entry point — placeholder when blank, real
+    // content otherwise. sendToDynamicPanel still owns the minting.
+    const showDynamicPanel = () => {
+      const entry = dynamicEntry();
+      showPanel(dynamicBlank(entry) ? placeholderPanel() : entry);
+    };
+
     const updatePanelChecks = () => {
       const id = activeId();
       for (const btn of panelSection.querySelectorAll("[data-baycat-panel]")) {
@@ -1054,7 +1137,13 @@
         icon: s.icon,
       }));
       const web = parsePanels();
-      return [...stock, ...web];
+      const panels = [...stock, ...web];
+      // v0.9.6: the dynamic slot exists even before the first send, so
+      // the placeholder browser survives pruneBrowsers.
+      if (dynamicEnabled() && !web.some(p => p.id === DYNAMIC_ID)) {
+        panels.push(placeholderPanel());
+      }
+      return panels;
     };
 
     const buildPanelSection = () => {
@@ -1077,32 +1166,46 @@
         panelSection.appendChild(btn);
       }
 
-      if (visibleStock().length && parsePanels().length) {
-        panelSection.appendChild(el("menuseparator", { orient: "horizontal" }));
-      }
+      if (visibleStock().length &&
+            (parsePanels().length || dynamicEnabled())) {
+          panelSection.appendChild(el("menuseparator", { orient: "horizontal" }));
+        }
 
-      for (const panel of parsePanels()) {
-        if (panel.id === DYNAMIC_ID && !dynamicEnabled()) continue;
-        const dynamic = panel.id === DYNAMIC_ID;
-        const btn = el("toolbarbutton", {
-          class: "baycat-rail-button",
-          label: dynamic
-            ? msg("dynamicPanelTitle")
-            : labelFor(panel),
-          image: dynamic
-            ? DYNAMIC_ICON
-            : panel.favicon || "page-icon:" + panel.homeURL,
-          tooltiptext: dynamic
-            ? msg("dynamicPanelTitle") : labelFor(panel),
-          "data-baycat-panel": panel.id,
-          context: dynamic ? "" : "baycat-webpanel-context",
-        });
+        // v0.9.9: the Quick Panel button renders FIRST among the
+        // web-panel entries — its historical v0.9.3 position. Web panels
+        // added later land BELOW it, as before the v0.9.6 dedicated-button
+        // refactor moved it after the loop.
+        if (dynamicEnabled()) {
+          const dynBtn = el("toolbarbutton", {
+            class: "baycat-rail-button",
+            label: msg("dynamicPanelTitle"),
+            image: DYNAMIC_ICON,
+            tooltiptext: msg("dynamicPanelTitle"),
+            "data-baycat-panel": DYNAMIC_ID,
+          });
+          dynBtn.addEventListener("command", () => {
+            if (activeId() === DYNAMIC_ID) hidePanel();
+            else showDynamicPanel();
+          });
+          panelSection.appendChild(dynBtn);
+        }
+
+        for (const panel of parsePanels()) {
+          if (panel.id === DYNAMIC_ID) continue; // dedicated button above
+          const btn = el("toolbarbutton", {
+            class: "baycat-rail-button",
+            label: labelFor(panel),
+            image: panel.favicon || "page-icon:" + panel.homeURL,
+            tooltiptext: labelFor(panel),
+            "data-baycat-panel": panel.id,
+            context: "baycat-webpanel-context",
+          });
           btn.addEventListener("command", () => {
             if (activeId() === panel.id) hidePanel();
             else showPanel(panel);
           });
           panelSection.appendChild(btn);
-      }
+        }
 
       const addBtn = el("toolbarbutton", {
         class: "baycat-rail-button",
@@ -1431,18 +1534,28 @@
       // ---------------- boot ----------------
 
       const cleanStore = () => {
-          let raw;
-          try {
-            raw = JSON.parse(Services.prefs.getStringPref(DATA_PREF, "[]"));
-          } catch (e) { return; }
-          if (!Array.isArray(raw)) return;
-          const clean = raw.map(normalise).filter(p => p?.kind === "web");
-          if (clean.length !== raw.length) {
-            writePanels(clean);
-            log("web panel store cleaned:",
-              raw.length - clean.length, "junk entries removed");
+        let raw;
+        try {
+          raw = JSON.parse(Services.prefs.getStringPref(DATA_PREF, "[]"));
+        } catch (e) { return; }
+        if (!Array.isArray(raw)) return;
+        const clean = raw.map(normalise).filter(p => p?.kind === "web");
+        let dirty = clean.length !== raw.length;
+        // v0.9.8: pre-fix sends could persist a favicon onto the
+        // dynamic entry; strip it so the fixed-glyph ruling is
+        // retroactive.
+        for (const p of clean) {
+          if (p.id === DYNAMIC_ID && p.favicon) {
+            delete p.favicon;
+            dirty = true;
           }
-        };
+        }
+        if (dirty) {
+          writePanels(clean);
+          log("web panel store cleaned:",
+            raw.length - clean.length, "junk entries removed");
+        }
+      };
 
         const boot = () => {
           rail.hidden = !enabled();
