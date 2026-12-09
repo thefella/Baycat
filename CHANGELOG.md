@@ -12,6 +12,61 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.11 — baycat.debug: suite-wide debug gate (the loader hosts it)
+- OWNER REQUEST: the suite's console output is extravagant; put most
+  of it behind a debug switch. Gate lives in the loader by design -
+  it loads first, so window.BaycatDebug() exists before every
+  consumer runs.
+- FACILITY: pref baycat.debug (default false, cfg defaultPref),
+  read LIVE at every call - an about:config flip is instant, no
+  restart. Every module's log() wrapper (and three special-case
+  sites) now routes through window.BaycatDebug?.(); the ?. fails
+  SAFE to silent if the helper is somehow absent.
+- ALWAYS-ON BY DESIGN: every console.error (loader failures,
+  module failures), i18n's unresolved-key console.warn, and the
+  loader's one boot line announcing the gate's state. Flip the
+  pref on and the full chatter returns instantly.
+- SPECIAL SITES beyond the twelve identical wrappers: i18n.js
+  (tab-indented wrapper), icon-pack.js line ~108 (bare
+  registration log), workspace-ui.js line ~23 (standalone
+  "not found" message). workspace-keys.js untouched - it has no
+  log wrapper at all.
+- TOUCHED (all bumped, all live-verified by owner): loader 0.2.11,
+  side-panel-manager 0.9.10, settings 0.5.5, containers 0.2.2,
+  icon-pack 0.2.3, workspace-manager 0.1.11, workspace-ui 0.3.9,
+  workspace-backup 0.1.2, workspace-pins 0.1.2, dynamic-web-panel
+  0.1.3, tab-resources 0.1.4, history-expiry 0.1.3, search-engines
+  0.1.2, third-party-signin 0.1.1, i18n 0.1.2. Fifteen files, one
+  coordinated bump - the header-slim precedent applied.
+- CFG + README: prefs/baycat.cfg ships defaultPref("baycat.debug",
+  false); owner updated the README to document it.
+
+### v0.2.11 DELIVERY FAILURE RECORD (permanent, referenced by every
+future delivery)
+- The Block 2 replacement shipped to THIRTEEN FILES with an unclosed
+  parameter list: "(...a => {" instead of "(...a) => {". A
+  SyntaxError in every log wrapper; a restart would have failed
+  all thirteen loads. Owner pasted the entire delivery before it
+  was caught at HIS verification request, not at delivery.
+- This is the THIRD instance of the recorded failure family
+  (settings.js v0.5.2 "corrupted twice"; the v0.9.9 assembly-
+  instructions rejection), and the second instance of the exact
+  protocol that family prescribes: the changelog ALREADY said
+  "never transcribe from memory when the file can be read" and the
+  block was still shipped unchecked. A written rule demonstrably
+  does not bind; verification must be mechanical, upstream of the
+  paste, on the FINISHED block - checking that edit sites exist is
+  not checking the delivery.
+- Proposed mechanical gate (node --check via shell) was VETOED by
+  the owner - no shell access, permanently, on trust grounds
+  fully earned by this failure. Standing remedy is therefore:
+  every delivered block gets byte-verified against a fresh read or
+  a targeted search BEFORE the message ships; where a paste is
+  multi-file and identical-form, deliver it as the exact replace
+  pair and search-verify the corrected form lands at every site
+  afterwards. The browser's own loader (fifteen "Loaded" lines or
+  the FAILED-to-load naming) remains the definitive parse check.
+
 ### v0.2.10 — Drift reconciled; dialogs pilot slot came and went unreleased
 - Header on disk had drifted to 0.2.10 (typed during the in-content
   dialogs pilot session) while this file's last entry was v0.2.9 —

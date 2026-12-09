@@ -21,6 +21,7 @@ user_pref("_baycat.custompref", "01: lip my stocking.");
 //! ---- Custom Preferences ----------------------------------------------------
 
 // Examples:
+//user_pref("baycat.findbar.top", true); // move Find Bar to the top
 //user_pref("browser.helperApps.deleteTempFileOnExit", true); // delete temp copies of opened downloads on exit
 //user_pref("browser.startup.page", 3); // 0 = blank, 1 = homepage, 3 = restore previous session
 //user_pref("browser.toolbars.bookmarks.visibility", "never"); // never show the bookmarks toolbar

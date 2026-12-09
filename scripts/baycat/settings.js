@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.4
+// @version        0.5.5
 // ==/UserScript==
 
 (() => {
@@ -19,7 +19,7 @@
     window.__baycatSettings = true;
 
     const TAG = "[Baycat][Settings]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const PANE_ID = "paneBaycat"; // SettingPaneManager id
     const GROUP_ID = "baycatContent"; // minimal hidden group

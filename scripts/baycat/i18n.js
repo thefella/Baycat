@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {
@@ -18,7 +18,7 @@
 	const BASE = "chrome://userscripts/content/baycat/i18n/";
 	const FALLBACK = "en";
 
-	const log = (...a) => console.log(TAG, ...a);
+	const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
 	// ---------------- state ------------------------------------------------------
 

@@ -14,7 +14,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.1
+// @version        0.2.2
 // ==/UserScript==
 
 (() => {
@@ -27,7 +27,7 @@
     const FETCH_RETRIES = 10; // ~10s of 1s-interval retries
     const FETCH_RETRY_MS = 1000;
 
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     // Verified working on this build via the Browser Console probes; a
     // scheme change upstream means this import and the import in the

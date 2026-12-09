@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {
@@ -18,7 +18,7 @@
     const HIDDEN = "baycat-workspace-hidden";
     const SETTLE_MS = 150;
 
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const workspaceOf = tab =>
         window.BaycatWorkspaces ?

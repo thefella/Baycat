@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.1.4
 // ==/UserScript==
 
 (() => {
@@ -14,7 +14,7 @@
     window.__baycatTabResources = true;
 
     const TAG = "[Baycat][TabResources]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const msg = (key, vars) => {
         const I = window.BaycatI18n;

@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.10
+// @version        0.2.11
 // ==/UserScript==
 
 (() => {
@@ -13,26 +13,31 @@
     window.__baycatSuiteLoader = true;
 
     const TAG = "[Baycat][Loader]";
+
+    const DEBUG_PREF = "baycat.debug";
+    window.BaycatDebug = () => Services.prefs.getBoolPref(DEBUG_PREF, false);
+    console.log(TAG, "Debug - baycat.debug:", window.BaycatDebug() ? "on" : "off");
+
     const DIR_NAME = "baycat";
     const BASE_URL = "chrome://userscripts/content/" + DIR_NAME + "/";
 
     // The suite, in dependency order. Consumers depend on the manager.
     const LOAD_ORDER = [
-        "workspace-manager.js", // 1. defines window.BaycatWorkspaces
-        "workspace-pins.js", // 2. depends on workspace-manager
-        "workspace-keys.js", // 3. depends on workspace-manager
-        "i18n.js", // 4. defines window.BaycatI18n (async fetch)
-        "icon-pack.js", // 5. defines icons
-        "workspace-ui.js", // 6. depends on the workspace-manager + i18n
-        "side-panel-manager.js", // 7. side panel subsystem manager (web panels)
-        "tab-resources.js", // 8. tab hover preview resources (standalone)
-        "history-expiry.js", // 9. Places history retention (standalone)
-        "settings.js", // 10. about:preferences pane
-        "workspace-backup.js", // 11. workspace registry + pins backup (depends on workspace-manager)
-        "containers.js", // 12. defines window.BaycatContainers (container catalogue + fill)
-        "third-party-signin.js", // 13. cancels third-party sign-in prompt requests (standalone)
-        "search-engines.js", // 14. native OpenSearch engine installs (standalone)
-        "dynamic-web-panel.js", // 15. depends on side-panel-manger
+        "workspace-manager.js",     // 1. defines window.BaycatWorkspaces
+        "workspace-pins.js",        // 2. depends on workspace-manager
+        "workspace-keys.js",        // 3. depends on workspace-manager
+        "i18n.js",                  // 4. defines window.BaycatI18n (async fetch)
+        "icon-pack.js",             // 5. defines icons
+        "workspace-ui.js",          // 6. depends on the workspace-manager + i18n
+        "side-panel-manager.js",    // 7. side panel subsystem manager (web panels)
+        "tab-resources.js",         // 8. tab hover preview resources (standalone)
+        "history-expiry.js",        // 9. Places history retention (standalone)
+        "settings.js",              // 10. about:preferences pane
+        "workspace-backup.js",      // 11. workspace registry + pins backup (depends on workspace-manager)
+        "containers.js",            // 12. defines window.BaycatContainers (container catalogue + fill)
+        "third-party-signin.js",    // 13. cancels third-party sign-in prompt requests (standalone)
+        "search-engines.js",        // 14. native OpenSearch engine installs (standalone)
+        "dynamic-web-panel.js",     // 15. depends on side-panel-manger
     ];
 
     try {

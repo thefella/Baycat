@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.9.9
+// @version        0.9.10
 // ==/UserScript==
 
 (() => {
@@ -16,7 +16,7 @@
     window.__baycatSidePanel = true;
 
     const TAG = "[Baycat][SidePanel]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const msg = (key, vars) => {
         const I = window.BaycatI18n;

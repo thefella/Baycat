@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -14,7 +14,7 @@
     window.__baycatHistoryExpiry = true;
 
     const TAG = "[Baycat][History-Expiry]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const RETENTION_PREF = "baycat.history.retention";
     const DAY_MS = 86_400_000;

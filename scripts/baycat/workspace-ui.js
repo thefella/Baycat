@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.8
+// @version        0.3.9
 // ==/UserScript==
 
 (() => {
@@ -20,13 +20,13 @@
     if (!BW) {
         // Loaded before the manager (or the manager failed to load).
         // Do not half-initialise; the loader logs the dependency error already.
-        console.log("[Baycat][UI]", "BaycatWorkspaces not found - UI not started.");
+        if (window.BaycatDebug?.()) console.log("[Baycat][UI]", "BaycatWorkspaces not found - UI not started.");
         return;
     }
     window.__baycatUI = true;
 
     const TAG = "[Baycat][UI]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const I18N = window.BaycatI18n;
 

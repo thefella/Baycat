@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.10
+// @version        0.1.11
 // ==/UserScript==
 
 (() => {
@@ -25,7 +25,7 @@
     const KEEP_MS = 500;
     const MAX_WORKSPACES = 8;
 
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     // ---------------- registry (pref-backed JSON) -----------------------------
     let store = (() => {

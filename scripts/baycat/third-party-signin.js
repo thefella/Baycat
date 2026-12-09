@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {
@@ -17,7 +17,7 @@
     window.__baycatThirdPartySignin = true;
 
     const TAG = "[Baycat][3rdPartySignin]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const PREF = "baycat.privacy.blockSigninPrompts";
 

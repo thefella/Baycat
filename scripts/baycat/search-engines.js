@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {
@@ -18,7 +18,7 @@
     window.__baycatSearchEngines = true;
 
     const TAG = "[Baycat][SearchEngines]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     // Manifest URLs are probed live at install time; a dead or moved manifest fails loudly with the service's own reason.
     const CATALOGUE = [

@@ -23,17 +23,21 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - Workspaces, with per-workspace pinned tabs, a custom icon picker and
   keyboard cycling (`Alt/Option+Shift+←/→`).
 - A side panel: Firefox's built-in panels (bookmarks, history,
-  downloads, synced tabs, open tabs) plus your own web panels, docked
+  downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
 - Quick Panel: a web panel that you can send the current page to.
 - Backup and restore for workspaces and pinned tabs, optionally carried
   between machines via Firefox Sync.
 - Container tabs pre-populated from a curated catalogue of common
   websites — add them all or pick individually.
+- Import and export containers (and their URLs).
 - Auto-delete browsing history after a set amount of time.
 - Block third-party signin prompts.
+- Quick adding of privacy-focused search engines.
 - RAM and CPU usage on tab hover.
-- Some quality of life browser tweaks.
+- Some quality of life browser tweaks (No accidental clicking on the tab audio button 🔈, Find Bar at the top 🔎, *etc*...).
+
+Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thefella.com)
 
 | | |
 |---|---|
@@ -50,7 +54,6 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - [Installation (macOS, Linux, Windows)](#installation-macos-linux-windows)
 - [Manual Installation (any OS)](#manual-installation-any-os)
 - [Post-Install Configuration](#post-install-configuration)
-- [Using It](#using-it)
 - [Verifying It Worked](#verifying-it-worked)
 - [Updating & Reinstalling](#updating--reinstalling)
 - [Uninstalling](#uninstalling)
@@ -91,12 +94,14 @@ Baycat/
 │       ├── settings.js            # Settings pane in preferences
 │       ├── side-panel-manager.js  # Side panel organisation
 │       ├── tab-resources.js       # Show resource usage on tab hover
-|       ├── third-party-signin.js  # Block third-party signin prompts
+│       ├── third-party-signin.js  # Block third-party signin prompts
 │       ├── workspace-backup.js    # Backup workspaces and pinned tabs
 │       ├── workspace-keys.js      # Keyboard workspace cycling
 │       ├── workspace-manager.js   # Core functions of workspaces
 │       ├── workspace-pins.js      # Per-workspace pinned-tab ordering
 │       ├── workspace-ui.js        # User interface of workspaces
+│       ├── panels/
+│       │   └── quick-panel.html   # Quick Panel placeholder
 │       └── i18n/
 │           └── en.json            # English language file
 └── css/
@@ -169,7 +174,7 @@ Works wherever Firefox works — adapt paths to your platform's profile and inst
    cat prefs/baycat.cfg >> "<Firefox install>/config.js"
    ```
 3. Copy `scripts/baycat-loader.uc.js` → `<profile>/chrome/JS/`
-4. Copy `scripts/baycat/` → `<profile>/chrome/JS/baycat/` (includes the `i18n/` packs)
+4. Copy `scripts/baycat/` → `<profile>/chrome/JS/baycat/` (includes the `i18n/` packs and `panels/` folder)
 5. Copy `containers/containers.json` → `<profile>/chrome/JS/baycat/` — the containers feature fetches it from there at startup
 6. Copy `img/icons/` → `<profile>/chrome/resources/baycat/icons/` — workspace icon artwork, served from `chrome://userChrome/content/baycat/icons/`
 7. Copy `css/baycat.css` → `<profile>/chrome/CSS/` and `css/baycat/` → `<profile>/chrome/CSS/baycat/`
@@ -216,32 +221,37 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 
 ## Preferences
 
-| Pref                                                   | Default                            | Function                              |
-| ------------------------------------------------------ | ---------------------------------- | ------------------------------------- |
-| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail              |
-| *baycat.sidePanel.side*                                | start                              | Side for panels                       |
-| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels               |
-| *baycat.sidePanel.float*                               | false                              | Float side panels over the page       |
-| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)         |
-| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings         |
-| *baycat.sidePanel.dynamicWebPanel*                     | true                               | Show Quick Panel                      |
-| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                |
-| *baycat.history.retention*                             | -1                                 | Length of time to keep history (days) |
-| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts      |
-| *baycat.findbar.top*                                   | true                               | Move the find bar to the top          |
-| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)             |
-| *baycat.workspaces.active*                             | ""                                 | The active workspace                  |
-| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs  |
-| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces                       |
+| Pref                                                   | Default                            | Function                               |
+| ------------------------------------------------------ | ---------------------------------- | -------------------------------------- |
+| *baycat.debug*                                         | false                              | Show debug info in the browser console |
+| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail               |
+| *baycat.sidePanel.side*                                | start                              | Side for panels                        |
+| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels                |
+| *baycat.sidePanel.float*                               | false                              | Float side panels over the page        |
+| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)          |
+| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings          |
+| *baycat.sidePanel.dynamicWebPanel*                     | true                               | Show Quick Panel                       |
+| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                 |
+| *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)  |
+| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts       |
+| *baycat.findbar.top*                                   | false                              | Find bar position                      |
+| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)              |
+| *baycat.workspaces.active*                             | ""                                 | The active workspace                   |
+| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs   |
+| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces                        |
 
 ## Troubleshooting
 
-| Symptom                              | Fix                                                                                                                                 |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Nothing loads after a Firefox update | Re-run the installer — app-side `config.js` is wiped by updates.                                                                    |
-| Scripts load, CSS doesn't            | Check `userChrome.css` contains the `@import` and the pref `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`.         |
-| A feature is missing                 | Check the Browser Console for `[Baycat]` lines — the loader logs `Loaded`/`FAILED`/`SKIPPED` per script; fix the first error shown. |
-| Installer ran but nothing appeared   | Re-run the install once more; if it persists, capture `bash -x` output.                                                             |
+| Symptom                              | Fix                                                                                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing loads after a Firefox update | Re-run the installer — app-side `config.js` is wiped by updates.                                                                                                        |
+| Scripts load, CSS doesn't            | Check `userChrome.css` contains the `@import` and the pref `toolkit.legacyUserProfileCustomizations.stylesheets` is `true`.                                             |
+| A feature is missing                 | Change `baycat.debug` to `true` and check the Browser Console for `[Baycat]` lines — the loader logs `Loaded`/`FAILED`/`SKIPPED` per script; fix the first error shown. |
+| Installer ran but nothing appeared   | Re-run the install once more; if it persists, capture `bash -x` output.                                                                                                 |
+
+> [!IMPORTANT]
+>To see any error messages in the Browser Console, you must change `baycat.debug` to `true` in the `about:config`. Feel free to change it back again once you've diagnosed the problem. 
+
 
 ## Acknowledgements
 

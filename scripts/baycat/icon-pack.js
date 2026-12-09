@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.2
+// @version        0.2.3
 // ==/UserScript==
 
 (() => {
@@ -105,6 +105,5 @@
         DEFAULT_URL,
     };
 
-    console.log("[Baycat][IconPack]",
-        "Ready.", REGISTRY.length, "bundled icons.");
+    if (window.BaycatDebug?.()) console.log("[Baycat][IconPack]", "Ready.", REGISTRY.length, "bundled icons.");
 })();

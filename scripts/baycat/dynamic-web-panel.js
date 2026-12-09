@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -17,7 +17,7 @@
     window.__baycatDynamicWebPanel = true;
 
     const TAG = "[Baycat][DynamicPanel]";
-    const log = (...a) => console.log(TAG, ...a);
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const msg = key => {
         const I = window.BaycatI18n;
