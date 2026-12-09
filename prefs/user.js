@@ -7,7 +7,7 @@
 // change it manually or delete the line plus the pref.
 //
 // Name: Baycat user.js
-// Version: 4
+// Version: 6
 // URL: https://github.com/thefella/Baycat/
 //
 // Telemetry 📡
@@ -64,9 +64,11 @@ user_pref("browser.ai.control.smartTabGroups", "blocked"); // no AI tab-group na
 user_pref("browser.ai.control.smartWindow", "blocked"); // no smart-window suggestions
 user_pref("browser.ai.control.speechRecognition", "blocked"); // no speech recognition
 user_pref("browser.ai.control.translations", "blocked"); // no AI translations
+user_pref("browser.ai.control.generatedWidgets", "blocked"); // no AI-generated custom widgets
+user_pref("browser.widgets.generated.enabled", false); // custom widgets generator (implementation side)
 user_pref("browser.tabs.groups.smart.enabled", false); // no AI smart tab groups (engine side)
 user_pref("browser.tabs.groups.smart.userEnabled", false); // no smart tab groups (user-facing side)
-user_pref("browser.ai.control.default", "blocked"); // block all AI features not named below
+user_pref("browser.ai.control.default", "blocked"); // block all AI features
 user_pref("browser.ml.enable", false); // machine learning
 user_pref("browser.ml.chat.enabled", false); // ml chat
 user_pref("browser.ml.chat.menu", false); // ml chat menu
@@ -78,6 +80,7 @@ user_pref("browser.ml.pageAssist.enabled", false); // ml page assist
 user_pref("browser.ml.linkPreview.enabled", false); // ml link previews
 user_pref("extensions.ml.enabled", false); // stop extensions using ml
 user_pref("browser.ml.chat.hideLocalhost", true); // hide local connections to an LLM
+//user_pref("sidebar.main.tools", "opentabs,bookmarks,history,syncedtabs,passwords"); // which tools in the side bar (default: opentabs,bookmarks,aichat,history,syncedtabs,passwords)
 
 
 //! ---- Geolocation -----------------------------------------------------------
