@@ -135,6 +135,8 @@ user_pref("privacy.query_stripping.enabled.pbmode", true); // query stripping in
 user_pref("privacy.antitracking.isolateContentScriptResources", true); // disable injected referrer and storage access
 user_pref("browser.dataFeatureRecommendations.enabled", false); // no feature recommendation popups
 user_pref("browser.discovery.enabled", false); // no tile/analytics from recommendation components
+user_pref("browser.download.start_downloads_in_tmp_dir", true); // download to temp dir, then move
+user_pref("browser.download.manager.addToRecentDocs", false); // don't add downloads to recent docs
 user_pref("browser.tabs.crashReporting.sendReport", false); // don't send tab-crash reports
 user_pref("browser.privatebrowsing.forceMediaMemoryCache", true); // keep media cache in RAM in private mode
 user_pref("browser.send_pings", false); // ignore hyperlinks' ping= tracking beacons
@@ -143,6 +145,7 @@ user_pref("app.normandy.enabled", false); // no SHIELD/recipe delivery
 user_pref("app.normandy.api_url", ""); // SHIELD server endpoint emptied
 user_pref("dom.private-attribution.submission.enabled", false); // advertising attribution
 user_pref("security.csp.reporting.enabled", false); // can leak information and help fingerprinting
+user_pref("nimbus.rollouts.enabled", false); // turn off remote improvement
 
 
 //! ---- Captive Portal Reporting ----------------------------------------------
