@@ -7,19 +7,20 @@
     <link rel="stylesheet" href="chrome://global/skin/in-content/common.css" />
     <style>
         body {
-            display: flex;
             align-items: center;
+            box-sizing: border-box;
+            display: flex;
+            height: 100vh;
             justify-content: center;
             margin: 0;
-            height: 100vh;
-            box-sizing: border-box;
-            padding: 1em 1.5em;
+            padding: 1em 2.5em;
             text-align: center;
         }
 
         #msg {
-            margin: 0;
             color: var(--text-color-deemphasized);
+            margin: 0;
+            max-width: 24ch;
         }
     </style>
 </head>
