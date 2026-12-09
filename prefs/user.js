@@ -67,6 +67,17 @@ user_pref("browser.ai.control.translations", "blocked"); // no AI translations
 user_pref("browser.tabs.groups.smart.enabled", false); // no AI smart tab groups (engine side)
 user_pref("browser.tabs.groups.smart.userEnabled", false); // no smart tab groups (user-facing side)
 user_pref("browser.ai.control.default", "blocked"); // block all AI features not named below
+user_pref("browser.ml.enable", false); // machine learning
+user_pref("browser.ml.chat.enabled", false); // ml chat
+user_pref("browser.ml.chat.menu", false); // ml chat menu
+user_pref("browser.ml.chat.page.footerBadge", false); // ml footer badge
+user_pref("browser.ml.chat.page.menuBadge", false); // ml menu badge
+user_pref("browser.ml.chat.shortcuts", false); // ml shortcuts
+user_pref("browser.ml.chat.sidebar", false); // ml chat sidebar
+user_pref("browser.ml.pageAssist.enabled", false); // ml page assist
+user_pref("browser.ml.linkPreview.enabled", false); // ml link previews
+user_pref("extensions.ml.enabled", false); // stop extensions using ml
+user_pref("browser.ml.chat.hideLocalhost", true); // hide local connections to an LLM
 
 
 //! ---- Geolocation -----------------------------------------------------------
