@@ -335,6 +335,32 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.6 — Add-all progress; stock-duplicates hint (containers card)
+- PROGRESS DISPLAY: the containers run wrapper now AWAITS its handler
+  result, and Add-all drives fillAll's new onProgress callback
+  (containers.js v0.2.3) into the status line - "Adding {{name}}
+  ({{current}} of {{total}})..." counting through the catalogue, final
+  summary replacing it. Previously the working line never painted:
+  fillAll was synchronous, so it was set and overwritten in the same
+  frozen frame (full diagnosis in the containers v0.2.3 entry).
+  Per-container buttons unchanged - await on their sync handlers is a
+  no-op. Owner trimmed the delivered run-wrapper comment to its
+  load-bearing half; accepted.
+- STOCK-DUPLICATES HINT (owner wording): a static always-visible
+  line under the per-container buttons (containersStockDuplicateHint)
+  - duplicates of built-in containers (like Shopping or Banking) may
+  result from adding ours; delete the stock ones in Firefox's
+  container settings. Deliberately description-deemphasized class
+  (card furniture, matching intro/pickDesc) rather than the status
+  line's pair - it is permanent card copy, not transient feedback,
+  and it also covers the per-container button path, which a
+  conditional status-append would not. Rationale and the deferred
+  stock-adoption alternative: containers.js v0.2.3 entry.
+- Known pack drift resolved opportunistically: the duplicate
+  "sidePanelFloatOverPage" key (flagged in v0.5.5) is gone from
+  en.json; also fixed the same session: containersStatusProgress
+  added (ASCII dots, matching neighbours).
+
 ### v0.5.5 — Dynamic toggle row; Appearance card (findbar at top)
 - New checkbox row at the tail of the Side panel card, directly
   beneath "Float panels over the page": the dynamic web panel /
@@ -774,6 +800,48 @@ not a blank slate.
 ---
 
 ## containers.js (Baycat Containers)
+
+### v0.2.3 — Async yielding fillAll; per-container progress
+- OWNER BUG REPORT: Add-all on a fresh install (500+ URLs) gave no
+  feedback at all. Diagnosis: fillAll() was SYNCHRONOUS (seed.map()),
+  so the entire run held the main thread - the card's existing
+  containersStatusWorking line was set and overwritten in the same
+  frozen frame, never painted. A missing hint was really a missing
+  YIELD; the progress display and the async conversion are one change.
+- FIX: fillAll() is now async, awaiting setTimeout(0) between
+  containers so the UI can paint and the pane stays responsive;
+  optional onProgress(done, total, name) fires BEFORE each container
+  fills. Callers passing nothing are unaffected (optional parameter).
+  The Add-all handler passes the callback, driving a new
+  containersStatusProgress line ("Adding {{name}} ({{current}} of
+  {{total}})...") counting 1/N through N/N; the final summary replaces
+  it. The card's run wrapper now awaits its handler result - a no-op
+  for the sync per-container handlers, behaviour unchanged. Wall-clock
+  cost: one macrotask yield per container, imperceptible at ~15.
+- OWNER TRIM ACCEPTED: the delivered fillAll doc-comment was reduced
+  to a one-liner; the discarded detail (callback fires pre-fill, so
+  the counter reads 1/N) is recorded here - comments are navigators,
+  history lives in the changelog.
+- STOCK-DUPLICATES LESSON (owner-reported, new install): Add-all minted
+  TWINS of stock Shopping/Banking. The recorded name-match reasoning
+  ("stock containers carry no stored name, so name-match can never
+  collide") was true but incomplete: collision-immunity is NOT
+  duplication-immunity. Stock labels are Fluent-localised and nameless
+  in the store, so fill() could not SEE them; create-if-missing then
+  correctly fired. Personal/Work escaped only because the catalogue
+  lacks those names.
+- REMEDY (owner decision): a static always-visible hint under the
+  per-container buttons (containersStockDuplicateHint, en.json,
+  owner-worded): delete the stock ones in Firefox's container settings
+  if you want only one of each. Conditional status-line append was
+  considered and rejected: simpler beats clever, and the static line
+  also covers the per-container button path. The stock-signature
+  ADOPTION fix (match the stock container by icon/color and reuse it)
+  was designed and DEFERRED: hinges on stock color/icon values needing
+  per-build verification, and its failure mode is exactly the duplicate
+  it tries to prevent. Cleanup on the affected install: delete the
+  STOCK twins (nameless, no associations); our named containers keep
+  the fresh associations.
 
 ### v0.2.2 — Header slimmed (the trim pass continues)
 - @description reduced to a functional summary — the header-slim

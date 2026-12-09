@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.5
+// @version        0.5.6
 // ==/UserScript==
 
 (() => {
@@ -561,7 +561,8 @@
             if (!api) return;
             await api.ready;
             status.textContent = msg("containersStatusWorking");
-            status.textContent = fn(api);
+            // Await: Add-all is async (yielding fillAll) and must resolve to its final string.
+            status.textContent = await fn(api);
         };
 
         // Add-all zone.
@@ -570,8 +571,14 @@
         addAll.id = "baycat-containers-add-all";
         addAll.setAttribute("label", msg("containersAddAll"));
         addAll.disabled = !BC;
-        addAll.addEventListener("click", run(api => {
-            const results = api.fillAll();
+        addAll.addEventListener("click", run(async api => {
+            const results = await api.fillAll((done, total, name) => {
+                status.textContent = msg("containersStatusProgress", {
+                    current: done + 1,
+                    total,
+                    name
+                });
+            });
             const failed = results.filter(r => !r.ok);
             if (failed.length) {
                 return msg("containersAddAllFailed", { count: failed.length });
@@ -605,6 +612,14 @@
             }
         }
         fieldset.appendChild(row2);
+
+        // Stock-duplicates hint: static, always visible. A fresh profile's
+        // nameless stock containers are invisible to fill()'s name-match,
+        // so add-all can mint twins (see CHANGELOG).
+        const stockHint = doc.createElementNS(HTML_NS, "div");
+        stockHint.className = "description-deemphasized";
+        stockHint.textContent = msg("containersStockDuplicateHint");
+        fieldset.appendChild(stockHint);
 
         // Feedback line, last.
         fieldset.appendChild(status);

@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.2
+// @version        0.2.3
 // ==/UserScript==
 
 (() => {
@@ -225,8 +225,14 @@
         },
 
         /** fill() every seed container. Returns the per-container results. */
-        fillAll() {
-            return seed.map(c => api.fill(c.name));
+        async fillAll(onProgress) {
+            const results = [];
+            for (let i = 0; i < seed.length; i++) {
+                if (onProgress) onProgress(i, seed.length, seed[i].name);
+                results.push(api.fill(seed[i].name));
+                await new Promise(r => setTimeout(r, 0)); // yield to the UI
+            }
+            return results;
         },
 
         /**

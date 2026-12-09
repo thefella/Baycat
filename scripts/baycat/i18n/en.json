@@ -94,6 +94,8 @@
     "containersStatusFailed": "{{name}}: failed ({{reason}}).",
     "containersAddAllDone": "Added {{count}} containers with {{added}} URL(s).",
     "containersAddAllFailed": "{{count}} container(s) failed.",
+    "containersStatusProgress": "Adding {{name}} ({{current}} of {{total}})...",
+    "containersStockDuplicateHint": "You may end up with duplicates of Firefox's built-in containers (like Shopping or Banking) — just delete the stock ones in Firefox's container settings if you want only one of each.",
     "containersAddSomeDesc": "Or add just the containers you want:",
     "containersSwitchLabel": "Automatically open sites in their containers",
     "containersSwitchDesc": "Open a website in its assigned container, if it has one. (Using native Firefox settings.) If this is off, you can still manually open a website in a container.",
