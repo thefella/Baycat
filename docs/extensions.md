@@ -12,6 +12,8 @@ Useful, privacy-focused add-ons for Firefox-based browsers.
 
 ## Password Managers
 
+You really **should** be using some sort of password manager!
+
 |                                                  | Extension            | Why                                                                                                                                                                                                                  |
 | ------------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | <img src="https://addons.mozilla.org/user-media/addon_icons/950/950528-64.png?modified=bd35add9" width="32">       | **1Password**        | The polished commercial option. Generates, saves and fills logins, credit cards and notes, with passkey support and a privacy-first design — encrypted end to end, with even the metadata unreadable to 1Password. Requires a subscription (14-day trial). <br><br><div align="right">[Add to Firefox](https://addons.mozilla.org/en-GB/firefox/addon/1password-x-password-manager)</div> |
