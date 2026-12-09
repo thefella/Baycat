@@ -39,11 +39,11 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 
 Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thefella.com)
 
-| | |
-|---|---|
-| **Platform** | macOS, Linux, Windows (installer auto-detects) |
-| **Firefox** | Recent releases, including the Nova redesign |
-| **Loader** | [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) |
+|              |                                                                         |
+| ------------ | ----------------------------------------------------------------------- |
+| **Platform** | macOS, Linux, Windows (installer auto-detects)                          |
+| **Firefox**  | Works best in Firefox 157+ (Nova redesign)                              |
+| **Loader**   | [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) |
 
 ---
 

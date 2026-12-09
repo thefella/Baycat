@@ -171,11 +171,28 @@ if ! APP_RES_DIR="$(find_app_dir "${1:-${APP_PATH:-}}")"; then
     fi
     exit 1
 fi
+
 if [[ ! -f "$APP_RES_DIR/application.ini" ]]; then
     echo "ERROR: '$APP_RES_DIR' does not look like a Firefox installation dir."
     exit 1
 fi
 echo "Install dir: $APP_RES_DIR"
+
+# Soft version check (non-blocking). The Baycat settings pane needs the
+# redesigned about:preferences (SettingPaneManager / Lit setting-pane),
+# which shipped with the Nova UI in Firefox 157. Everything else in the
+# suite works on older builds, so this only WARNS and installs anyway.
+MIN_FIREFOX_VERSION=157
+FF_VERSION="$(sed -n 's/^Version=//p' "$APP_RES_DIR/application.ini" | head -1)"
+if [[ -n "$FF_VERSION" ]] && [[ "$FF_VERSION" =~ ^[0-9]+$ ]] \
+   && (( FF_VERSION < MIN_FIREFOX_VERSION )); then
+    echo ""
+    echo "WARNING: Firefox $FF_VERSION detected - Baycat works best on Firefox"
+    echo "         $MIN_FIREFOX_VERSION+ (the Nova redesign). Everything will"
+    echo "         install, but the Baycat settings pane in about:preferences"
+    echo "         requires the redesigned preferences UI and will not appear"
+    echo "         on this version."
+fi
 
 # --------------------------------------------------- profile data root -----
 case "$PLATFORM" in
