@@ -1,16 +1,9 @@
 // ==UserScript==
 // @name           Baycat Containers
-// @description    Data-driven container seeder: fetches
-//                 containers.json (deployed alongside the suite)
-//                 and exposes window.BaycatContainers. fill()/fillAll()
-//                 create a named container if missing, then idempotently
-//                 merge its seed hosts. Never destructive: no container
-//                 is ever renamed or deleted, and hosts already routed
-//                 elsewhere are never stolen. Also exports/imports ALL
-//                 containers via the native file picker - import
-//                 REPLACES every container (confirm-gated), the suite's
-//                 sole destructive path. See CHANGELOG.md for history
-//                 and rationale.
+// @description    Seeds containers from containers.json and exposes
+//                 window.BaycatContainers (fill/fillAll). Exports/imports
+//                 all containers via the file picker; import replaces
+//                 everything (confirm-gated). See CHANGELOG.md.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main

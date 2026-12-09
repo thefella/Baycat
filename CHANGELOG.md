@@ -775,6 +775,17 @@ not a blank slate.
 
 ## containers.js (Baycat Containers)
 
+### v0.2.2 — Header slimmed (the trim pass continues)
+- @description reduced to a functional summary — the header-slim
+  precedent (loader v0.2.4, history-expiry v0.1.2, and the v0.2.11
+  fifteen-file pass) applied to a header that had accreted narrative:
+  seeder semantics (idempotent-merge, never-steal, never-rename) and
+  the "sole destructive path" editorialising moved OUT of @description.
+  Nothing lost: the behaviors are documented where behavior belongs —
+  the JSDoc blocks on fill/exportToFile/importFromFile and the
+  changelog pointer the trimmed header retains. Comment-only change;
+  no bump beyond the 0.2.2 already shipped with the debug-gate pass.
+
 ### v0.2.1 — containerForURL (public association lookup)
 - New API method for consumers (first: side-panel-manager's
   container-aware browsers, v0.9.4/v0.9.5): resolves a URL or bare
@@ -1558,6 +1569,37 @@ not a blank slate.
   redelivery; pref lines byte-identical).
 
 ## install-baycat.sh (Installer)
+
+### 2026-12-09 — Soft Firefox version check (warns below 157, never blocks)
+- MIN_FIREFOX_VERSION=157, checked immediately after the
+  application.ini validation: sed-extract Version= from the app dir's
+  application.ini, compare only when it matches ^[0-9]+$ — anything
+  unparseable (ESR strings, dev builds, missing line) fails SAFE TO
+  SILENT, matching the installer's best-effort-never-an-error idiom
+  (profile_display_name precedent).
+- WHY WARN, NOT BLOCK (owner-adopted recommendation): the suite does
+  not REQUIRE 157 — only the settings pane does (SettingPaneManager /
+  Lit setting-pane / moz-card family, which arrived with the Nova
+  redesign generation). Workspaces, panels, containers, hardening all
+  run on substantially older builds; a hard gate would refuse ~90% of
+  a working suite over one optional surface, and would enforce an
+  UNTESTED floor derived from release coverage, not bisect testing
+  (the checkout!=release!=behavior family). The warning converts the
+  silent missing-pane mystery into an explained expectation at the
+  moment of install.
+- WHY 157: Nova shipped in Firefox 157 (Sept 2026 release coverage),
+  making the redesigned prefs/sidebar surfaces default-on. 162
+  (released 2026-12-08, the day before this entry) locks the Nova
+  opt-outs, so the pre/post-157 boundary is now permanent. README
+  updated by owner to "works best in Firefox 157+ (the Nova
+  redesign)" — the claim is sourced, not bisected, hence "works
+  best" rather than "requires".
+- SINGLE CONSTANT at the check site, so the eventual floor move
+  (the prefs seam WILL churn again) is a one-line edit.
+- HONEST CAVEAT: only the pass-through path is live-verified (owner's
+  162 exits the guard silently, as designed). The WARNING BANNER PATH
+  IS UNEXERCISED — verify on any pre-157 install if one is ever at
+  hand before trusting the wording fits the terminal.
 
 ### 2026-12-08 — Optional hardening user.js import (marked-block splice)
 - New prefs/user.js deployed as an OPTIONAL import: --userjs /
