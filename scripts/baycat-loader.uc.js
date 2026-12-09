@@ -38,6 +38,7 @@
         "third-party-signin.js",    // 13. cancels third-party sign-in prompt requests (standalone)
         "search-engines.js",        // 14. native OpenSearch engine installs (standalone)
         "dynamic-web-panel.js",     // 15. depends on side-panel-manger
+        "link-no-container.js",     // 16. add new tab link to container tabs context menu
     ];
 
     try {

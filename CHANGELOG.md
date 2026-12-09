@@ -198,6 +198,75 @@ not a blank slate.
 
 ---
 
+## link-no-container.js (Baycat Link No-Container Tab)
+
+### v0.1.0 — Stock "Open Link in New Tab" unhides in container tabs
+- FEATURE (owner request): in a container tab, the only containerless
+  path for a link right-click was the two-step submenu (Open in new
+  container tab > New tab). Owner wanted "Open Link in New Tab" with
+  native-exact wording in the main menu. Final design: UN-HIDE the
+  stock context-openlinkintab item - it opens containerless natively.
+  Native label, accesskey, and second-position placement; ~25-line
+  listener; loader slot 16 (owner-added same session).
+- IN-TREE BASIS: nsContextMenu.initOpenItems() hides the item in
+  containers via showItem(..., shouldShow && !inContainer) - the ONE
+  decision the module inverts. The markup pins data-usercontextid="0"
+  on the stock item, openLinkInTab(event) parses that attribute, and
+  _openLinkInParameters() builds the full native param set including
+  the container-change referrer strip - so the unhidden item's click
+  path is 100% native code. The submenu's "New tab" entry dispatches
+  through the SAME method; both entries are the same seam.
+- PROBE HISTORY, failures honestly recorded (this arc is the
+  richest probe-lesson sequence in the suite):
+  (1) Probe 1 read gBrowser.selectedTab.userContextId after a click -
+  FOCUS-DEPENDENT, and the new tab did not steal focus on this
+  machine, so it measured the CURRENT tab and returned the container
+  id (8). This produced a FALSE verdict ("stock item inherits the
+  container"), which briefly killed the unhide design and spawned a
+  custom-menuitem module (delivered, later scrapped). The same
+  poisoned read flaw appeared in probe 2 before being caught and
+  redone with a before/after tab-set snapshot, which correctly
+  verified explicit userContextId: 0 beats switch-during-navigation
+  enforcement (new tab id 0).
+  (2) A TabOpen logger meant to immune probe 1 to focus printed
+  undefined - its own seam flaw (TabOpen target not the tab element
+  on this build). The DECISIVE evidence for the stock item's
+  containerless behaviour was the owner's direct visual observation:
+  the human outranked the broken instrumentation.
+  (3) Delivered module #1 checked ev.target.id against the MENUITEM
+  while listening on the MENUCONTAINER - rejected every event, did
+  nothing. It did not match the probe that demonstrably worked.
+  Owner ruling on delivery form recorded: when the fix is one line,
+  deliver the one line - complete-block doctrine protects
+  multi-file anchor-sensitive pastes, not single-guard swaps.
+  (4) A false "the module never loads - slot 16 missing" accusation
+  was made WITHOUT reading the loader; the owner had already checked
+  the slot line in. Diagnose from disk, not from memory - the
+  recorded rule, violated live.
+  (5) Delivered module #2 (guard fixed) still failed: on this
+  dispatch path - ContextMenuParent actor #openContextMenu -
+  ev.target.ownerGlobal is undefined. ownerDocument.defaultView is
+  the working window handle off the event target. Owner-verified
+  working after the one-line fix.
+  (6) Probe teardown: removeEventListener cleanup failed twice
+  (anonymous listeners from the earliest probe attempts); restart
+  was the reliable teardown. Rule adopted: console probes attach
+  NAMED window.__ references from the first paste.
+- CUSTOM-MENUITEM VARIANT (considered, delivered, discarded): a
+  first-position menuitem with data-usercontextid="0" dispatching to
+  gContextMenu.openLinkInTab(event) - fully designed and built on the
+  false probe-1 verdict. Discarded once the stock item's containerless
+  behaviour was established; the unhide keeps zero custom UI and
+  zero anchor fragility. Recorded as the considered alternative.
+- WATCH ITEMS: (a) an upstream rename of context-openlinkintab or a
+  change to the in-container gating silently no-ops the module -
+  harmless failure mode (menu stays stock), re-probe on major
+  upgrades; (b) the stock item's source-markup data-usercontextid="0"
+  vs the (bogus) probe-1 inheritance claim: the anomaly is resolved
+  BY the corrected probe - no mystery remains.
+- Verified live by owner: container tab, item appears second, opens
+  containerless; plain tab menu untouched.
+
 ## third-party-signin.js (Baycat Third-Party Sign-In)
 
 ### v0.1.0 — Third-party sign-in prompt blocking (channel observer)
