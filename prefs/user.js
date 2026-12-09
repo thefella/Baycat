@@ -7,7 +7,7 @@
 // change it manually or delete the line plus the pref.
 //
 // Name: Baycat user.js
-// Version: 2
+// Version: 4
 // URL: https://github.com/thefella/Baycat/
 //
 // Telemetry 📡
@@ -49,7 +49,7 @@ user_pref("browser.preferences.config_warning.donottrackheader.dismissed", true)
 
 //! ---- Safe Browsing ---------------------------------------------------------
 user_pref("_baycat.userpref", "05: in order to maintain air-speed velocity"); // debugging
-user_pref("beacon.enabled", false); // blocks navigator.sendBeacon()
+//user_pref("beacon.enabled", false); // blocks navigator.sendBeacon()
 user_pref("permissions.manager.defaultsUrl", ""); // don't load built-in default site permissions /* Default: resource://app/defaults/permissions */
 user_pref("browser.pagethumbnails.capturing_disabled", true); // stop saving page snapshot thumbnails
 user_pref("browser.safebrowsing.downloads.remote.enabled", false); // stop reporting back to Google
@@ -82,8 +82,8 @@ user_pref("browser.ml.chat.hideLocalhost", true); // hide local connections to a
 
 //! ---- Geolocation -----------------------------------------------------------
 user_pref("_baycat.userpref", "07: it could be carried by an african swallow!"); // debugging
-user_pref("geo.enabled", false); // disable browser geolocation
-user_pref("permissions.default.geo", 3); // block new requests asking to access your location
+//user_pref("geo.enabled", false); // disable browser geolocation
+//user_pref("permissions.default.geo", 3); // block new requests asking to access your location
 user_pref("geo.provider.network.url", "https://api.beacondb.net/v1/geolocate"); // use BeaconDB instead of Google if geolocation is on
 user_pref("geo.provider.ms-windows-location", false); // [WINDOWS]
 user_pref("geo.provider.use_corelocation", false); // [MAC]
@@ -108,9 +108,12 @@ user_pref("network.http.request.max-start-delay", 5); // caps how long the conne
 user_pref("network.auth.subresource-http-auth-allow", 1); // HTTP auth prompts only from same-origin subresources
 user_pref("network.ssl_tokens_cache_capacity", 10240); // caches TLS session resumption tokens (default 8192)
 user_pref("network.IDN_show_punycode", true); // Use Punycode in International Domain Names to stop spoofing
+user_pref("network.file.disable_unc_paths", true); // potential proxy-bypass
+user_pref("network.gio.supported-protocols", ""); // potential proxy-bypass
+user_pref("network.proxy.socks_remote_dns", true); // DNS through proxy, not locally
 user_pref("security.ssl.require_safe_negotiation", true); // refuse unsafe TLS renegotiation
 user_pref("security.tls.enable_0rtt_data", false); // no TLS 1.3 zero-round-trip early data (replay risk)
-user_pref("security.cert_pinning.enforcement_level", 2); // strict certificate-pinning enforcement (default 1)
+//user_pref("security.cert_pinning.enforcement_level", 2); // strict certificate-pinning enforcement (default 1)
 user_pref("security.ssl.treat_unsafe_negotiation_as_broken", true); // mark weak-TLS pages as insecure in UI
 user_pref("browser.xul.error_pages.expert_bad_cert", true); // show details/buttons on bad-certificate pages
 user_pref("browser.places.speculativeConnect.enabled", false); // don't preconnect to URLs from history/bookmarks
@@ -127,7 +130,7 @@ user_pref("privacy.annotate_channels.strict_list.enabled", true); // use the str
 user_pref("privacy.bounceTrackingProtection.hasMigratedUserActivationData", true); // one-time migration marker (bounce protection)
 user_pref("privacy.bounceTrackingProtection.mode", 1); // enables bounce-tracking protection
 user_pref("privacy.clearOnShutdown_v2.formdata", true); // clear form data when Firefox closes
-user_pref("privacy.donottrackheader.enabled", true); // send the DNT header (largely ignored by sites)
+//user_pref("privacy.donottrackheader.enabled", true); // send the DNT header (largely ignored by sites)
 user_pref("privacy.fingerprintingProtection", true); // fingerprinting protection (RFP-lite)
 user_pref("privacy.globalprivacycontrol.enabled", true); // send GPC "do not sell/share" signal
 user_pref("privacy.query_stripping.enabled", true); // strip tracking parameters from URLs
@@ -140,12 +143,15 @@ user_pref("browser.download.manager.addToRecentDocs", false); // don't add downl
 user_pref("browser.tabs.crashReporting.sendReport", false); // don't send tab-crash reports
 user_pref("browser.privatebrowsing.forceMediaMemoryCache", true); // keep media cache in RAM in private mode
 user_pref("browser.send_pings", false); // ignore hyperlinks' ping= tracking beacons
+user_pref("browser.sessionstore.max_tabs_undo", 12); // closed-tab undo stack kept in sessionstore backups (default 25)
 user_pref("app.shield.optoutstudies.enabled", false); // no Mozilla studies
 user_pref("app.normandy.enabled", false); // no SHIELD/recipe delivery
 user_pref("app.normandy.api_url", ""); // SHIELD server endpoint emptied
 user_pref("dom.private-attribution.submission.enabled", false); // advertising attribution
 user_pref("security.csp.reporting.enabled", false); // can leak information and help fingerprinting
 user_pref("nimbus.rollouts.enabled", false); // turn off remote improvement
+user_pref("privacy.window.maxInnerWidth", 1600); // window rounding - width
+user_pref("privacy.window.maxInnerHeight", 900); // window rounding - height
 
 
 //! ---- Captive Portal Reporting ----------------------------------------------
@@ -178,9 +184,9 @@ user_pref("_baycat.userpref", "12: wait a minute!"); // debugging
 user_pref("signon.autofillForms", false); // no form autofill from Firefox's password manager
 user_pref("signon.rememberSignons", false); // never offer to save logins
 user_pref("signon.management.page.breach-alerts.enabled", false); // no passwords stored, so no breach needed
+user_pref("signon.formlessCapture.enabled", false); // stops password capture without real login forms
 user_pref("extensions.formautofill.addresses.enabled", false); // no address autofill
 user_pref("extensions.formautofill.creditCards.enabled", false); // no credit-card autofill
-user_pref("services.sync.declinedEngines", "passwords,addresses,creditcards"); // never sync passwords/addresses/cards
 user_pref("browser.formfill.enable", false); // disable all form autofill
 
 
@@ -205,6 +211,7 @@ user_pref("browser.newtabpage.activity-stream.improvesearch.topSiteSearchShortcu
 //! ---- URL Bar ---------------------------------------------------------------
 user_pref("_baycat.userpref", "14: no, they'd have to have it on a line."); // debugging
 user_pref("browser.urlbar.trimURLs", false); // always show https:// in the address bar
+user_pref("browser.urlbar.quicksuggest.enabled", false); // url bar suggestions
 user_pref("browser.urlbar.showSearchSuggestionsFirst", false); // history/bookmarks above search suggestions
 user_pref("browser.urlbar.suggest.openpage", false); // don't suggest open tabs in urlbar
 user_pref("browser.urlbar.suggest.quicksuggest.all", false); // no quick suggestions
@@ -229,11 +236,12 @@ user_pref("_baycat.userpref", "15: well, simple!"); // debugging
 user_pref("extensions.getAddons.showPane", false); // disable recommendation pane in about:addons
 user_pref("extensions.htmlaboutaddons.recommendations.enabled", false); // no recommended/sponsored add-ons in AMO views
 user_pref("extensions.postDownloadThirdPartyPrompt", false); // show download prompt even for recommended extensions
+user_pref("extensions.enabledScopes", 5); // restricts where extensions can load from
 
 
 //! ---- Media -----------------------------------------------------------------
 user_pref("_baycat.userpref", "16: they'd just use a strand of creeper!"); // debugging
-user_pref("media.autoplay.default", 5); // stop media autoplaying
+//user_pref("media.autoplay.default", 5); // stop media autoplaying
 
 
 //! ---- Performance -----------------------------------------------------------
@@ -241,11 +249,13 @@ user_pref("_baycat.userpref", "17: What, held under the dorsal guiding feathers?
 user_pref("content.notify.interval", 100000); // reflow batching interval (.10s) (default 120000 / .12s)
 user_pref("gfx.content.skia-font-cache-size", 20); // font rasterisation cache (default 5)
 //user_pref("image.mem.decode_bytes_at_a_time", 32768); // larger image decode chunks (default 16384);
-//user_pref("media.memory_cache_max_size", 32768); // larger in-memory media cache (default 8192)
+user_pref("browser.cache.disk.enable", false); // use RAM not disk
+user_pref("media.memory_cache_max_size", 65536); // larger in-memory media cache (default 8192)
 
 
 //! ---- Misc ------------------------------------------------------------------
 user_pref("browser.uitour.enabled", false); // stop ui tour
+user_pref("dom.disable_window_move_resize", true); // stop js changing windows
 
 
 //! ---- Debugging -------------------------------------------------------------

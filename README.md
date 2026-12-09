@@ -258,5 +258,6 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 
 ## Acknowledgements
 
-- [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) — the userChrome loader this repo installs
-- [Mozilla Firefox](https://www.mozilla.org/firefox/) — the browser whose userChrome customisation support makes all of this possible
+- [Mozilla Firefox](https://www.mozilla.org/firefox/) — the browser that makes all of this possible.
+- [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) — the loader this repo installs.
+- [Arkenfox](https://github.com/arkenfox) and [Betterfox](https://github.com/yokoffing/Betterfox) — two great Firefox `user.js` hardening scripts.

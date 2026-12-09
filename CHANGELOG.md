@@ -1485,6 +1485,88 @@ not a blank slate.
 
 ## prefs/ (baycat.cfg + user.js — Hardening)
 
+### 2026-12-09 — browser.sessionstore.max_tabs_undo 12
+- First browser.sessionstore.* pref in the shipped user.js. Bounds the
+  Ctrl+Shift+T closed-tab stack from the default 25 down to 12. The
+  stack is not just memory: closed tabs (with full per-tab history)
+  persist in the UNENCRYPTED sessionstore backups on disk, and nothing
+  else in the file bounds that artifact (no sanitize-on-shutdown;
+  sessionstore.privacy_level deliberately untouched). This trims one of
+  the artifact's three contributors (undo stack, the session itself,
+  resume-from-crash backups) at near-zero cost: session restore and
+  crash recovery are unaffected; the pref governs MANUALLY closed tabs
+  only. Delivered as a fenced one-liner for the Privacy section.
+- CANON CALIBRATION: arkenfox item 5007 treats the pref as optional
+  hardening at 0; Betterfox Securefox ships 10. Twelve sits in the same
+  territory as a friendlier shipped default. A dedicated
+  session-store banner is deferred until the family grows; if a
+  disk-avoidance block (cache/privacy_level family) is ever adopted,
+  these prefs should live adjacent.
+- PLACEMENT RULE APPLIED: shipped file, not personal overrides -
+  hardware-independent, zero breakage, native behaviour preserved,
+  advances the file's privacy posture. Personal overrides stay the
+  home for machine-tuned judgement calls; this session's other
+  candidates were evaluated and routed accordingly so future
+  cross-audits do not re-litigate settled calls:
+  gfx.canvas.accelerated.cache-size 512 (personal only - documented
+  font corruption at 4096, yokoffing #460/#497),
+  javascript.options.baselinejit.threshold 50 (personal - Project
+  Dory-backed), browser.cache.memory.max_entry_size 10240 (personal -
+  pairs with the disk-cache-off recommendation, RAM-dependent),
+  dom.storage.default_quota REJECTED (durable per-origin disk state,
+  quota probing is a fingerprint signal, no justifying workload),
+  javascript.options.concurrent_multiprocess_gcs.cpu_divisor left at
+  default (8P+2E topology; no published data beats the FF136 default).
+- PROPAGATION: rides the --userjs marked block; existing installs
+  replace our block wholesale on the next installer run, and a
+  custom_prefs.js override still wins (later lines win).
+- OPEN QUESTION (ticket, not a shipping gate): which workspace
+  receives a Ctrl+Shift+T restore while a different workspace is
+  active - behaviour is identical at 25 and 12, so this pref neither
+  causes nor masks it; reproduce deliberately once, then decide
+  whether the manager should reparent restored tabs.
+
+### 2026-12-09 — Hardening gap-adoption pass; corrections from the triple-file review
+- TRIPLE-FILE REVIEW (user.js + baycat.cfg + custom_prefs.js, owner-supplied
+  copy for review then removed): the two-file partition held (zero cfg/
+  user.js overlap); review caught SIX defects, all owner-fixed same session:
+  (1) CRITICAL, custom_prefs.js line 45: colon for semicolon on
+  devtools.inspector.showAllAnonymousContent - a silent parse-stop would
+  have killed every line after it (highlightAll, canvas cache-size, JIT
+  threshold, userChromeJS.enabled). The parrot-marker design exists for
+  exactly this; the custom file also lacked its SUCCESS sentinel, now
+  added. (2) media.memory_cache_max_size CONFLICT: custom 32768 vs shipped
+  65536 - custom wins by splice order, silently halving the disk-avoidance
+  pair; duplicate removed, shipped value stands. (3) duplicate
+  services.sync.declinedEngines removed. (4) max_tabs_undo comment
+  corrected - it is the Ctrl+Shift+T closed-tab undo stack, NOT
+  "back/forward button storage". (5) browser.cache.disk.capacity 6000000
+  in custom is inert under disk.enable false - removed. (6) cosmetic
+  comment fixes (unclosed paren; javascript.use_us_english_locale
+  flagged as vestigial).
+- ADOPTED into the shipped user.js from the arkenfox canon cross-audit:
+  network.file.disable_unc_paths, network.gio.supported-protocols,
+  network.proxy.socks_remote_dns, signon.formlessCapture.enabled false,
+  browser.urlbar.quicksuggest.enabled false (the master gate over the
+  feature-gate family already shipped), extensions.enabledScopes 5,
+  dom.disable_window_move_resize, privacy.window.maxInnerWidth/Height.
+  Disk-avoidance pair adopted: browser.cache.disk.enable false +
+  media.memory_cache_max_size 65536 - notable because the shipped file
+  does NOT sanitize on shutdown, so the disk cache was previously the
+  largest unencrypted on-disk browsing artifact with no bound; the pair
+  is the arkenfox 1001/1002 idiom, adapted without their
+  sanitize-on-shutdown complement.
+- REVERTED per owner decision: geo.enabled false + permissions.default.geo 3
+  now commented (real functionality lost; fingerprinting concerns noted);
+  beacon.enabled false commented (sendBeacon breakage, pyllyukko-era);
+  media.autoplay.default 5 commented; security.cert_pinning.enforcement_
+  level 2 commented (beyond-canon, no documented payoff);
+  privacy.donottrackheader.enabled commented (arkenfox "DON'T BOTHER"
+  7015, fingerprintable, deprecated FF141+).
+- User.js Version bumped to 4; banner header rewritten to describe the
+  three-file doctrine (telemetry locks in cfg, baycat.* defaults in cfg,
+  hardening as user_pref here, custom_prefs.js overrides all).
+
 ### 2026-12-08 — Two-file split; three-tier cfg doctrine; cross-audit
 - THE DOCTRINE (earned across four same-day failure instances): Firefox
   rewrites prefs it considers its own, at startup, through the default
