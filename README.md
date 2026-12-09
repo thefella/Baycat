@@ -39,6 +39,9 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 
 Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thefella.com)
 
+> [!TIP] 
+> You can check out a list of my [recommended extensions](/docs/extensions.md) once you have your Baycat installation up and running!
+
 |              |                                                                         |
 | ------------ | ----------------------------------------------------------------------- |
 | **Platform** | macOS, Linux, Windows (installer auto-detects)                          |
