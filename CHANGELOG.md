@@ -1108,6 +1108,76 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.1.13 — Close-emptied-workspace jump fixed (pre-arm at removeTab)
+- OWNER BUG (matches the Floorp-Tweaks v5.3.x family): closing the
+  last non-pinned tab of a workspace SWAPPED THE VIEW to another
+  workspace. Root cause PROVEN by two probes, both owner-run, and it
+  was not the suspected mechanism:
+  (1) Flight-recorder probe showed the successor TabSelect landing
+  on a FOREIGN PINNED tab BEFORE the TabClose dispatch even fired -
+  on this build, post-close selection happens ahead of the close
+  event, so the TabClose-armed keep-alive (v0.1.9 pattern) can never
+  see the transient. The select-follow then chased it: the workspace-
+  pins [Pins] repair line in the trace confirmed `current` had
+  already flipped by the time the close was dispatched.
+  (2) v0.1.12's fix (detect `closing` tabs of the current workspace
+  inside TabSelect) failed BECAUSE probe2 proved the close is
+  recorded NOWHERE at that instant: "closing tabs: NONE",
+  "_removingTabs: n/a". The closing flag, the _removingTabs book-
+  keeping, all arrive AFTER the damage. No event-reactive guard can
+  work; the arming must happen at removeTab ENTRY, before Firefox
+  begins any removal.
+- WHY THE SUCCESSOR IS ALWAYS A FOREIGN PIN: pinned tabs of every
+  workspace stay natively visible (pins are only CSS-hidden), so
+  when a workspace's last normal tab closes, Firefox's successor
+  logic selects from what remains - foreign pins.
+- MASKING EPISODE (testing lesson, recorded): after v0.1.12 appeared
+  to work, the owner "fixed" it by opening-and-closing a tab in each
+  workspace - which silently SEEDED every workspace with a leftover
+  tab (switchWorkspace's openFallbackTab fires when switching into
+  an empty workspace), so no subsequent close ever emptied a
+  workspace and the dead guard was never exercised. Exposure: one
+  one-tab-workspace test. Rule: a bugfix is verified against the
+  ORIGINAL repro scenario, not against a state the workaround
+  accidentally created.
+- FIX (three coordinated changes, all live-verified by owner):
+  (1) removingTabs Set + arming moved to a removeTab WRAPPER:
+  capture the doomed tab's workspace at removal ENTRY; the TabClose
+  handler's arming/pass logic remains as a second-line defense for
+  late ripples. (2) enforceKeepWS and the emptied-workspace check
+  now EXCLUDE removingTabs members (at pre-arm time the doomed tab
+  is not yet `closing` - without the exclusion, enforcement could
+  hand selection to the tab being destroyed). (3) The TabSelect
+  armed-guard gained the FALLBACK path v0.1.9 always intended but
+  never implemented: when the defended workspace has nothing left to
+  select, openFallbackTab keeps the view alive instead of following
+  the jump abroad. (Notably the Floorp-Tweaks v5.3.1 header
+  DOCUMENTS this fallback ("or a fresh tab is opened there if the
+  workspace has no tabs left") but its code never implemented it -
+  the same documented-vs-implemented gap found in v0.1.9; Baycat
+  now implements the documented behaviour.)
+- DELETEWORKSPACE INTERPLAY (designed, live-verified): the wrapper
+  arms only when the doomed tab belongs to the CURRENT workspace;
+  deleteWorkspace switches `current` away before calling removeTabs,
+  so its intentional cross-workspace closes never arm and the bulk
+  delete flows unimpeded, as its entry requires.
+- ACCEPTED TRADE (unchanged from Floorp heritage): a deliberate
+  click on a foreign pinned tab within the 500ms keep-alive window
+  after a close is bounced back to the defended workspace; outside
+  the window, foreign-pin clicks switch normally.
+- WATCH ITEM (not a shipping gate): batch closes that bypass
+  removeTab (e.g. removeTabs used directly) do not pre-arm; the
+  TabClose second-line passes cover ripples but not the primary
+  jump. deleteWorkspace is exempt by design (above). If the bug
+  resurfaces via "close other tabs"-family actions, extend the
+  wrapper to removeTabs in the same pattern.
+- OWNER-VERIFIED: test workspace (no pins), one tab, close -> stay,
+  fresh tab opens in place; normal workspaces with pins -> stay,
+  selection lands on the workspace's pin. Also fix attempt #3 on
+  this bug overall: the first two failed on unproven assumptions
+  about event ordering - probes BEFORE fixes, every time; this is
+  the probe pair that proved them wrong.
+
 ### v0.1.10 — Workspace creation cap (MAX_WORKSPACES)
 - createWorkspace() refuses (logs, returns null, no store write) once
   the registry holds MAX_WORKSPACES (8) workspaces. The const sits at

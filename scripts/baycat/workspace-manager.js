@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.11
+// @version        0.1.13
 // ==/UserScript==
 
 (() => {
@@ -57,10 +57,16 @@
     // custom tab values instead of being stamped with the active workspace.
     let restoring = true;
 
-    // Close keep-alive state (Floorp-Tweaks v5.3.1 pattern).
+    // Close keep-alive state (Floorp-Tweaks v5.3.1 pattern). v0.1.13 adds
+    // removingTabs: on this build the successor TabSelect fires BEFORE the
+    // TabClose dispatch and before any closing flag is recorded (probes:
+    // "closing tabs: NONE"), so the keep-alive is armed at removeTab ENTRY
+    // and the doomed tab is excluded from successor computations from
+    // that instant.
     let keepWS = null;
     let keepUntil = 0;
     let correctionTimer = null;
+    const removingTabs = new Set();
 
     const setCurrent = id => {
         current = byId(id) ? id : store.defaultID;
@@ -173,7 +179,7 @@
     const enforceKeepWS = (ws, reason) => {
         if (!ws) return false;
         const remaining = gBrowser.tabs.filter(
-            t => !t.closing && workspaceOf(t) === ws);
+            t => !t.closing && !removingTabs.has(t) && workspaceOf(t) === ws);
         if (!remaining.length) { keepWS = null; return false; }
         const sel = gBrowser.selectedTab;
         if (sel && !sel.closing && workspaceOf(sel) === ws) { keepWS = null; return false; }
@@ -216,6 +222,10 @@
     // Select-follow: a tab selected from another workspace switches the
     // active workspace - EXCEPT while the keep-alive is armed, when a
     // foreign selection is exactly the transient we must not chase.
+    // v0.1.13: arming happens at removeTab entry (see the pre-arm
+    // wrapper); this handler only defends. When the defended workspace
+    // has nothing left to select, open a fallback tab there rather than
+    // follow the post-close jump abroad.
     // NOTE: selection changes made by switchWorkspace/moveTabToWorkspace
     // fire TabSelect synchronously; the new selection always matches the
     // already-updated `current`, so this handler no-ops for them.
@@ -224,7 +234,22 @@
         if (!tab) return;
         const ws = workspaceOf(tab);
         if (keepWS && Date.now() <= keepUntil && ws !== keepWS) {
-            try { enforceKeepWS(keepWS, "select guard"); } catch (e) {}
+            const defend = keepWS;
+            let enforced = false;
+            try { enforced = enforceKeepWS(defend, "select guard"); } catch (e) {}
+            if (!enforced) {
+                const remaining = gBrowser.tabs.filter(
+                    t => !t.closing && !removingTabs.has(t) &&
+                         workspaceOf(t) === defend);
+                if (!remaining.length) {
+                    // Workspace emptied by the close: keep the view alive.
+                    openFallbackTab(defend);
+                    updateVisibility();
+                    return;
+                }
+                // enforceKeepWS disarmed because selection is already
+                // inside the defended workspace - nothing to do.
+            }
             updateVisibility();
             return;
         }
@@ -233,6 +258,30 @@
             updateVisibility();
         }
     });
+
+    // v0.1.13 pre-arm: capture the workspace AT REMOVAL ENTRY. Probes
+    // proved the successor TabSelect on this build fires before the
+    // TabClose dispatch and before any closing flag exists, so only a
+    // pre-armed guard can defend the workspace in time. Arming only
+    // when the doomed tab belongs to the CURRENT workspace keeps
+    // deleteWorkspace intact: it switches `current` away before calling
+    // removeTabs, so its intentional cross-workspace closes never arm.
+    const nativeRemoveTab = gBrowser.removeTab;
+    gBrowser.removeTab = function (aTab, aParams, aSkipPermitUnload) {
+        try {
+            if (aTab && !aTab.pinned && workspaceOf(aTab) === current) {
+                keepWS = current;
+                keepUntil = Date.now() + KEEP_MS;
+            }
+            removingTabs.add(aTab);
+        } catch (e) {}
+        try {
+            return nativeRemoveTab.call(
+                gBrowser, aTab, aParams, aSkipPermitUnload);
+        } finally {
+            removingTabs.delete(aTab);
+        }
+    };
 
     // ---------------- public API (window.BaycatWorkspaces) -----------------------
     const api = {
