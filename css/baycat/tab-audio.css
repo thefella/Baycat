@@ -1,6 +1,0 @@
-/* Baycat - Tab Audio */
-
-.tabbrowser-tab:not([selected]) .tab-audio-button {
-    opacity: 0.55 !important;
-    pointer-events: none !important;
-}

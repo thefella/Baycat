@@ -9,7 +9,7 @@
 </div>
 
 > [!TIP]
-> **TL;DR** — Workspaces, side panels and container presets for Firefox, plus hardened privacy defaults — one script to install.
+> **TL;DR** — Workspaces, side panels and container presets for Firefox, plus hardened privacy defaults — one script to install (and a `[Y/n]` choice).
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/thefella/Baycat/main/install-baycat.sh -o install-baycat.sh
@@ -112,8 +112,7 @@ Baycat/
     └── baycat/
         ├── findbar.css            # Find bar layout
         ├── side-panel.css         # Side panels layout
-        ├── tab-audio.css          # No click audio icon
-        ├── tab-resources.css      # RAM and CPU on tab hover
+        ├── tabs.css               # Tab-related styles
         └── workspaces.css         # Per-workspace pin filtering
 ```
 
@@ -238,6 +237,7 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)  |
 | *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts       |
 | *baycat.findbar.top*                                   | false                              | Find bar position                      |
+| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots      |
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)              |
 | *baycat.workspaces.active*                             | ""                                 | The active workspace                   |
 | *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs   |

@@ -1,0 +1,42 @@
+/* Baycat - Tabs */
+
+
+/* Tab Audio Indicator - Stop clicking on mute button when selecting a background tab */
+.tabbrowser-tab:not([selected]) .tab-audio-button {
+    opacity: 0.55 !important;
+    pointer-events: none !important;
+}
+
+
+/* Tab Resources - Show RAM and CPU in tab hover */
+@media -moz-pref("baycat.tabResources.enabled") {
+    .tab-preview-resources {
+        color: var(--text-color-deemphasized, graytext);
+        font-size: .94em;
+        margin-block-start: .15em;
+        opacity: .9;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .tab-preview-resources[hidden] {
+        display: none;
+    }
+}
+
+
+/* Tab Attention Indicators - Hide the tab attention indicator dots */
+@media -moz-pref("baycat.hideTabAttention") {
+    #tabbrowser-tabs .tab-content:is([attention], [titlechanged]) {
+        background-image: none !important;
+    }
+}
+
+
+/* Container Tabs - Hide the top border on selected container tabs */
+@media -moz-pref("baycat.newContainerTabsStyle") {
+    tab[class*="identity-color-"]:not([pinned="true"]) .tab-background[selected] > .tab-context-line {
+        opacity: 0;
+    }
+}

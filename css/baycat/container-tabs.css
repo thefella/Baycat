@@ -1,8 +1,0 @@
-/* Baycat - Container Tabs */
-
-/* Hide the top border on selected container tabs (already has an outline - visually confusing) */
-@media -moz-pref("baycat.newContainerTabsStyle") {
-    tab[class*="identity-color-"]:not([pinned="true"]) .tab-background[selected] > .tab-context-line {
-        opacity: 0;
-    }
-}

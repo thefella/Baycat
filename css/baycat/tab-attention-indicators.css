@@ -1,8 +1,0 @@
-/* Baycat - Tab Attention Indicators */
-
-/* Hide the tab attention indicator dots */
-@media -moz-pref("baycat.hideTabAttention") {
-    #tabbrowser-tabs .tab-content:is([attention], [titlechanged]) {
-        background-image: none !important;
-    }
-}

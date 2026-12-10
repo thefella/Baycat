@@ -5,8 +5,5 @@
 
 @import url("baycat/workspaces.css");
 @import url("baycat/side-panel.css");
-@import url("baycat/tab-resources.css");
-@import url("baycat/tab-audio.css");
+@import url("baycat/tabs.css");
 @import url("baycat/findbar.css");
-@import url("baycat/container-tabs.css");
-@import url("baycat/tab-attention-indicators.css");
