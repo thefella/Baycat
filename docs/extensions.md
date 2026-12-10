@@ -1,4 +1,4 @@
-# Recommended Extensions
+# Recommended Extensions 🧩
 
 Useful, privacy-focused add-ons for Firefox-based browsers.
 
@@ -10,7 +10,7 @@ Useful, privacy-focused add-ons for Firefox-based browsers.
 | <img src="https://addons.mozilla.org/user-media/addon_icons/534/534930-64.png?modified=1581849561" width="32"> | **CanvasBlocker**                    | Alters fingerprinting-prone JS APIs (canvas, WebGL, audio) by faking or blocking their readouts. Can help add to Firefox's native fingerprinting protection (Especially if you have ETP and not RFP enabled). <br><br><div align="right">[Add to Firefox](https://addons.mozilla.org/en-GB/firefox/addon/canvasblocker/)</div>                      |
 | <img src="https://addons.mozilla.org/user-media/addon_icons/2613/2613823-64.png?modified=4616e5b4" width="32"> | **Consent-O-Matic**                  | Built by privacy researchers at Aarhus University. Unlike popup-*hiding* tools, it answers GDPR consent forms for you with a reject-all stance, so sites genuinely register your choice. <br><br><div align="right">[Add to Firefox](https://addons.mozilla.org/en-GB/firefox/addon/consent-o-matic/)</div>                                         |
 
-## Password Managers
+## Password Managers 🔒
 
 You really **should** be using some sort of password manager!
 
