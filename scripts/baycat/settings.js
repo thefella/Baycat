@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.6
+// @version        0.5.7
 // ==/UserScript==
 
 (() => {
@@ -387,6 +387,12 @@
         fieldset.setAttribute("headinglevel", "3");
         fieldset.setAttribute("hasheading", "");
 
+        // Static intro description - never overwritten.
+        const intro = doc.createElementNS(HTML_NS, "div");
+        intro.className = "description-deemphasized";
+        intro.textContent = msg("backupIntro");
+        fieldset.appendChild(intro);
+
         // Status line: last backup time, or "never".
         const status = doc.createElementNS(HTML_NS, "div");
         status.id = "baycat-backup-status";
@@ -496,7 +502,7 @@
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
         intro.className = "description-deemphasized";
-        intro.textContent = msg("containersIdle");
+        intro.textContent = msg("containersIntro");
         fieldset.appendChild(intro);
 
         // Native enforcement toggle: the master switch for in-navigation
@@ -729,7 +735,7 @@
 
         const intro = doc.createElementNS(HTML_NS, "div");
         intro.className = "description-deemphasized";
-        intro.textContent = msg("searchEnginesIdle");
+        intro.textContent = msg("searchEnginesIntro");
         fieldset.appendChild(intro);
 
         const status = doc.createElementNS(HTML_NS, "div");

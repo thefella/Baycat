@@ -404,6 +404,52 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.7 — i18n hygiene pass; *Idle→*Intro rename; Backup intro surfaced
+- ORIGIN (owner-driven, three threads converging): (1) the v0.10.0
+  web-panel menu labels were neutral drafts - owner reworded, aligning
+  to native menu-item conventions (title case, lowercase prepositions);
+  (2) the Backup settings card was the ONLY card without intro copy -
+  readers met "Backup" cold and learned the scope only from the button
+  label; (3) the *Intro naming question exposed a lineage wart: the
+  containersIdle/searchEnginesIdle keys were STATUS-LINE vocabulary
+  ("idle" machine state) that had drifted into naming CARD INTRO
+  PROSE - a misnomer inherited at copy time. Owner ruling: "I need
+  things done properly" - rename the family to what it renders, don't
+  continue a bad lineage with one more member.
+- RENAME: containersIdle -> containersIntro, searchEnginesIdle ->
+  searchEnginesIntro, both consumer sites in buildContainersCard/
+  buildSearchEnginesCard updated same pass. Key names follow the
+  family descriptor-first convention (backupStatus*, backupSync*)
+  rather than the settings* structural prefix (settingsSection* name
+  PANE STRUCTURE only - a near-miss: my first proposal
+  "settingsBackupIdle" would have been the first body key dressed as
+  structural, the v0.9.8 duplicate-key drift disease in miniature,
+  owner-caught pre-paste).
+- SURFACED: backupIntro (owner-worded) now renders in the Backup card
+  via the same idiom as its siblings - description-deemphasized div
+  above the status line, never overwritten by action feedback. The
+  card's scope (workspaces + their pinned tabs, file-based) is now
+  stated in prose before the buttons, matching containersIntro/
+  searchEnginesIntro.
+- CASING PASS (owner-applied, broader than the v0.10.0 list): menu
+  items title-cased to native convention - New Workspace, Rename/
+  Delete Current Workspace, Add/Remove Web Panel, Move Up, Move Down,
+  Open in New Tab (the "Open in main browser" draft was withdrawn -
+  native-exact vocabulary, same ruling as link-no-container's "Open
+  Link in New Tab"), Change Icon, Float Panels Over Page, Move Side
+  Panels to the Left/Right. Tooltips deliberately UNTOUCHED (Firefox
+  sentence-cases tooltips; "Go backwards one page" etc. are correct).
+  Ellipses normalized to ASCII alongside.
+- STALE-COPY LESSON (assistant-side, recorded): the en.json edits
+  were made between my reads; I then claimed three value fixes were
+  "remaining" from a three-turn-old read and the owner had to
+  correct me ("you must have a stale copy?"). The changelog's own
+  rule - fresh reads before claiming project state - applies to
+  ANSWERS, not just to writes.
+- En.json carries no @version; settings.js bumped 0.5.6 -> 0.5.7 for
+  the rename edits + Backup wiring. Owner-verified by inspection at
+  paste; restart-verify pending at next browse.
+
 ### v0.5.6 — Add-all progress; stock-duplicates hint (containers card)
 - PROGRESS DISPLAY: the containers run wrapper now AWAITS its handler
   result, and Add-all drives fillAll's new onProgress callback
@@ -1382,7 +1428,11 @@ not a blank slate.
   transient URLs (OAuth bounces, cache-busters) - they asked.
 - i18n: three new keys (sidePanelCopyURL/OpenInMain/UpdateURL,
   neutral drafts); Move up/down REUSED the existing
-  sidePanelMoveUp/Down keys from the workspace menu.
+  sidePanelMoveUp/Down keys from the workspace menu. POST-SHIP REWORD
+  (settings.js v0.5.7 pass): menu labels title-cased to native
+  convention - Move Up, Move Down, and "Open in main browser"
+  withdrawn in favour of native-exact "Open in New Tab"; key names
+  unchanged (presentation-only, the v0.5.5 rename ruling).
 - OWNER-VERIFIED: both moves (post-fix), copy, open-in-main,
   update-URL incl. the greyed-when-current state; bounds greyed
   correctly; Quick Panel and stock buttons menu-free.
