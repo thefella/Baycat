@@ -258,7 +258,9 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon>.toolbarbutton-icon {
     width: 60%;
 }
 
-#baycat-sidepanel-box #contentAreaDownloadsView {
+
+
+#contentAreaDownloadsView {
     transition: padding .15s linear;
 
     #downloadsListBox {
@@ -267,10 +269,11 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon>.toolbarbutton-icon {
 }
 
 @media (max-width: 500px) {
-    #baycat-sidepanel-box #contentAreaDownloadsView {
+    #contentAreaDownloadsView {
         padding: 0 !important;
     }
 }
+
 
 #baycat-sidepanel-box[data-side="start"] {
     border-right: solid 1px var(--chrome-content-separator-color, rgba(0, 0, 0, 0.1));
