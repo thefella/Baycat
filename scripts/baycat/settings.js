@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.7
+// @version        0.5.8
 // ==/UserScript==
 
 (() => {
@@ -38,6 +38,7 @@
     const SWITCH_NAV_PREF = "privacy.containers.switchDuringNavigation.enabled";
     const DYNAMIC_PREF = "baycat.sidePanel.dynamicWebPanel";
     const FINDBAR_PREF = "baycat.findbar.top";
+    const HIDE_ATTENTION_PREF = "baycat.hideTabAttention";
 
     const STOCK_IDS = [
         { id: "bookmarks", labelKey: "stockPanelBookmarks" },
@@ -113,6 +114,14 @@
             def: false,
             labelKey: "findbarTopLabel",
             descKey: "findbarTopDesc"
+        },
+        {
+            section: "appearance",
+            kind: "bool",
+            pref: HIDE_ATTENTION_PREF,
+            def: false,
+            labelKey: "hideTabAttentionLabel",
+            descKey: "hideTabAttentionDesc"
         },
         {
             section: "history",

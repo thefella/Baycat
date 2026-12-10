@@ -404,6 +404,29 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.5.8 — Appearance card: hide tab attention indicators row
+- OWNER CSS GRADUATED (second chrome-CSS surface after baycat.findbar.
+  top): baycat.hideTabAttention (def false) surfaces as an Appearance
+  card checkbox, gating the owner-written stylesheet css/baycat/
+  tab-attention-indicators.css (background-image:none on .tab-content
+  [attention]/[titlechanged] dots). The CSS side was already complete
+  at delivery time - stylesheet written, @import verified present in
+  baycat.css line 12 - so this pass added only the three standard
+  pieces: cfg defaultPref (after the findbar line), the PREFS row
+  (HIDE_ATTENTION_PREF constant + appearance-section entry via the
+  generic buildCheckboxRow), and the i18n pair
+  hideTabAttentionLabel/Desc (neutral drafts, owner rewords).
+- SCOPE NOTE recorded deliberately: the stylesheet hides the VISUAL
+  ATTENTION DOT (title-change / background-load states). It does not
+  touch the sound-playing indicator family - a different pseudo-
+  element set - so muted-tab and audio-icon behaviour is unaffected.
+- Instant-effect via @media -moz-pref() as with findbar: pane flip is
+  live, no restart. Tier doctrine: the cfg defaultPref owns the
+  default; a custom_prefs.js copy still wins per later-lines-wins,
+  so owners testing privately keep precedence until they remove it.
+- Owner-verified live: checkbox toggles the dots on and off
+  immediately.
+
 ### v0.5.7 — i18n hygiene pass; *Idle→*Intro rename; Backup intro surfaced
 - ORIGIN (owner-driven, three threads converging): (1) the v0.10.0
   web-panel menu labels were neutral drafts - owner reworded, aligning

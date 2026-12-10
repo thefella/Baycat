@@ -56,6 +56,8 @@
     "settingsSectionAppearance": "Appearance",
     "findbarTopLabel": "Move Find Bar to top",
     "findbarTopDesc": "Show the Find Bar at the top of the page content instead of the bottom.",
+    "hideTabAttentionLabel": "Hide tab attention indicators",
+    "hideTabAttentionDesc": "Remove the dot shown on tabs when a site changes its title or finishes loading in the background.",
     "blockSigninPromptsLabel": "Block third-party sign-in prompts",
     "blockSigninPromptsDesc": "Stop automatic sign-in prompts such as “Log in with Google”. Clicking a sign-in button yourself still works.",
     "settingsStockPanels": "Built-in panels",
