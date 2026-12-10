@@ -39,7 +39,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 
 Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thefella.com)
 
-> [!TIP] 
+> [!TIP]
 > You can check out a list of my [recommended extensions](/docs/extensions.md) once you have your Baycat installation up and running!
 
 |              |                                                                         |
@@ -253,7 +253,7 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | Installer ran but nothing appeared   | Re-run the install once more; if it persists, capture `bash -x` output.                                                                                                 |
 
 > [!IMPORTANT]
->To see any error messages in the Browser Console, you must change `baycat.debug` to `true` in the `about:config`. Feel free to change it back again once you've diagnosed the problem. 
+>To see any error messages in the Browser Console, you must change `baycat.debug` to `true` in the `about:config`. Feel free to change it back again once you've diagnosed the problem.
 
 
 ## Acknowledgements
@@ -261,3 +261,4 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 - [Mozilla Firefox](https://www.mozilla.org/firefox/) — the browser that makes all of this possible.
 - [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) — the loader this repo installs.
 - [Arkenfox](https://github.com/arkenfox) and [Betterfox](https://github.com/yokoffing/Betterfox) — two great Firefox `user.js` hardening scripts.
+- [Tabler Icons](https://tabler.io/icons) — the fantastic icon set used
