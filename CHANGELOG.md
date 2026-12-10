@@ -1331,6 +1331,62 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.10.0 — Web-panel context menu: reorder, copy URL, open in main, update URL
+- FEATURES (owner-designed the evening prior, built from a spec-only
+  discussion, then fresh-read before coding): the web-panel rail
+  context menu grows from its lone Remove item to the full set -
+  Move up/down, Copy URL, Open in main browser, Update URL - one
+  surface for everything, per the owner's menu-rules-everything
+  ruling (no header-bar furniture). Stock buttons and the Quick
+  Panel carry no context attribute, so the menu remains web-panels-
+  only by construction; every item additionally defends itself.
+- REORDER: option (a) of the design ruling - user-panel block only,
+  stock CSV untouched, baycat.sidePanel.panels array order IS the
+  rail order (confirmed by fresh read). Swap patterned on
+  workspace-manager v0.1.6 moveWorkspaceRelative: menu disables at
+  bounds, API no-ops independently. WRINKLE the read exposed: the
+  Quick Panel's store entry renders at a FIXED first position
+  (v0.9.9), so the movable sequence EXCLUDES DYNAMIC_ID - the swap
+  operates on neighbouring non-dynamic entries, the Quick Panel slot
+  is uncrossable (Move Up greys on the first real web panel).
+  Store writes ride the existing DATA_PREF observer, so the rail
+  re-renders in place - no rebuild code.
+- SWAP BUG (owner-caught in test, the session's FOURTH
+  delivered-code-vs-own-invariant instance): Move Down no-opped
+  while Move Up worked. Double-splice mutation bug - after
+  splice(removed), the second findIndex for the neighbour computed
+  an index shifted by one whenever the neighbour sat AFTER the
+  removed element, i.e. exactly on Move Down (Move Up's neighbour
+  sits before, unaffected). Fix: single-pass index swap capturing
+  both REAL indices before any mutation. Lesson: compute all
+  indices relative to pre-mutation state; splice-then-index is
+  off-by-one for every element after the cut.
+- COPY URL / OPEN IN MAIN: both read liveURLFor() - the LIVE
+  browser's currentURI when hosted (persistCurrentURL lags 500ms
+  behind navigation), the store otherwise - so all three URL items
+  stay consistent even mid-debounce. Open in main uses
+  addTrustedTab with NO container parameter, deliberately per the
+  owner's native-interception ruling: any site-association
+  reopening happens via Firefox's own machinery, so "open out"
+  behaves exactly like opening the URL from the browser - the
+  link-no-container probe (explicit userContextId beats switch-
+  during-navigation) is why NO explicit id is passed. Internal
+  URLs (about:) copy and open fine - panel HOSTING is what the
+  docshell restricts, not opening; the earlier hedge was withdrawn.
+- UPDATE URL (owner idea): pure data write - reads the live URL,
+  persists it to currentURL, navigates NOTHING: the visible panel
+  keeps its state; Home still goes to homeURL (untouched); the next
+  open/reload resumes at the new URL. Designed for the moved-map /
+  session-state case. Disabled when the store is already current -
+  doubling as the "page hasn't changed" signal. Trust-the-user on
+  transient URLs (OAuth bounces, cache-busters) - they asked.
+- i18n: three new keys (sidePanelCopyURL/OpenInMain/UpdateURL,
+  neutral drafts); Move up/down REUSED the existing
+  sidePanelMoveUp/Down keys from the workspace menu.
+- OWNER-VERIFIED: both moves (post-fix), copy, open-in-main,
+  update-URL incl. the greyed-when-current state; bounds greyed
+  correctly; Quick Panel and stock buttons menu-free.
+
 ### v0.9.9 — Quick Panel rail position restored (separator, QP, web panels)
 - OWNER BUG REPORT: newly added web panels rendered ABOVE the Quick
   Panel. Regression mechanics: under v0.9.3 the Quick Panel lived in

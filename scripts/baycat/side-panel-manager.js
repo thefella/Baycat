@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.9.10
+// @version        0.10.0
 // ==/UserScript==
 
 (() => {
@@ -1296,18 +1296,128 @@
         Services.prefs.setBoolPref(FLOAT_PREF, !floatMode());
     });
 
+    // v0.10.0: order among web panels. The Quick Panel's store entry
+    // (DYNAMIC_ID) renders at a fixed first position (v0.9.9), so it is
+    // not part of the movable sequence; the swap operates on
+    // neighbouring NON-dynamic entries only, preserving its slot.
+    const swapPanelPosition = (id, delta) => {
+        const panels = parsePanels();
+        const ids = panels.map(p => p.id).filter(x => x !== DYNAMIC_ID);
+        const idx = ids.indexOf(id);
+        const target = idx + delta;
+        if (idx < 0 || target < 0 || target >= ids.length) return false;
+        // Single-pass index swap, immune to splice-shift: grab both
+        // REAL indices in the store array BEFORE any mutation.
+        const from = panels.findIndex(p => p.id === id);
+        const to = panels.findIndex(p => p.id === ids[target]);
+        [panels[from], panels[to]] = [panels[to], panels[from]];
+        writePanels(panels);
+        return true;
+    };
+
+    // v0.10.0: freshest URL for a panel - the live browser's currentURI
+    // when hosted (persistCurrentURL lags 500ms), the store otherwise.
+    const liveURLFor = id => {
+        const b = browsers.get(id);
+        let spec = null;
+        try { spec = b?.currentURI?.spec; } catch (e) {}
+        if (spec && spec !== "about:blank") return spec;
+        const p = parsePanels().find(x => x.id === id);
+        return p?.currentURL || null;
+    };
+
     const panelMenu = el("menupopup", { id: "baycat-webpanel-context" });
+    const ctxMoveUp = el("menuitem");
+    const ctxMoveDown = el("menuitem");
+    const ctxSep1 = el("menuseparator");
+    const ctxCopyURL = el("menuitem");
+    const ctxOpenMain = el("menuitem");
+    const ctxUpdateURL = el("menuitem");
+    const ctxSep2 = el("menuseparator");
     const ctxRemove = el("menuitem");
+    panelMenu.appendChild(ctxMoveUp);
+    panelMenu.appendChild(ctxMoveDown);
+    panelMenu.appendChild(ctxSep1);
+    panelMenu.appendChild(ctxCopyURL);
+    panelMenu.appendChild(ctxOpenMain);
+    panelMenu.appendChild(ctxUpdateURL);
+    panelMenu.appendChild(ctxSep2);
     panelMenu.appendChild(ctxRemove);
     rail.appendChild(panelMenu);
     panelMenu.addEventListener("popupshowing", () => {
+        // Belt-and-braces: the menu only attaches to web-panel buttons,
+        // but the API defends itself as if it did not.
+        const webOnly = ctxTargetId && ctxTargetId !== DYNAMIC_ID &&
+            !stockById(ctxTargetId);
+        const panels = parsePanels().filter(p => p.id !== DYNAMIC_ID);
+        const pos = panels.findIndex(p => p.id === ctxTargetId);
+
+        ctxMoveUp.setAttribute("label", msg("sidePanelMoveUp"));
+        ctxMoveDown.setAttribute("label", msg("sidePanelMoveDown"));
+        if (webOnly && pos > 0) ctxMoveUp.removeAttribute("disabled");
+        else ctxMoveUp.setAttribute("disabled", "true");
+        if (webOnly && pos >= 0 && pos < panels.length - 1) {
+            ctxMoveDown.removeAttribute("disabled");
+        } else {
+            ctxMoveDown.setAttribute("disabled", "true");
+        }
+
+        const url = webOnly ? liveURLFor(ctxTargetId) : null;
+        ctxCopyURL.setAttribute("label", msg("sidePanelCopyURL"));
+        ctxOpenMain.setAttribute("label", msg("sidePanelOpenInMain"));
+        ctxUpdateURL.setAttribute("label", msg("sidePanelUpdateURL"));
+        for (const item of [ctxCopyURL, ctxOpenMain, ctxUpdateURL]) {
+            if (webOnly && url) item.removeAttribute("disabled");
+            else item.setAttribute("disabled", "true");
+        }
+        if (webOnly && url) {
+            // Nothing to update when the store is already current.
+            const p = parsePanels().find(x => x.id === ctxTargetId);
+            if (p && p.currentURL === url) {
+                ctxUpdateURL.setAttribute("disabled", "true");
+            }
+        }
+
         ctxRemove.setAttribute("label", msg("sidePanelRemoveTitle"));
+        if (webOnly) ctxRemove.removeAttribute("disabled");
+        else ctxRemove.setAttribute("disabled", "true");
     });
     rail.addEventListener("contextmenu", e => {
         const wsBtn = e.target.closest("[data-baycat-ws]");
         ctxWsId = wsBtn ? wsBtn.getAttribute("data-baycat-ws") : null;
         const pBtn = e.target.closest("[data-baycat-panel]");
         ctxTargetId = pBtn ? pBtn.getAttribute("data-baycat-panel") : null;
+    });
+    ctxMoveUp.addEventListener("command", () => {
+        if (!ctxTargetId) return;
+        if (swapPanelPosition(ctxTargetId, -1))
+            log("Panel", ctxTargetId, "moved up.");
+    });
+    ctxMoveDown.addEventListener("command", () => {
+        if (!ctxTargetId) return;
+        if (swapPanelPosition(ctxTargetId, 1))
+            log("Panel", ctxTargetId, "moved down.");
+    });
+    ctxCopyURL.addEventListener("command", () => {
+        const url = liveURLFor(ctxTargetId);
+        if (url) Services.clipboard.copyString(url);
+        log("Copied panel URL:", url);
+    });
+    ctxOpenMain.addEventListener("command", () => {
+        const url = liveURLFor(ctxTargetId);
+        if (url) gBrowser.addTrustedTab(url);
+        log("Opened panel URL in main browser:", url);
+    });
+    ctxUpdateURL.addEventListener("command", () => {
+        const url = liveURLFor(ctxTargetId);
+        if (!url) return;
+        const panels = parsePanels();
+        const p = panels.find(x => x.id === ctxTargetId);
+        if (p && p.currentURL !== url) {
+            p.currentURL = url;
+            writePanels(panels);
+            log("Panel", ctxTargetId, "URL updated ->", url);
+        }
     });
     ctxRemove.addEventListener("command", () => {
         if (!ctxTargetId) return;
