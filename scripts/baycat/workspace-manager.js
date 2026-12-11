@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.13
+// @version        0.1.14
 // ==/UserScript==
 
 (() => {
@@ -115,6 +115,14 @@
                 ssSet(tab, store.defaultID);
             }
         }
+        // Hand selection over before the visibility pass; hideTab
+        // refuses to hide the selected tab.
+        const sel = gBrowser.selectedTab;
+        if (!sel || sel.closing || workspaceOf(sel) !== current) {
+            const succ = mostRecentTabOf(current);
+            if (succ) gBrowser.selectedTab = succ;
+            else openFallbackTab(current);
+        }
         api.updateVisibility();
         log("Attribution restored.");
     };
@@ -219,17 +227,12 @@
         }, 0);
     });
 
-    // Select-follow: a tab selected from another workspace switches the
-    // active workspace - EXCEPT while the keep-alive is armed, when a
-    // foreign selection is exactly the transient we must not chase.
-    // v0.1.13: arming happens at removeTab entry (see the pre-arm
-    // wrapper); this handler only defends. When the defended workspace
-    // has nothing left to select, open a fallback tab there rather than
-    // follow the post-close jump abroad.
-    // NOTE: selection changes made by switchWorkspace/moveTabToWorkspace
-    // fire TabSelect synchronously; the new selection always matches the
-    // already-updated `current`, so this handler no-ops for them.
+    // Select-follow: selecting a tab from another workspace switches the
+    // active workspace - except while the close keep-alive is armed.
+    // Restore-time selections are ignored; restoreAttribution()
+    // reconciles selection after session restore completes.
     window.addEventListener("TabSelect", () => {
+        if (restoring) return;
         const tab = gBrowser.selectedTab;
         if (!tab) return;
         const ws = workspaceOf(tab);

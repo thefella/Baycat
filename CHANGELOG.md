@@ -1177,6 +1177,57 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.1.14 — Restart always landed on Default (restore-time TabSelect chase)
+- OWNER BUG: restarting Firefox always returned to the Default
+  workspace, never the saved active one (baycat.workspaces.active
+  correctly held the real id before quit). Distinct from the v0.1.13
+  close-jump family - a startup bug, not a close bug.
+- ROOT CAUSE: the TabOpen handler is guarded during restore
+  (restoring=true suppresses stamping so restored tabs attribute
+  from their saved SS custom values), but the TabSelect handler had
+  NO such guard. Session restore selects the last-active tab BEFORE
+  restoreAttribution() runs, while restored tabs carry no ATTR yet -
+  and workspaceOf()'s fallback reads any unattributed tab as the
+  DEFAULT workspace. The select-follow chased that:
+  ws(default) !== current -> setCurrent("default"), clobbering the
+  in-memory workspace AND rewriting baycat.workspaces.active =
+  "default" on EVERY restart. Deterministic by construction:
+  restored tabs are momentarily unattributed every boot.
+  restoreAttribution() then attributed the tabs correctly, but
+  updateVisibility filtered on the already-clobbered current -
+  Default workspace, every time.
+- FIX (two coordinated changes): (1) the TabSelect handler gains
+  `if (restoring) return;` - restore-time selections are never
+  chased; restoreAttribution() owns startup reconciliation. (2)
+  restoreAttribution() now hands selection over BEFORE the
+  visibility pass: session restore's own selection may sit in a
+  foreign workspace, and hideTab refuses to hide the selected tab,
+  so the handover must precede hiding (the same sequencing rule
+  switchWorkspace/moveTabToWorkspace already follow - one of the
+  two silently-failing Nova guards carried since v0.1.7's Rationale
+  section). Falls back to openFallbackTab when the restored active
+  workspace has no surviving tabs.
+- SELF-CONSISTENCY: the handover in (2) fires its own TabSelect,
+  but restoring is already false by then and the new selection
+  matches the already-restored current, so the handler no-ops -
+  the same no-double-switch property switchWorkspace relies on.
+- DIAGNOSTIC DETOUR, recorded honestly: the first proposed test
+  (inspect the pref between relaunch and first paint) was unusable
+  for a human and rested on a WRONG assistant claim - that the
+  pref is "only read at boot, never rewritten until you switch."
+  The TabSelect chase IS a startup rewrite, so the pref reads
+  "default" either way and the discriminator would have proven
+  nothing. Reading the code with that claim actually in mind is
+  what exposed the bug instead. Fresh reads beat remembered
+  models, for answers as much as for writes.
+- PROCESS NOTE: the first delivered blocks carried oversized
+  history-narrating comments; redelivered terse per the standing
+  rule - comments are navigators, history lives here (the
+  workspace-ui v0.3.8 precedent, applied to fix blocks too).
+- OWNER-VERIFIED: sit in a non-default workspace, quit, relaunch ->
+  lands on the saved workspace with its tabs visible and the right
+  tab selected.
+
 ### v0.1.13 — Close-emptied-workspace jump fixed (pre-arm at removeTab)
 - OWNER BUG (matches the Floorp-Tweaks v5.3.x family): closing the
   last non-pinned tab of a workspace SWAPPED THE VIEW to another
