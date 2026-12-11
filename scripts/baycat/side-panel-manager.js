@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.0
+// @version        0.11.1
 // ==/UserScript==
 
 (() => {
@@ -1156,12 +1156,14 @@
         btnHome.hidden = isChrome;
         btnUA.hidden = !isUAHost;
 
-        applyWidth(panel);
-        updateTitleFromBrowser(b);
-
+        // Active-panel state first: updateTitleFromBrowser's fallback
+        // resolves the panel via activeId(), which reads this attribute.
         panelBox.hidden = false;
         splitter.hidden = floatMode();
         panelBox.setAttribute("data-active-panel", panel.id);
+
+        applyWidth(panel);
+        updateTitleFromBrowser(b);
 
         // v0.9.4: load whenever the browser's URL differs from the
         // panel's currentURL, not merely when it is blank — a reopen

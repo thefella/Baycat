@@ -1451,6 +1451,36 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.11.1 — Stale header title on panel switch (state-before-read order)
+- OWNER BUG (intermittent): sometimes switching web panels left
+  the header title showing the PREVIOUS panel's label until the
+  new page's own title event arrived.
+- ROOT CAUSE: sequencing inside showPanel(). updateTitleFromBrowser
+  has a fallback for browsers with no contentTitle yet (never
+  opened this session, mid-load, or freshly rebuilt by the
+  container machinery): it resolves the panel via activeId(),
+  which reads panelBox's data-active-panel attribute - but the
+  title sync ran BEFORE showPanel published the new panel id to
+  that attribute. No contentTitle + stale id = the header titled
+  itself with the OLD panel's label. Intermittent by mechanism:
+  a panel whose browser is resident has contentTitle ready and
+  paints correctly; only a not-yet-loaded target falls through
+  to the poisoned fallback. Sixth member of the
+  delivered-code-vs-own-invariant family: the same activeId()
+  seam that powers liveURLFor (v0.10.0) was reading state the
+  enclosing function had not yet written - a read-before-publish
+  bug, this one shipped in original code rather than a delivery,
+  and diagnosed from a fresh read before any fix was proposed.
+- FIX: reorder - panelBox.hidden=false, splitter.hidden, and the
+  data-active-panel write all move BEFORE applyWidth + the title
+  sync, with a terse navigator comment naming the dependency.
+  Nothing downstream wanted the old order: applyWidth reads only
+  the float pref and the panel entry, splitter.hidden only the
+  pref, and every activeId() consumer in the function wants the
+  NEW value, so publishing earlier is strictly safer.
+- OWNER-VERIFIED: panel switch shows the target panel's label
+  immediately, even when the target is not yet loaded.
+
 ### v0.11.0 — Per-panel UA toggle (mobile by default, Vivaldi-inspired icon)
 - FEATURE (owner idea, evolved in design discussion): a header
   button on web panels toggling "request mobile version" /
