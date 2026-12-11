@@ -237,6 +237,20 @@
             '9.84497 7.15635C8.84407 6.15546 8.84407 4.53126 9.84497 ' +
             '3.53037L10.8518 2.52256Z"/></svg>');
 
+    // Card heading icons: reused from Firefox's own panes (in-tree
+    // verified), riding chrome:// URLs so they theme like stock icons.
+    const CARD_ICONS = {
+        sidePanel: "chrome://browser/skin/sidebar-expanded.svg",
+        tabs: "chrome://browser/skin/tabs.svg",
+        privacy: "chrome://browser/skin/preferences/category-privacy-security.svg",
+        appearance: "chrome://global/skin/icons/eye.svg",
+        history: "chrome://browser/skin/history.svg",
+        backup: "chrome://global/skin/icons/reload.svg",
+        containers: "chrome://browser/skin/controlcenter/tracking-protection.svg",
+        containersTransfer: "chrome://browser/skin/controlcenter/tracking-protection.svg",
+        searchEngines: "chrome://browser/skin/preferences/category-search.svg",
+    };
+
     // ---------------- i18n ----------------
 
     // The prefs document has no BaycatI18n: subload i18n.js into its
@@ -410,10 +424,10 @@
         const BWB = getBackupApi(win);
 
         const card = doc.createElementNS(HTML_NS, "moz-card");
+        card.heading = msg("settingsSectionBackup");
+        card.headingLevel = 3;
+        card.iconSrc = CARD_ICONS.backup;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-        fieldset.setAttribute("label", msg("settingsSectionBackup"));
-        fieldset.setAttribute("headinglevel", "3");
-        fieldset.setAttribute("hasheading", "");
 
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
@@ -610,10 +624,10 @@
         const BC = window.BaycatContainers || null;
 
         const card = doc.createElementNS(HTML_NS, "moz-card");
+        card.heading = msg("containersSection");
+        card.headingLevel = 3;
+        card.iconSrc = CARD_ICONS.containers;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-        fieldset.setAttribute("label", msg("containersSection"));
-        fieldset.setAttribute("headinglevel", "3");
-        fieldset.setAttribute("hasheading", "");
 
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
@@ -759,10 +773,10 @@
 
     const buildContainersTransferCard = (doc, win, msg) => {
         const card = doc.createElementNS(HTML_NS, "moz-card");
+        card.heading = msg("containersTransferSection");
+        card.headingLevel = 3;
+        card.iconSrc = CARD_ICONS.containersTransfer;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-        fieldset.setAttribute("label", msg("containersTransferSection"));
-        fieldset.setAttribute("headinglevel", "3");
-        fieldset.setAttribute("hasheading", "");
 
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
@@ -844,10 +858,10 @@
         const BSE = window.BaycatSearchEngines || null;
 
         const card = doc.createElementNS(HTML_NS, "moz-card");
+        card.heading = msg("searchEnginesSection");
+        card.headingLevel = 3;
+        card.iconSrc = CARD_ICONS.searchEngines;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-        fieldset.setAttribute("label", msg("searchEnginesSection"));
-        fieldset.setAttribute("headinglevel", "3");
-        fieldset.setAttribute("hasheading", "");
 
         const intro = doc.createElementNS(HTML_NS, "div");
         intro.className = "description-deemphasized";
@@ -928,10 +942,10 @@
                 if (!items.length) continue;
 
                 const card = doc.createElementNS(HTML_NS, "moz-card");
+                card.heading = msg(group.labelKey);
+                card.headingLevel = 3;
+                card.iconSrc = CARD_ICONS[group.id];
                 const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
-                fieldset.setAttribute("label", msg(group.labelKey));
-                fieldset.setAttribute("headinglevel", "3");
-                fieldset.setAttribute("hasheading", "");
 
                 for (const item of items) {
                     try {

@@ -417,6 +417,51 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.1 — Card heading icons (native moz-card iconSrc, owner-curated map)
+- FEATURE (owner idea, noticed the native cards carry icons): the
+  pane's eight moz-cards gain headings with icons, via moz-card's
+  NATIVE heading machinery - card.heading + card.headingLevel=3 +
+  card.iconSrc - not imitation markup. Structure consequence,
+  deliberate: the heading moves OFF the inner moz-fieldset (its
+  label/headinglevel/hasheading attributes dropped) onto the card
+  itself, matching the native SRD idiom verified in-tree
+  (account-sync.mjs groups carry headingLevel+iconSrc together on
+  the heading owner; moz-card renders <img id="heading-icon">
+  beside the heading only when card.heading is set - a wrinkle
+  that shaped the whole pass: iconSrc alone renders nothing).
+- ICON MAP (owner-curated, every URL tree-verified before
+  delivery - jar.inc.mn mappings and live native consumers,
+  never directory-shape guesses): sidePanel -> sidebar-expanded
+  (owner pick; native browserLayout group uses the same),
+  tabs -> tabs.svg (OWNER CORRECTION, first draft guessed
+  cursor-arrow from the tabs-browsing pane nav button - wrong;
+  the actual tabs glyph is the right semantic), privacy ->
+  category-privacy-security (privacy pane verbatim), appearance
+  -> eye.svg (appearance pane verbatim), history -> history.svg
+  (sync-engines UI reuse), backup -> reload.svg (the native
+  backup group's own choice, verified verbatim in
+  account-sync.mjs - OWNER PICK, replaced the first draft's
+  downloads.svg stretch), containers + containers transfer ->
+  tracking-protection.svg (owner pick; the shield native
+  security surfaces reuse; transfer shares it - assistant
+  judgement call, owner-sanctioned by silence), searchEngines
+  -> category-search (search pane verbatim).
+- PATH LESSON, recorded after the sidePanel icon failed to
+  render: the first draft composed chrome:// URLs by directory
+  shape (inserted an icons/ segment) - files live under
+  shared/icons/ ON DISK but the skin URL is FLAT; only
+  jar.inc.mn or a live consumer reveals the mapping
+  (tabs-browsing.mjs line 686 for sidebar-expanded). A bad img
+  src fails silently, which is why the miss surfaced as "icon
+  isn't showing" rather than an error. Rule: no chrome:// URL
+  enters a delivery without a jar.inc.mn mapping or native
+  consumer citation.
+- DOCUMENT OUTLINE preserved: headingLevel 3 keeps the h3 rank
+  the fieldset labels gave; the stock-panels h4 nesting
+  underneath is untouched.
+- OWNER-VERIFIED: all eight headings render icon + title inside
+  the card per the native SRD idiom.
+
 ### v0.6.0 — Backup card grows the web panels section
 - CARD REBUILD (buildBackupCard): one moz-card, two sections.
   Workspaces section preserves the v0.3.1/v0.3.2 idiom verbatim
@@ -460,10 +505,40 @@ not a blank slate.
   to cover the card's widened scope (workspaces + panels, Quick
   Panel exclusion, restore + sync) - the old copy had gone
   half-true the moment the card grew its second section.
+- CARD HEADING ICONS (post-entry addition, same unreleased 0.6.0):
+  promoted every card's title from the inner moz-fieldset label to the
+  moz-card itself - card.heading + headingLevel=3 + iconSrc, the native
+  SRD group idiom (account-sync.mjs groups carry headingLevel+iconSrc
+  together; moz-card.mjs renders <img id="heading-icon"> beside the
+  heading, but ONLY when card.heading is set - which is why iconSrc
+  alone would have rendered nothing with our fieldset-labelled cards).
+  Fieldsets drop label/headinglevel/hasheading; document outline
+  unchanged (h3 cards, stock-panels h4 nesting intact).
+- ICON MAP, all chrome:// reuses of Firefox's own artwork, tree-verged:
+  Side Panel sidebar-expanded.svg (owner pick; native Tabs & Browsing
+  "browser layout" uses the same), Tabs tabs.svg (OWNER CORRECTION -
+  assistant guessed cursor-arrow.svg from the pane's nav icon; the real
+  tabs glyph is chrome://browser/skin/tabs.svg), Privacy category-
+  privacy-security.svg, Appearance eye.svg (the Appearance pane's own),
+  History history.svg, Backup reload.svg (OWNER IDENTIFICATION - the
+  native backup group in account-sync.mjs uses exactly this, verified
+  verbatim), Containers tracking-protection.svg (owner pick; transfer
+  card shares it - one shield for the pair), Search Engines category-
+  search.svg.
+- URL LESSON, the entry's hard-won core: the assistant's first
+  sidePanel URL invented an "icons/" path segment because the file
+  lives in themes/shared/icons/ on disk - but jar.inc.mn maps it to a
+  FLAT skin URL (chrome://browser/skin/sidebar-expanded.svg). The img
+  failed silently (bad src = no render, no console error at pane
+  scale), diagnosed by searching how native code REFERENCES the asset
+  rather than where the file sits. RULE: never compose chrome:// paths
+  from directory-shape guesses - jar.inc.mn (or a live consumer like
+  tabs-browsing.mjs line 686) is the mapping authority.
 - OWNER-VERIFIED: backup writes the panel set with count
   status; restore replaces the rail via the store observer
   (confirm dialog first); sync checkboxes gate on their own
-  backup's existence; headings render native.
+  backup's existence; headings render native; every card icon
+  renders, native reuses throughout.
 
 ### v0.5.9 — Backup module rename wiring (no behaviour change)
 - getBackupApi reads window.BaycatBackup (was
