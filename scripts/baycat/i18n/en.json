@@ -42,6 +42,7 @@
     "sidePanelUpdateURL": "Update URL",
     "sidePanelRequestMobile": "Request Mobile Version",
     "sidePanelRequestDesktop": "View Desktop Site",
+    "sidePanelClearPanel": "Clear Quick Panel",
     "sidePanelFloatOverPage": "Float Panels Over Page",
     "sendToPanelLabel": "Send to Quick Panel",
     "dynamicPanelTitle": "Quick Panel",

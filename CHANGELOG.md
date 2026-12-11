@@ -1690,6 +1690,77 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.11.2 — Placeholder refresh fix; Clear Quick Panel header button
+- RELOAD BUG (owner-reported): Refresh on the blank Quick Panel
+  placeholder produced a blank panel; close-and-reopen repainted the
+  text. Diagnosis: doNav("reload") calls b.reload() on the
+  placeholder's chrome-type frame, and the reloaded quick-panel.html
+  document does not complete its text paint — consistent with the
+  v0.9.7 finding that chrome-type loads do not reliably emit the
+  STATE_STOP the write path leans on. The exact stalled stage is
+  THEORY (writer's `el && !el.textContent` guard passing silently on
+  the fresh document is the read); the fix works regardless of stage
+  because it avoids the reload: doNav's reload leg re-shows via
+  showDynamicPanel() when the active browser carries
+  data-baycat-placeholder, which re-runs writePlaceholderText — the
+  path the owner's own close/reopen test already proved correct.
+- FEATURE: a Clear Quick Panel header button (baycat-nav-clear)
+  between Home and Close. Handler: removeWebPanel(DYNAMIC_ID) behind
+  a dynamicEntry() guard (self-heals if another window already swept
+  it), then showDynamicPanel() unconditionally — the placeholder
+  returns without a restart. The suite's own
+  baycat.sidePanel.dynamicWebPanel pref observer rebuilds the rail
+  when the store write lands.
+- VISIBILITY: shown ONLY when real Quick Panel content is on screen
+  (syncClearButton, wired into updatePanelChecks — the funnel
+  showPanel/hidePanel/every pref observer already call). A Clear with
+  nothing to clear is a lie in the UI. State audit per the v0.11.0
+  per-state rule: boot hidden, placeholder open hidden, content open
+  visible, any other panel or closed hidden, pref-off hidden,
+  Clear-click → placeholder → hidden. No new pref, no CSS.
+- ICON: chrome://browser/skin/forget.svg — Firefox's own Forget
+  glyph, tree-verified in jar.inc.mn (flat skin URL, no icons/
+  segment) and read before shipping: paints purely via
+  context-fill/fill-opacity, matching what the header-button CSS
+  grants (the v0.11.0 stroke lesson checked, not assumed). No broom
+  glyph exists in the tree; Forget's reset-clock semantic was judged
+  right for "clear this slot".
+- i18n: one key, sidePanelClearPanel ("Clear Quick Panel", neutral
+  draft, owner-approved at paste). No cfg, no README impact.
+- THE MIRROR RULE (the entry's core lesson): the first audit walk of
+  the Clear click path exposed a hole in the v0.9.6 doctrine —
+  v0.9.6 guarantees the placeholder browser is destroyed before real
+  web content loads, but nothing guaranteed the reverse. With the
+  dynamic entry removed, getBrowserFor found the existing
+  type="content" browser still in the map, its container-reuse check
+  passed (both contexts 0), and loadInto set src to
+  quick-panel.html on a REMOTE frame — a chrome:// page cannot serve
+  there (the v0.7.2 docshell lesson); the panel would have gone
+  blank, the exact state Clear exists to cure. Hidden until now
+  because nothing ever deleted the dynamic entry while content
+  showed, and the container-associated case accidentally worked
+  (mismatch forced a rebuild). Fix: the mirror branch in
+  getBrowserFor — panel.placeholder && !placeholderBorn destroys the
+  web frame so a chrome frame is born, v0.9.6's trio verbatim,
+  distinct log line. Also closes the latent twin on the backup-
+  restore path (a restore sweeping the dynamic entry while its panel
+  is open carried the same hazard). DELIVERY HONESTY: the v0.11.2
+  button delivery passed its own audit with this hole in it; the
+  owner's paste review request is what surfaced it. First-real-use
+  paths of new features get a full click-path walk, not just the
+  happy path.
+- PASTE DEFECT (owner's review caught it, second audit missed it):
+  the first Block 4 paste carried a stray leading "c" before
+  "const updatePanelChecks" — a SyntaxError that would have killed
+  the entire module at load, the v0.2.11 family once again. Owner's
+  check-my-code request found it pre-restart. The mechanical gate's
+  necessity is re-proven by repetition; byte-verification against
+  the fresh read before any "delivery is clean" claim, every time.
+- OWNER-VERIFIED: Clear removes the sent page and returns the
+  placeholder (button vanishes, text present); Refresh on the
+  placeholder repaints instead of blanking; states audited above
+  hold in live use.
+
 ### v0.11.1 — Stale header title on panel switch (state-before-read order)
 - OWNER BUG (intermittent): sometimes switching web panels left
   the header title showing the PREVIOUS panel's label until the

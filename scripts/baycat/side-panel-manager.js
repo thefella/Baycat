@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.1
+// @version        0.11.2
 // ==/UserScript==
 
 (() => {
@@ -40,6 +40,7 @@
     const DYNAMIC_ID = "dynamic";
     const DYNAMIC_ICON = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
     const DYNAMIC_PLACEHOLDER_BASE = "chrome://userscripts/content/baycat/panels/quick-panel.html";
+    const CLEAR_ICON = "chrome://browser/skin/forget.svg";
 
     const ID_RE = /^[a-z0-9-]{1,32}$/;
     const DEFAULT_WIDTH = 340;
@@ -521,6 +522,13 @@
         loadInto(activeBrowser, panel, panel.homeURL);
         log("Home:", panel.homeURL);
     });
+    const btnClear = navButton("baycat-nav-clear", () => {
+        if (dynamicEntry()) api.removeWebPanel(DYNAMIC_ID);
+        showDynamicPanel();
+        log("Quick Panel cleared.");
+    });
+    btnClear.setAttribute("image", CLEAR_ICON);
+    btnClear.setAttribute("hidden", "true");
     const btnUA = navButton("baycat-nav-ua", () => {
         const id = activeId();
         if (!id || stockById(id) || id === DYNAMIC_ID) return;
@@ -572,8 +580,17 @@
                 log("goBack ok."); return; }
             if (what === "forward" && b.canGoForward) { b.goForward();
                 log("goForward ok."); return; }
-            if (what === "reload") { b.reload();
-                log("reload ok."); return; }
+            if (what === "reload") {
+                // Placeholder frames repaint nothing on reload; re-show
+                // instead, which re-runs the placeholder writer.
+                if (b.getAttribute("data-baycat-placeholder") === "true") {
+                    showDynamicPanel();
+                    return;
+                }
+                b.reload();
+                log("reload ok.");
+                return;
+            }
             const bc = b.browsingContext;
             if (what === "back" && bc && bc.canGoBack) { bc.goBack();
                 log("bc goBack ok."); return; }
@@ -1060,6 +1077,13 @@
                 browsers.delete(panel.id);
                 if (activeBrowser === existing) activeBrowser = null;
                 log("panel", panel.id, ": placeholder rebuilt for web content");
+            } else if (panel.placeholder && !placeholderBorn) {
+                // v0.11.2: the mirror rule — a web frame must never serve
+                // the placeholder; destroy it so a chrome frame is born.
+                try { existing.remove(); } catch (e) {}
+                browsers.delete(panel.id);
+                if (activeBrowser === existing) activeBrowser = null;
+                log("panel", panel.id, ": web frame rebuilt for placeholder");
             } else if (haveId === wantId) {
                 return existing;
             } else {
@@ -1215,12 +1239,24 @@
         showPanel(dynamicBlank(entry) ? placeholderPanel() : entry);
     };
 
+    const syncClearButton = () => {
+        const b = browsers.get(DYNAMIC_ID);
+        const contentShowing =
+            dynamicEnabled() &&
+            activeId() === DYNAMIC_ID &&
+            !!b &&
+            b.getAttribute("data-baycat-placeholder") !== "true";
+        if (contentShowing) btnClear.removeAttribute("hidden");
+        else btnClear.setAttribute("hidden", "true");
+    };
+
     const updatePanelChecks = () => {
         const id = activeId();
         for (const btn of panelSection.querySelectorAll("[data-baycat-panel]")) {
             btn.setAttribute("checked",
                 btn.getAttribute("data-baycat-panel") === id ? "true" : "false");
         }
+        syncClearButton();
     };
 
     // ---------------- middle section: stock + web panels ----------------
@@ -1780,6 +1816,7 @@
         btnReload.setAttribute("tooltiptext", msg("sidePanelReload"));
         btnHome.setAttribute("tooltiptext", msg("sidePanelHome"));
         btnClose.setAttribute("tooltiptext", msg("sidePanelClose"));
+        btnClear.setAttribute("tooltiptext", msg("sidePanelClearPanel"));
 
         refreshDim();
 
