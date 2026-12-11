@@ -90,10 +90,10 @@ Baycat/
 │   └── baycat/
 │       ├── backup.js              # Backup select Baycat settings
 │       ├── containers.js          # Import the containers and URLs
-│       ├── dynamic-web-panel.js   # Add a quick panel to the side panels
 │       ├── history-expiry.js      # Auto-delete history
 │       ├── i18n.js                # Internationalisation
 │       ├── icon-pack.js           # Display icons for workspaces
+│       ├── quick-panel.js         # Add a quick panel to the side panels
 │       ├── search-engines.js      # Add privacy-focused search engines
 │       ├── settings.js            # Settings pane in preferences
 │       ├── side-panel-manager.js  # Side panel organisation
@@ -232,7 +232,7 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.sidePanel.float*                               | false                              | Float side panels over the page        |
 | *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)          |
 | *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings          |
-| *baycat.sidePanel.dynamicWebPanel*                     | true                               | Show Quick Panel                       |
+| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                       |
 | *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                 |
 | *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)  |
 | *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts       |

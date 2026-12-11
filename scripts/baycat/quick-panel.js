@@ -1,22 +1,22 @@
 // ==UserScript==
-// @name           Baycat Dynamic Web Panel (Quick Panel)
+// @name           Baycat Quick Panel (Dynamic Web Panel)
 // @description    Urlbar page action plus tab and page context-menu items
 //                 that send the current page to the reserved "dynamic"
 //                 side panel slot, replacing whatever it shows. Requires
 //                 side-panel-manager v0.9.3+. Gated by
-//                 baycat.sidePanel.dynamicWebPanel. See CHANGELOG.md.
+//                 baycat.sidePanel.quickPanel. See CHANGELOG.md.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.4
+// @version        0.1.5
 // ==/UserScript==
 
 (() => {
     "use strict";
-    if (window.__baycatDynamicWebPanel) return;
-    window.__baycatDynamicWebPanel = true;
+    if (window.__baycatQuickPanel) return;
+    window.__baycatQuickPanel = true;
 
-    const TAG = "[Baycat][DynamicPanel]";
+    const TAG = "[Baycat][QuickPanel]";
     const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
     const msg = key => {
@@ -27,7 +27,7 @@
         return out;
     };
 
-    const PREF = "baycat.sidePanel.dynamicWebPanel";
+    const PREF = "baycat.sidePanel.quickPanel";
     const ACTION_ID = "baycat-send-to-panel";
     const ICON_URL = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
 

@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.2
+// @version        0.11.3
 // ==/UserScript==
 
 (() => {
@@ -36,7 +36,7 @@
     const WS_ACTIVE_PREF = "baycat.workspaces.active";
     const FLOAT_PREF = "baycat.sidePanel.float";
     const FWIDTH_PREF = "baycat.sidePanel.floatWidth";
-    const DYN_PREF = "baycat.sidePanel.dynamicWebPanel";
+    const DYN_PREF = "baycat.sidePanel.quickPanel";
     const DYNAMIC_ID = "dynamic";
     const DYNAMIC_ICON = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
     const DYNAMIC_PLACEHOLDER_BASE = "chrome://userscripts/content/baycat/panels/quick-panel.html";

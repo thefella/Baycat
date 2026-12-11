@@ -12,6 +12,15 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.14 — Slot 15 renamed: dynamic-web-panel.js -> quick-panel.js
+- Coordinated rename (quick-panel.js v0.1.5): one LOAD_ORDER edit,
+  comment text retained, plus the pre-existing "side-panel-manger"
+  typo in the slot 15 comment fixed while the line was touched.
+- Deployment riders applied per the v0.9.7 lesson: check-in ->
+  installer re-run -> full restart; the old filename in the deployed
+  profile goes inert automatically once unlisted from LOAD_ORDER
+  (the wholesale-refresh design doing its job).
+
 ### v0.2.13 — Slot 11 renamed: workspace-backup.js -> backup.js
 - Coordinated rename (backup.js v0.2.0, settings.js v0.5.9): the
   backup module's mission widened toward a unified backup story
@@ -416,6 +425,23 @@ not a blank slate.
 ---
 
 ## settings.js (Baycat Settings Pane)
+
+### v0.6.2 — Sentinel keys renamed with the pref (quickPanelLabel/Desc)
+- Coordinated with the pref rename (quick-panel.js v0.1.5):
+  DYNAMIC_PREF now reads baycat.sidePanel.quickPanel, and the two
+  sentinel keys moved from sidePanelDynamicLabel/Desc to
+  quickPanelLabel/Desc - derived from the pref they sentinel per
+  the "do things properly" ruling. Values untouched (owner wording);
+  the sentinel relationship is intact, only the names moved.
+- Rationale for renaming the keys at all: the old names carried the
+  "dynamic" misnomer for presentation strings whose pref had been
+  renamed out from under them; leaving them would have re-created
+  the exact drift the sentinel exists to make visible. Correction
+  on the record: these keys were earlier misdescribed as "orphaned"
+  - they are sentinels, and their string-name-only consumption is
+  what made the coordinated rename safe.
+- Bump 0.6.1 -> 0.6.2; shares the unreleased session's check-in
+  with side-panel-manager 0.11.3.
 
 ### v0.6.1 — Card heading icons (native moz-card iconSrc, owner-curated map)
 - FEATURE (owner idea, noticed the native cards carry icons): the
@@ -1690,6 +1716,20 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.11.3 — Pref renamed to baycat.sidePanel.quickPanel
+- One-line DYN_PREF rename (quick-panel.js v0.1.5's pref-rename
+  escalation): baycat.sidePanel.dynamicWebPanel ->
+  baycat.sidePanel.quickPanel. All observers, the
+  onDynamicPrefChange handler, and the rail build gate follow the
+  constant automatically - the const was the single point of truth,
+  which is exactly why the rename stayed a one-liner here.
+- Migration consequence recorded in the quick-panel.js v0.1.5
+  entry: old-name user values go inert; re-toggle once if the panel
+  was switched off.
+- Bump 0.11.2 -> 0.11.3 for the behaviour change (the manager now
+  reads the new pref); the same unreleased session also carries
+  v0.11.2, so both entries describe one check-in.
+
 ### v0.11.2 — Placeholder refresh fix; Clear Quick Panel header button
 - RELOAD BUG (owner-reported): Refresh on the blank Quick Panel
   placeholder produced a blank panel; close-and-reopen repainted the
@@ -2370,7 +2410,48 @@ not a blank slate.
 
 ---
 
-## dynamic-web-panel.js (Baycat Quick Panel Entrypoints)
+## quick-panel.js (Baycat Quick Panel Entrypoints)
+
+### v0.1.5 — Renamed to quick-panel.js; pref renamed to baycat.sidePanel.quickPanel
+- RENAME (owner-directed, "do things properly"): dynamic-web-panel.js
+  -> quick-panel.js, completing the filename-to-branding congruence
+  with panels/quick-panel.html and the Quick Panel slot it feeds.
+  Census before delivery: 4 code touchpoints (git mv, @name, log tag
+  [Baycat][QuickPanel], loader slot 15) + README tree line; the
+  global guard renamed to __baycatQuickPanel (in-file only, no
+  external reader - grep-verified). Loader bumped 0.2.14 for the
+  slot line and fixed the pre-existing "side-panel-manger" comment
+  typo. Version bump modest (0.1.4 -> 0.1.5): no mission widening,
+  unlike the backup.js jump to 0.2.0.
+- WHAT DID NOT MOVE (the v0.5.5 presentation-only ruling holds):
+  DYNAMIC_ID, sendToDynamicPanel, the "dynamic" store id. The
+  rename buys filename congruence, not identifier churn; the store
+  id is data, not presentation.
+- PREF RENAMED TOO (owner escalation after the file rename):
+  baycat.sidePanel.dynamicWebPanel -> baycat.sidePanel.quickPanel,
+  across all four code consumers (this module's PREF, the manager's
+  DYN_PREF at 0.11.3, settings' DYNAMIC_PREF at 0.6.2, the cfg
+  defaultPref) plus the README pref row. Changelog history keeps
+  the old name - renames do not rewrite the past.
+- MIGRATION CONSEQUENCE (stated, not slipped): a user value under
+  the OLD pref name goes inert; the new pref reads from cfg's
+  default (true). Anyone with the panel toggled off re-toggles once;
+  the stale old-name value lingers harmlessly in prefs.js until
+  reset in about:config. A one-shot migration shim was considered
+  and rejected - permanent code for a bool flip.
+- i18n SENTINEL KEYS renamed with the pref (settings.js v0.6.2):
+  sidePanelDynamicLabel/Desc -> quickPanelLabel/Desc - derived from
+  the PREF they sentinel, killing the misnomer at the root; values
+  untouched (owner wording). Correction recorded honestly: these
+  were earlier described as "orphaned keys" - wrong; they are
+  sentinel keys whose only consumer referenced them by string name,
+  which is exactly what made a coordinated rename safe.
+- Deployment: check-in -> installer re-run -> full restart (the
+  subscript-cache wrinkle: a reload can keep serving the old
+  chrome:// path). Old dynamic-web-panel.js in the deployed profile
+  goes inert automatically once unlisted from LOAD_ORDER.
+- OWNER-VERIFIED: loads under the new name, checkbox <-> rail/page-
+  action toggle live both directions, all send surfaces functional.
 
 ### v0.1.4 — Page context-menu item (beside Send Page to Device)
 - FEATURE (owner request, "next to Send to Device"): a third

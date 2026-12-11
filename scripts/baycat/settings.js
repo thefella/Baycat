@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.0
+// @version        0.6.2
 // ==/UserScript==
 
 (() => {
@@ -36,7 +36,7 @@
     const TABRES_PREF = "baycat.tabResources.enabled";
     const HISTORY_PREF = "baycat.history.retention";
     const SWITCH_NAV_PREF = "privacy.containers.switchDuringNavigation.enabled";
-    const DYNAMIC_PREF = "baycat.sidePanel.dynamicWebPanel";
+    const DYNAMIC_PREF = "baycat.sidePanel.quickPanel";
     const FINDBAR_PREF = "baycat.findbar.top";
     const HIDE_ATTENTION_PREF = "baycat.hideTabAttention";
 
@@ -88,8 +88,8 @@
             kind: "bool",
             pref: DYNAMIC_PREF,
             def: true,
-            labelKey: "sidePanelDynamicLabel",
-            descKey: "sidePanelDynamicDesc"
+            labelKey: "quickPanelLabel",
+            descKey: "quickPanelDesc"
         },
         {
             section: "tabs",
