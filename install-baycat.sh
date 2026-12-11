@@ -208,6 +208,17 @@ case "$PLATFORM" in
 esac
 PROFILES_INI="$DATA_DIR/profiles.ini"
 
+# macOS TCC probe: recent macOS requires Full Disk Access for terminal
+# reads of ~/Library/Application Support. A denied read must be
+# reported as its own condition, never as "no profiles found".
+INI_DENIED=0
+if [[ "$PLATFORM" == "macos" ]]; then
+    probe_err="$(head -c 1 "$PROFILES_INI" 2>&1 || true)"
+    case "$probe_err" in
+        *"Operation not permitted"*|*"Permission denied"*) INI_DENIED=1 ;;
+    esac
+fi
+
 # ---------------------------------------------- friendly profile names -----
 # Best-effort display names: modern Firefox (selectable profiles) keeps
 # them in a per-group sqlite db under "Profile Groups/"; legacy Profile
@@ -271,6 +282,23 @@ pick_profile() {
             exit 1
         fi
         return
+    fi
+
+    # Denied read: report the macOS privacy gate directly instead of
+    # running discovery that can only fail with misleading noise.
+    if (( INI_DENIED )); then
+        echo "ERROR: Firefox profiles could not be read - macOS blocked access"
+        echo "  (\"Operation not permitted\"). This is macOS privacy protection,"
+        echo "  not a missing profile."
+        echo ""
+        echo "Fix: System Settings -> Privacy & Security -> Full Disk Access,"
+        echo "  enable it for the terminal app you are running this from, then"
+        echo "  fully quit and reopen that terminal (or log out and back in),"
+        echo "  and re-run the installer."
+        echo ""
+        echo "An explicit profile path may still work without the grant:"
+        echo "  $0 \"$APP_RES_DIR\" \"/path/to/profile\""
+        exit 1
     fi
 
     # Enumeration priority: the modern selectable-profiles store is
