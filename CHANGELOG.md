@@ -1451,6 +1451,166 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.11.0 — Per-panel UA toggle (mobile by default, Vivaldi-inspired icon)
+- FEATURE (owner idea, evolved in design discussion): a header
+  button on web panels toggling "request mobile version" /
+  "request desktop site". Motivation: sites with weak responsive
+  design that change layout on mobile detection. Stock panels and
+  the Quick Panel are exempt (hidden button + independent click
+  guard + setUA's own DYNAMIC_ID refusal - three layers, the
+  exemption ruling honoured in visibility AND action).
+- SEAM RESEARCH (tree, then live): two candidate fields exist on
+  BrowsingContext - userAgentOverride (header-only; navigator
+  reports the browser's real values) and customUserAgent (feeds
+  BOTH the HTTP User-Agent header via HttpBaseChannel AND
+  navigator.userAgent via Navigator - the full seam, unlike
+  Chromium's header-level mechanism). RDM's actor chain bottoms
+  out at browsingContext.customUserAgent with "" as the reset
+  value - the design Baycat rides.
+- PROBE TRAIL (owner-run, Browser Console + page Web Console,
+  numbered log lines): P1 live UA + seam presence (real string:
+  Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0)
+  Gecko/20100101 Firefox/162.0; customUserAgent present, ""
+  out of the box); P2 version-token extraction ("162.0") +
+  derived mobile string composed cleanly; P3 apply + survive
+  reload (navigator.userAgent reported the Android string
+  verbatim; the reload's "dozens of errors" were bystander noise
+  - extension conduit teardown + page/extension scripts reacting,
+  plus Browser Console "Show Content Messages" amplification -
+  never diagnosed as seam failures); P5 honesty census
+  (platform/oscpu/maxTouchPoints stay DESKTOP: MacIntel, 0 touch
+  points - recorded as the feature's known boundary, sites
+  branching on pointer:coarse still serve desktop); P4 reset
+  ("" is a true revert, not a sticky custom value; original
+  Macintosh string restored). Console mishaps on the way,
+  recorded: gBrowser pasted into the Web Console (chrome vs
+  content contexts - Browser Console's dropdown must point at
+  the parent process), example.com flagged as a poor visual
+  verdict target (serves the same design regardless of UA).
+- UA DERIVATION (owner-refined design): never hardcode - read
+  the LIVE desktop UA once at boot via nsIHttpProtocolHandler,
+  extract the Firefox/X version token, interpolate into the
+  Android template "Mozilla/5.0 (Android 16; Mobile; rv:X)
+  Gecko/X Firefox/X". Self-bumps with every Firefox update
+  (162 -> 163 -> ...), the same never-lie motivation as the
+  {{limit}} interpolation. Android chosen deliberately: Fenix
+  is the only genuine Gecko mobile Firefox (FxiOS is a WebKit
+  shell by Apple mandate - claiming it would misrepresent the
+  engine); Firefox-family UAs keep -moz- stylesheet/codec
+  special-casing on our side; Firefox implements no UA-CH
+  Client Hints, so the classic UA string IS the entire
+  negotiation surface and customUserAgent covers everything a
+  site can see.
+- STORE (owner-designed, lazy-write): missing field = mobile;
+  "desktop: true" is the only stored state (opt-in for the
+  non-default mode, so the common case never needs storing).
+  Click writes true/false; upgrade day silently flips existing
+  panels to mobile on next open - accepted trade (matches the
+  feature premise and Vivaldi's precedent; one click to flip
+  back per panel, remembered thereafter). Store-version
+  tracking of pre-feature panels considered and VETOED by
+  owner ("ugly as you say").
+- APPLICATION TIMING: construction-time application is a no-op
+  (a remote browser's BC is not born until its first load
+  starts - the v0.8.4 datum), so applyUA retries every 250ms
+  (max 40) until the BC exists, then setUA applies and reloads
+  if real content was already loading under the wrong UA.
+  Applied at every open (idempotent) so rebuilds, restarts and
+  the BC recreation path all keep the mode. ACCEPTED COST:
+  one double-load flicker on a mobile panel's FIRST open after
+  a restart (desktop-headed load starts, retry catches the
+  newborn BC, one corrective reload) - first-open only, never
+  after; desktop-mode panels never double-load ("" is already
+  the native state).
+- ICON (owner-edited Tabler "devices" glyph, ua-switcher.svg):
+  two glyphs in one SVG - phone on context-fill, monitor on
+  context-stroke (two paints, one file, both settable per
+  state from CSS; classes stay inert for readability). Owner
+  caught that CSS cannot reach classes inside a background-
+  image SVG - context paints are the only seam (the settings
+  wrench lesson, second application). Stroke-weight raised 2 ->
+  3 to match Photon's visual weight at the 16px header size
+  (Tabler's 2-unit strokes render hairline-thin when two
+  nested devices share the glyph; house convention is 2, this
+  glyph's density justified the deviation - recorded per the
+  "convention serves legibility" reasoning).
+- PLACEMENT: between Home and Close in the header (owner
+  ruling over Vivaldi's next-to-back-arrow: the UA toggle is a
+  MODE control, not navigation - it belongs on the action side).
+  Tooltip names the ACTION (native convention): owner-worded
+  "View Desktop Site" / "Request Mobile Version" (keys
+  sidePanelRequestDesktop/Mobile; assistant drafts reworded at
+  paste, the v0.5.7 title-case lineage).
+- COLOUR SCHEME: active device lit with the theme accent,
+  inactive dimmed - via -moz-context-properties: fill, stroke
+  on the button (the base header rule grants fill/fill-opacity
+  only; our rule extends the list). TOKEN SAGA, recorded
+  honestly: first delivery used --toolbar-field-focus-border-
+  color (exists but is a NEUTRAL focus-ring tone on default
+  themes - accent-vs-dim read as shade-on-shade, hard to
+  distinguish at a glance; owner-reported). Second delivery
+  broke the colour MAPPING while fixing the token: the mobile
+  block set both fill AND stroke to the accent, lighting BOTH
+  glyphs, while its own prose described lighting one - the
+  owner caught it by eye in seconds (WEB DEVELOPER LUCK NOTE:
+  owner's words). Third block corrected both: accent hue via
+  --toolbarbutton-icon-fill-attention (verified in-tree: the
+  design-system maps it to --color-accent-primary in light and
+  dark, native CSS paints icons with it in both directions),
+  dim stays 55% currentColor; the lit glyph is now hue-
+  contrasted against the dimmed one, the accessibility win.
+  RULE adopted from the saga: delivered CSS needs PER-STATE
+  visual verification - enumerate every attribute-value
+  combination and confirm what each glyph receives - not
+  "each block is well-formed".
+- DELIVERY SAGA (the worst in the suite's history, recorded
+  in full per the honest-ledger convention): the first block
+  delivery carried FOUR defects past its own audit - (1)
+  normalise() stripped the desktop field (every parsePanels
+  read would silently drop it - the feature would have
+  persisted per-session and forgotten on every restart; the
+  v0.8.6 parsePanels/allPanels lesson, violated by the man who
+  recorded it), (2) Quick Panel showed the button (kind "web"
+  when carrying real content, so the isChrome hide missed;
+  exemption honoured in the guard, violated in visibility),
+  (3) desktop glyph invisible (the base header-button CSS
+  grants fill/fill-opacity context properties only - no
+  stroke - so the monitor's context-stroke paint resolved to
+  nothing; icon and context-properties must change together,
+  only one half was changed), (4) construction-time applyUA
+  no-oped (the v0.8.4 BC-not-born datum, ignored at delivery).
+  A fifth defect surfaced in testing: the click path updated
+  the store and the live BC but never syncUAButton - state
+  changed, button never repainted, tooltip never flipped
+  (state-sync-after-action, an old friend; fix: setPanelUA
+  calls syncUAButton). Then the ledger-confusion turn: the
+  owner asked what state the file was in and the answer came
+  back as a KEEP-TRACK-OF-WHAT-YOU-PASTED ledger instead of
+  reading the file - correct and sharply invoked ("YOU CAN
+  READ IT AS WELL"); fresh reads of every file follow every
+  delivery state question from now on. Final delivery came
+  as byte-anchored REPLACE-THIS/WITH-THIS pairs verified
+  against the disk state before shipping, per the v0.2.11
+  failure-family protocol. Owner then audited the on-disk
+  result (all nine pairs verified live, second paste clean).
+- ICON DEPLOYMENT NOTE: ua-switcher.svg initially failed to
+  render (icon not showing) - the repo file was correct from
+  the first delivery; the deployed copy in the profile lagged.
+  Same family as the v0.9.7 panels/ deployment gap: suite
+  FILE deliveries (as opposed to script edits) depend on the
+  check-in + installer cycle reaching the profile.
+- RELATED VERIFICATION, recorded for future icon work: an
+  exhaustive tree search confirmed exactly ONE home.svg in
+  mozilla-central (browser/themes/shared/icons/home.svg -
+  the file our #baycat-nav-home rule references); a recalled
+  "second home glyph" did not survive the search and the
+  speculative claim was killed mid-delivery rather than
+  shipped.
+- OWNER-VERIFIED: toggle flips UA + colours + tooltip + reload
+  on click; mode survives restart; stock panels and Quick
+  Panel show no button; double-load flicker present only on
+  first open of a mobile panel after restart, as designed.
+
 ### v0.10.0 — Web-panel context menu: reorder, copy URL, open in main, update URL
 - FEATURES (owner-designed the evening prior, built from a spec-only
   discussion, then fresh-read before coding): the web-panel rail

@@ -126,7 +126,8 @@ toolbarbutton.baycat-header-button>.toolbarbutton-icon {
 toolbarbutton.baycat-header-button>.toolbarbutton-icon {
     width: var(--baycat-header-button-size) !important;
     height: var(--baycat-header-button-size) !important;
-    padding: var(--baycat-header-icon-pad) !important;
+    /* padding: var(--baycat-header-icon-pad) !important; */
+    padding: calc(var(--baycat-header-icon-pad) / 1.15) !important;
 }
 
 toolbarbutton.baycat-rail-button:not([disabled]):hover>.toolbarbutton-icon,
@@ -226,6 +227,30 @@ toolbarbutton.baycat-header-button {
 #baycat-nav-close {
     list-style-image: url("chrome://global/skin/icons/close.svg");
 }
+
+#baycat-nav-ua {
+    list-style-image: url("chrome://userChrome/content/baycat/icons/ua-switcher.svg");
+}
+
+/* Two paints: fill = phone glyph, stroke = monitor glyph. The base
+   header rule only grants fill/fill-opacity, so extend the list. */
+#baycat-nav-ua,
+#baycat-nav-ua>.toolbarbutton-icon {
+    -moz-context-properties: fill, stroke;
+}
+
+/* Active device lit with the theme accent (native attention paint,
+   as for the bookmarked star); inactive one dimmed. */
+#baycat-nav-ua[data-ua="mobile"] {
+    fill: var(--toolbarbutton-icon-fill-attention, currentColor);
+    stroke: color-mix(in srgb, currentColor 36%, transparent);
+}
+
+#baycat-nav-ua[data-ua="desktop"] {
+    fill: color-mix(in srgb, currentColor 36%, transparent);
+    stroke: var(--toolbarbutton-icon-fill-attention, currentColor);
+}
+
 
 /* ---- workspace icon picker (a PANEL, not menupopup) ---- */
 panel#baycat-ws-picker {

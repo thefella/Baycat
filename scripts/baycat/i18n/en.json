@@ -40,6 +40,8 @@
     "sidePanelCopyURL": "Copy URL",
     "sidePanelOpenInMain": "Open in New Tab",
     "sidePanelUpdateURL": "Update URL",
+    "sidePanelRequestMobile": "Request Mobile Version",
+    "sidePanelRequestDesktop": "View Desktop Site",
     "sidePanelFloatOverPage": "Float Panels Over Page",
     "sendToPanelLabel": "Send to Quick Panel",
     "dynamicPanelTitle": "Quick Panel",

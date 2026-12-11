@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.10.0
+// @version        0.11.0
 // ==/UserScript==
 
 (() => {
@@ -50,6 +50,8 @@
     const SHIM_RETRIES = 30; // ~30s of 1s-interval retries
     const SHIM_RETRY_MS = 1000;
     const MAX_WEBPANELS = 10;
+    const UA_MOBILE = "mobile";
+    const UA_DESKTOP = "desktop";
 
     const doc = window.document;
 
@@ -199,6 +201,77 @@
         return u.href.replace(/\/$/, "");
     };
 
+    // ---------------- per-panel user agent ----------------
+
+    // Live desktop UA, read once at boot; the mobile string is derived
+    // from it so the version self-bumps with Firefox updates.
+    const deriveMobileUA = () => {
+        try {
+            const hh = Cc["@mozilla.org/network/protocol;1?name=http"]
+                .getService(Ci.nsIHttpProtocolHandler);
+            const ver = hh.userAgent.match(/Firefox\/(\d+(?:\.\d+)?)/)?.[1];
+            if (ver) {
+                return "Mozilla/5.0 (Android 16; Mobile; rv:" + ver +
+                    ") Gecko/" + ver + " Firefox/" + ver;
+            }
+        } catch (e) {}
+        return null;
+    };
+
+    let mobileUA = deriveMobileUA();
+
+    // Missing field = mobile; `desktop: true` is the only stored state.
+    const wantsDesktop = p => p.desktop === true;
+
+    // Set the override on an existing BC. Returns true when content is
+    // already loaded under a different UA and a reload is warranted.
+    // Desktop clears the override (probe P4: "" is a true reset).
+    const setUA = (panel, b) => {
+        if (panel.kind !== "web" || panel.id === DYNAMIC_ID) return false;
+        const bc = b.browsingContext;
+        if (!bc) return false;
+        const want = wantsDesktop(panel) ? "" : mobileUA || "";
+        if (bc.customUserAgent === want) return false;
+        bc.customUserAgent = want;
+        log("UA applied for", panel.id, want ? "(mobile)" : "(desktop)");
+        let spec = "";
+        try { spec = bc.currentURI?.spec || ""; } catch (e) {}
+        return !!spec && spec !== "about:blank";
+    };
+
+    // A remote browser's BC is not born until its first load starts
+    // (v0.8.4), so open-time application retries until it exists.
+    // Idempotent: safe to call on every open.
+    const applyUA = (panel, b) => {
+        let tries = 0;
+        const tryApply = () => {
+            if (browsers.get(panel.id) !== b) return;
+            if (setUA(panel, b)) {
+                try { b.reload(); } catch (e) {}
+                return;
+            }
+            if (!b.browsingContext && ++tries < 40) {
+                setTimeout(tryApply, 250);
+            }
+        };
+        tryApply();
+    };
+
+    const setPanelUA = (id, desktop) => {
+        const panels = parsePanels();
+        const p = panels.find(x => x.id === id);
+        if (!p) return false;
+        p.desktop = desktop === true;
+        writePanels(panels);
+        const b = browsers.get(id);
+        if (b && setUA(p, b)) {
+            try { b.reload(); } catch (e) {}
+        }
+        syncUAButton(p);
+        log("Panel", id, "UA ->", p.desktop ? UA_DESKTOP : UA_MOBILE);
+        return true;
+    };
+
     // ---------------- panel store ----------------
 
     const normalise = p => {
@@ -219,6 +292,7 @@
         if (typeof p.favicon === "string" && /^(https?|data):/.test(p.favicon)) {
             entry.favicon = p.favicon;
         }
+        if (p.desktop === true) entry.desktop = true;
         return entry;
     };
 
@@ -426,6 +500,15 @@
         return b;
     };
 
+    const syncUAButton = panel => {
+        if (!panel || panel.kind !== "web" ||
+            panel.id === DYNAMIC_ID) return;
+        const desktop = wantsDesktop(panel);
+        btnUA.setAttribute("data-ua", desktop ? UA_DESKTOP : UA_MOBILE);
+        btnUA.setAttribute("tooltiptext", desktop ?
+            msg("sidePanelRequestMobile") : msg("sidePanelRequestDesktop"));
+    };
+
     // ---------------- header buttons ----------------
 
     const btnBack = navButton("baycat-nav-back", () => doNav("back"));
@@ -437,6 +520,12 @@
         if (!panel) return log("Home: no panel entry for", activeId());
         loadInto(activeBrowser, panel, panel.homeURL);
         log("Home:", panel.homeURL);
+    });
+    const btnUA = navButton("baycat-nav-ua", () => {
+        const id = activeId();
+        if (!id || stockById(id) || id === DYNAMIC_ID) return;
+        const panel = allPanels().find(p => p.id === id);
+        if (panel) setPanelUA(id, !wantsDesktop(panel));
     });
     const btnClose = navButton("baycat-nav-close", () => hidePanel());
 
@@ -1061,9 +1150,11 @@
         activeBrowser = b;
 
         const isChrome = panel.kind === "chrome";
+        const isUAHost = !isChrome && panel.id !== DYNAMIC_ID;
         btnBack.hidden = isChrome;
         btnForward.hidden = isChrome;
         btnHome.hidden = isChrome;
+        btnUA.hidden = !isUAHost;
 
         applyWidth(panel);
         updateTitleFromBrowser(b);
@@ -1086,6 +1177,11 @@
         // from HERE with its own retry loop, independent of progress
         // events. The onPanelLoad hook stays as belt-and-braces.
         if (panel.placeholder) writePlaceholderText(panel, b);
+
+        if (isUAHost) {
+            applyUA(panel, b);
+            syncUAButton(panel);
+        }
 
         // v0.8.5: the web-progress listener may attach AFTER the first
         // STATE_STOP, so the opening load never heals. Fire directly.
