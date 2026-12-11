@@ -12,6 +12,19 @@ appended/prepended to the relevant section.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.13 — Slot 11 renamed: workspace-backup.js -> backup.js
+- Coordinated rename (backup.js v0.2.0, settings.js v0.5.9): the
+  backup module's mission widened toward a unified backup story
+  (web-panel backup planned next), so the name changed first per
+  the owner's debt-avoidance ruling (see the backup.js v0.2.0
+  entry for the full arc).
+- One-line LOAD_ORDER edit, comment text retained. Cosmetic,
+  accepted at check-in: the shorter filename left slot 11's
+  trailing comment off the list's alignment column.
+- Owner-side of the rename: git mv, README tree line, installer
+  verification (wholesale scripts copy expected to need nothing -
+  verify at check-in per the v0.9.7 deployment-gap lesson).
+
 ### v0.2.11 — baycat.debug: suite-wide debug gate (the loader hosts it)
 - OWNER REQUEST: the suite's console output is extravagant; put most
   of it behind a debug switch. Gate lives in the loader by design -
@@ -403,6 +416,17 @@ not a blank slate.
 ---
 
 ## settings.js (Baycat Settings Pane)
+
+### v0.5.9 — Backup module rename wiring (no behaviour change)
+- getBackupApi reads window.BaycatBackup (was
+  window.BaycatWorkspaceBackup); both Backup-card degradation
+  strings now name backup.js; the populatePane degradation
+  comment updated. Coordinated with backup.js v0.2.0 and loader
+  v0.2.13 in one paste session.
+- The GLOBAL renamed with the file deliberately: keeping the
+  old global under a new filename would be half-rename debt of
+  exactly the kind the rename exists to pay off. The settings
+  consumer was the census-verified only external reader.
 
 ### v0.5.8 — Appearance card: hide tab attention indicators row
 - OWNER CSS GRADUATED (second chrome-CSS surface after baycat.findbar.
@@ -1128,7 +1152,42 @@ not a blank slate.
 
 ---
 
-## workspace-backup.js (Baycat Workspace Backup)
+## backup.js (Baycat Backup)
+
+### v0.2.0 — Renamed from workspace-backup.js (prep for the unified backup story)
+- OWNER RULING (architecture discussion): the planned web-panel
+  backup shares the Backup card with workspace backup (one card,
+  two sections, one backup story), so the module becomes a
+  general backup engine and its name was going to change. Owner
+  ruled the rename ships FIRST - "otherwise it's kind of like
+  building up code debt" - reversing the natural feature-first
+  order. Recorded as the correct call: shipping the feature under
+  a name already slated to change would have entered the rename's
+  blast radius twice. Full ruling sequence in this section's
+  successor entries once the panel backup ships.
+- BLAST RADIUS (censused from fresh reads before delivery, not
+  memory): the module itself (header, global, ready-log), the
+  loader slot line, settings.js (getBackupApi + two degradation
+  strings + one comment), workspace-manager.js (two JSDoc
+  references - docs-only), README tree, git mv. Census surprise:
+  the module's internals were already rename-proof - the
+  __baycatBackup guard and [Baycat][Backup] log tag never carried
+  the workspace qualifier.
+- FILE + GLOBAL renamed together (backup.js / window.BaycatBackup,
+  was workspace-backup.js / window.BaycatWorkspaceBackup); the one
+  external consumer updated in the same pass.
+- COMMENT TRIMS during transcription (navigator rule): the
+  Floorp-comparison restore comment and the console-entry-points
+  comment reduced to their load-bearing halves; the discarded
+  history (Floorp's two-pass deferred-pins dance) already lives in
+  the v0.1.0 entry below.
+- workspace-manager.js stays at 0.1.14: JSDoc-only touch, no
+  behaviour, version churn declined.
+- Historical references elsewhere in this file (loader v0.2.5's
+  slot-11 line, older entries naming workspace-backup.js) are
+  history and stay as written - renames do not rewrite the past.
+- Header 0.1.2 -> 0.2.0: the jump signals the widened mission,
+  not a code change.
 
 ### v0.1.1 — Restore preserves workspace order
 - doRestore() now calls BW.reorderWorkspaces() with the backup's

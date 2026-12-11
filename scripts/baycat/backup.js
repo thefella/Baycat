@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name           Baycat Workspace Backup
+// @name           Baycat Backup
 // @description    Manual backup and restore of the workspace registry
 //                 and pinned tabs via baycat.workspaceBackup. Console
 //                 entry points for now; pane buttons arrive with the
@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.2.0
 // ==/UserScript==
 
 (() => {
@@ -129,10 +129,9 @@
 
     // ---------------- restore ----------------
 
-    // Unlike the Floorp script (which wrote the store pref behind Floorp's
-    // module and needed the two-pass deferred-pins dance), Baycat owns its
-    // manager: importWorkspaces() merges the registry live, so restore is
-    // ONE PASS - create pins with direct SS_KEY stamps, done.
+    // Baycat owns its manager: importWorkspaces() merges the registry
+    // live, so restore is ONE PASS - create pins with direct SS_KEY
+    // stamps, done.
     const doRestore = async () => {
         const BW = window.BaycatWorkspaces;
         if (!BW) {
@@ -152,9 +151,9 @@
             const [added] = BW.importWorkspaces(backup.store.workspaces);
 
             // 1b) Restore the backup's ORDER: the backup's workspaces array is
-            // the authoritative sequence; reorderWorkspaces arranges the live
-            // registry to match, so a restored workspace returns to its
-            // original position rather than the tail.
+            //    the authoritative sequence; reorderWorkspaces arranges the live
+            //    registry to match, so a restored workspace returns to its
+            //    original position rather than the tail.
             BW.reorderWorkspaces(backup.store.workspaces.map(w => w.id));
 
             const wsCount = BW.listWorkspaces().length;
@@ -210,6 +209,6 @@
     };
 
     // Console entry points until the pane card exists.
-    window.BaycatWorkspaceBackup = { backup: doBackup, restore: doRestore };
-    log("Ready. window.BaycatWorkspaceBackup.backup() / .restore()");
+    window.BaycatBackup = { backup: doBackup, restore: doRestore };
+    log("Ready. window.BaycatBackup.backup() / .restore()");
 })();

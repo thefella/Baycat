@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.8
+// @version        0.5.9
 // ==/UserScript==
 
 (() => {
@@ -186,7 +186,7 @@
         }
     };
 
-    const getBackupApi = win => window.BaycatWorkspaceBackup || null;
+    const getBackupApi = win => window.BaycatBackup || null;
 
     // Mozilla's control-center wrench, embedded verbatim. Its only
     // styling is fill="context-fill": the consuming surface's
@@ -423,7 +423,7 @@
             const api = getBackupApi(win);
             if (!api) {
                 status.textContent = msg("backupStatusFailed", {
-                    reason: "workspace-backup.js not loaded"
+                    reason: "backup.js not loaded"
                 });
                 return;
             }
@@ -446,7 +446,7 @@
             const api = getBackupApi(win);
             if (!api) {
                 status.textContent = msg("restoreStatusFailed", {
-                    reason: "workspace-backup.js not loaded"
+                    reason: "backup.js not loaded"
                 });
                 return;
             }
@@ -857,7 +857,7 @@
 
         // Containers card: button-per-catalogue-entry, rendered from
         // window.BaycatContainers (skipped silently when absent - mirrors
-        // the Backup card's degradation for workspace-backup.js).
+        // the Backup card's degradation for backup.js).
         try {
             section.appendChild(buildContainersCard(doc, win, msg));
         } catch (e) {

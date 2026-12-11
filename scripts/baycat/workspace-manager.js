@@ -375,7 +375,7 @@
          * exist in the backup but not locally are ignored (they were never
          * imported); ids that exist locally but not in the sequence keep
          * their relative order and append after the sequenced ones.
-         * Used by workspace-backup.js so a restored workspace returns to
+         * Used by backup.js so a restored workspace returns to
          * its original position, not the array tail.
          * @param {string[]} ids backup-order workspace ids
          */
@@ -398,7 +398,7 @@
          * Add workspaces from a backup (or any external source) by id,
          * WITHOUT touching existing ones. Additive merge: an incoming id
          * that already exists locally is skipped, never overwritten. Used
-         * by workspace-backup.js so a restore is live immediately - no
+         * by backup.js so a restore is live immediately - no
          * restart, no second pass.
          * @param {Array<{id: string, name: string, icon?: string}>} incoming
          * @returns {[string[], string[]]} [addedIds, skippedIds]

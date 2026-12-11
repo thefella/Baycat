@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.12
+// @version        0.2.13
 // ==/UserScript==
 
 (() => {
@@ -33,7 +33,7 @@
         "tab-resources.js",         // 8. tab hover preview resources (standalone)
         "history-expiry.js",        // 9. Places history retention (standalone)
         "settings.js",              // 10. about:preferences pane
-        "workspace-backup.js",      // 11. workspace registry + pins backup (depends on workspace-manager)
+        "backup.js",                // 11. workspace registry + pins backup (depends on workspace-manager)
         "containers.js",            // 12. defines window.BaycatContainers (container catalogue + fill)
         "third-party-signin.js",    // 13. cancels third-party sign-in prompt requests (standalone)
         "search-engines.js",        // 14. native OpenSearch engine installs (standalone)
