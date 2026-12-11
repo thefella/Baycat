@@ -2661,6 +2661,59 @@ not a blank slate.
 
 ## install-baycat.sh (Installer)
 
+### 2026-12-11 — macOS TCC fast-fail (FDA gate reported as its own condition)
+- LIVE-DISCOVERED on a friend-of-the-owner install: the discovery
+  path failed with `grep: profiles.ini: Operation not permitted` and
+  the script reported "No Firefox profiles found - make sure you run
+  Firefox at least once", which was FALSE advice - the profile
+  existed; macOS TCC had blocked the terminal's read of
+  ~/Library/Application Support. EPERM masquerading as an empty
+  enumeration.
+- DIAGNOSTIC ARC, recorded because the fix encodes what actually
+  worked: granting Full Disk Access and quitting/reopening the
+  terminal did NOT take (a known TCC propagation flake); a full
+  reboot with the grant in place did. Host-app attribution is the
+  other trap - a nested environment (VS Code terminal, tmux) is
+  charged to the host app, not the shell.
+- FIX, two pieces: (1) a one-byte probe of profiles.ini immediately
+  after PROFILES_INI is defined, GATED TO macOS (the probe sets
+  INI_DENIED only on "Operation not permitted" / "Permission denied"
+  error text; a genuine "No such file or directory" still falls
+  through to the honest no-profile advice; the platform gate keeps
+  the macOS-specific message off Linux/Windows, where a perms-broken
+  ini would otherwise receive misleading text); (2) a fast-fail at
+  the TOP of pick_profile's discovery path - AFTER the explicit
+  profile route (which never reads the ini and must keep working
+  grant-less) and BEFORE any enumeration (which eliminates the
+  misleading grep/awk noise lines from the failure transcript). The
+  message names the condition, gives the FDA fix verbatim (grant ->
+  full terminal restart -> logout/login fallback), and offers the
+  explicit-path route as the grant-less fallback.
+- ERRNO-BY-TEXT honesty: bash has no clean errno capture in this
+  position, so the probe matches error STRINGS - portable across
+  the macOS builds in the wild, and safe because a false NEGATIVE
+  (new wording someday) merely degrades to the old behaviour while
+  a false POSITIVE is impossible (the strings are matched only in
+  captured stderr).
+- Platform-gated at delivery after the audit flagged the ungated
+  version: INI_DENIED=0 initialiser stays OUTSIDE the gate so the
+  variable is always defined (set -u safety on Linux/Windows).
+- Untouched deliberately: the genuine "No Firefox profiles found"
+  branch (byte-for-byte) for machines that truly have no profile;
+  the explicit route; every success path.
+- NOT LIVE-EXERCISED AGAINST TCC (honest limit): assistant cannot
+  reproduce the gate. Verified: disk byte-accuracy of both blocks,
+  the shell-hardening audit (|| true keeps the probe from killing
+  the script under set -euo pipefail), the three-world behaviour
+  matrix (denied/absent/healthy), and a healthy-machine install
+  re-run on the owner's Mac (no false positive, normal flow).
+  The gold test - the exact FDA-denied machine seeing the new
+  message verbatim - remains unexercised; the message text derives
+  from the live failure transcript and the fix that resolved it.
+- Owner's broader point recorded: Baycat is still a technical
+  install for normal people; this closes the one failure mode that
+  actively misled.
+
 ### 2026-12-09 — Soft Firefox version check (warns below 157, never blocks)
 - MIN_FIREFOX_VERSION=157, checked immediately after the
   application.ini validation: sed-extract Version= from the app dir's
