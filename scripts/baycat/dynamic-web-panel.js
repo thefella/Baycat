@@ -1,14 +1,14 @@
 // ==UserScript==
-// @name           Baycat Dynamic Web Panel
-// @description    Urlbar page action and tab context-menu item that send
-//                 the current page to the reserved "dynamic" side panel
-//                 slot, replacing whatever it shows. Requires
+// @name           Baycat Dynamic Web Panel (Quick Panel)
+// @description    Urlbar page action plus tab and page context-menu items
+//                 that send the current page to the reserved "dynamic"
+//                 side panel slot, replacing whatever it shows. Requires
 //                 side-panel-manager v0.9.3+. Gated by
 //                 baycat.sidePanel.dynamicWebPanel. See CHANGELOG.md.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.1.4
 // ==/UserScript==
 
 (() => {
@@ -150,6 +150,42 @@
                 send(spec);
             });
             log("Tab context-menu item added.");
+        }
+
+        // --- page context-menu item -------------------------------------
+        // Anchored next to Send Page to Device; gContextMenu.browser is
+        // the embedder the click happened in, and inTabBrowser gates to
+        // real tab content (side-panel browsers aren't gBrowser tabs).
+        const pageMenu = window.document.getElementById("contentAreaContextMenu");
+        if (pageMenu &&
+            !window.document.getElementById("baycat-send-to-panel-page-item")) {
+            const pageSpec = () => {
+                try {
+                    return window.gContextMenu?.browser?.currentURI?.spec || "";
+                } catch (e) {
+                    return "";
+                }
+            };
+            const pageItem = window.document.createXULElement("menuitem");
+            pageItem.id = "baycat-send-to-panel-page-item";
+            pageItem.setAttribute("label", msg("sendToPanelLabel"));
+            const sendDevice =
+                window.document.getElementById("context-sendpagetodevice");
+            if (sendDevice && sendDevice.parentNode === pageMenu) {
+                sendDevice.after(pageItem);
+            } else {
+                pageMenu.appendChild(pageItem);
+            }
+            pageMenu.addEventListener("popupshowing", () => {
+                pageItem.hidden = !(enabled() &&
+                    window.gContextMenu?.inTabBrowser && isWebURL(pageSpec()));
+            });
+            pageItem.addEventListener("command", () => {
+                const spec = pageSpec();
+                if (!isWebURL(spec)) return;
+                send(spec);
+            });
+            log("Page context-menu item added.");
         }
 
         log("Ready.", "pref:", enabled() ? "on" : "off", "; side panel API:", window.BaycatSidePanels ? "yes" : "MISSING");

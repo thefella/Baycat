@@ -2299,6 +2299,47 @@ not a blank slate.
 
 ---
 
+## dynamic-web-panel.js (Baycat Quick Panel Entrypoints)
+
+### v0.1.4 — Page context-menu item (beside Send Page to Device)
+- FEATURE (owner request, "next to Send to Device"): a third
+  send-to-Quick-Panel surface. The module already shipped two -
+  the urlbar page action (v0.1.0) and the tab context-menu item -
+  and send() needed no changes; the page menu is a different host
+  element with a different context source.
+- HOST + CONTEXT, tree-verified: contentAreaContextMenu (the page
+  right-click menu); context comes from window.gContextMenu, whose
+  .browser is the embedder the click happened in (nsContextMenu
+  .sys.mjs setContext: this.browser = this.contentData.browser) -
+  more correct than gBrowser.selectedTab for frames and odd
+  embedders, which the tab-menu item can assume but a page menu
+  cannot.
+- ANCHOR: inserted directly after context-sendpagetodevice
+  (verified in-tree: the "Send Page to Device" item id, visibility
+  logic in nsContextMenu initSyncItems, tests in
+  browser_contextmenu_sendpage.js) via sendDevice.after(), with an
+  appendChild fallback if upstream ever renames the id - the item
+  lands either way, never fails to register.
+- VISIBILITY GATE (owner ruling): enabled() && inTabBrowser &&
+  isWebURL - the inTabBrowser leg keeps the item out of
+  side-panel browsers and non-tab embedders ("send to Quick Panel"
+  from inside a side panel was judged confusing); tabs with PDFs
+  pass. Computed per-popup in popupshowing, so the v0.1.2
+  re-entrancy story and the pref observer need no touching.
+- @name retitled "Baycat Dynamic Web Panel (Quick Panel)";
+  @description now names all three surfaces (owner edits, same
+  paste).
+- SECTION NOTE: this section is created at v0.1.4 - the v0.1.0 to
+  v0.1.3 arcs live in the side-panel-manager entries (v0.9.3
+  companion-module introduction, v0.5.5 Quick Panel rename),
+  honouring at last the promise in v0.9.3 that the companion
+  module's "lessons live in its section".
+- OWNER-VERIFIED: item under Send Page to Device on normal pages;
+  hidden on about: pages, inside side panels, and when the Quick
+  Panel pref is off; click sends the page to the Quick Panel.
+
+---
+
 ## prefs/ (baycat.cfg + user.js — Hardening)
 
 ### 2026-12-09 — browser.sessionstore.max_tabs_undo 12
