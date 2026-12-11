@@ -417,6 +417,54 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.0 — Backup card grows the web panels section
+- CARD REBUILD (buildBackupCard): one moz-card, two sections.
+  Workspaces section preserves the v0.3.1/v0.3.2 idiom verbatim
+  (status line, button row, sync toggle); the new Web panels
+  section mirrors it - own status line
+  (baycat-panelbackup-status), own backup/restore pair, own
+  sync checkbox (data-baycat-panel-sync-pref) disabled until a
+  panel backup exists. refreshStamped gained the panel
+  live-state loops; the observer watch list gained both new
+  prefs so about:config flips reflect live.
+- SUB-HEADINGS, two wrong turns recorded honestly: the sections
+  label with h4 (owner ruling - semantic headings beat divs, in
+  keeping with the pane's headinglevel hierarchy: fieldset=h3,
+  sections=h4). First delivery used bare divs with description-
+  deemphasized; owner ruled h4. Then a spacing bug: the h4s
+  inherited the UA default margin-block 1.33em and looked
+  terrible, while the native "Tabs and Browsing" h4s sit flush.
+  Assistant concluded "no margin convention exists" from the
+  design-system typography sheet - WRONG; preferences.css was
+  one read away holding the exact convention (.subsection-
+  heading: flush top, space-small bottom). Second wrong claim
+  same arc: that the native h4s were unstyled-by-design. Fix:
+  h4 + className "subsection-heading", the native class.
+  Lesson reinforced: classname archaeology must consult the
+  DOCUMENT'S OWN sheet, not just the design-system tokens.
+- BUTTON LABELS: panel backup button gained its own
+  backupPanelsButtonLabel ("Back up web panels") - first
+  delivery reused backupButtonLabel ("Back up workspaces"),
+  owner-caught; the restore button keeps the shared
+  restoreButtonLabel ("Restore from backup", honest for both
+  sections).
+- CONFIRM DIALOG: panel restore is the card-side gate for the
+  replace-semantics destructive path - Services.prompt
+  .confirmEx with STD_YES_NO_BUTTONS, the containers-import
+  shape verbatim, count interpolated from the backup meta read
+  at click time (backup.js v0.2.1 carries the semantics).
+- i18n: backupWorkspacesSection, backupPanelsSection,
+  backupPanelsSaved, panelRestoreConfirmTitle/Msg,
+  restorePanelsDone, backupPanelsButtonLabel (neutral drafts
+  plus owner rewording); OWNER REWORDED backupIntro same session
+  to cover the card's widened scope (workspaces + panels, Quick
+  Panel exclusion, restore + sync) - the old copy had gone
+  half-true the moment the card grew its second section.
+- OWNER-VERIFIED: backup writes the panel set with count
+  status; restore replaces the rail via the store observer
+  (confirm dialog first); sync checkboxes gate on their own
+  backup's existence; headings render native.
+
 ### v0.5.9 — Backup module rename wiring (no behaviour change)
 - getBackupApi reads window.BaycatBackup (was
   window.BaycatWorkspaceBackup); both Backup-card degradation
@@ -1153,6 +1201,63 @@ not a blank slate.
 ---
 
 ## backup.js (Baycat Backup)
+
+### v0.2.1 — Web panel backup + restore (unified backup card, second section)
+- FEATURE (owner-directed design, all rulings banked in discussion):
+  manual backup and restore of web panels alongside workspace
+  backup, sharing the Backup card (one card, two sections, one
+  backup story). Artefact pref baycat.panelBackup
+  { v, ts, device, panels }, transported by
+  services.sync.prefs.sync.baycat.panelBackup with its own sync
+  checkbox (cfg default false, the workspace precedent).
+- SCOPE RULINGS: currentURL KEPT (snapshot semantics - the other
+  machine resumes where you were); Quick Panel EXCLUDED
+  (per-machine scratchpad); favicons STRIPPED (machine-local
+  page-icon: refs; the v0.9.0 heal re-registers on first open,
+  so icons self-heal without travelling); RESTORE IS
+  REPLACE-SEMANTICS - owner: "I'd restore everything and keep
+  nothing, as it's a clean backup function not a merge and do
+  stuff function."
+- ROUTE CHOICE, recorded (the design's load-bearing decision):
+  direct pref-sync (services.sync.prefs.sync.baycat.sidePanel.
+  panels) was the zero-code option and was REJECTED - every
+  in-panel navigation persists currentURL into the live store
+  pref, so panel browsing would generate sync churn on every
+  page visit, and prefs sync is whole-value last-write-wins, so
+  two machines using panels concurrently would silently stomp
+  each other's panel sets. The artefact pref is written only on
+  button press; the live store pref never syncs at all.
+- RESTORE SEMANTICS vs workspaces, deliberate divergence: the
+  workspace restore is additive merge (importWorkspaces skips
+  existing, re-pins dedupe); the panel restore REPLACES the
+  whole baycat.sidePanel.panels store in one write - panels not
+  in the backup are removed. The suite's SECOND destructive
+  path: gated by a native Services.prompt confirm
+  (panelRestoreConfirmTitle/Msg, {{count}} interpolated from the
+  backup meta at click time so the dialog never states a stale
+  number) per the containers-import doctrine. Restore itself
+  does no DOM work: the write lands in the manager's DATA_PREF,
+  whose observer re-renders the rail and prunes orphaned
+  browsers - the v0.9.9/v0.9.5 machinery doing its job for free.
+  KNOWN CONSEQUENCE, stated not slipped: a backup taken under
+  the Quick Panel exclusion deletes a live Quick Panel entry;
+  sendToDynamicPanel re-creates it on demand (self-healing).
+- BACKUP mechanics: walks BaycatSidePanels.listWebPanels(),
+  guards on the METHOD (api?.panelBackup), skips DYNAMIC_ID,
+  stamps desktop===true where set (the v0.11.0 UA field rides
+  along), name kept when set, currentURL falls back to homeURL.
+  Sync-hint reported in the summary object for console use.
+- DELIVERY CORRUPTION CAUGHT PRE-PASTE, recorded per the v0.2.11
+  protocol: the first composed draft of the restore block
+  carried a mangled catch clause (syntax error) and a nonsense
+  window-enumeration loop stemming from a design confusion about
+  browser pruning; caught mid-delivery with an explicit stop,
+  root-caused (the observer already handles pruning - the loop
+  solved a solved problem), corrected blocks re-delivered
+  before the owner pasted anything. The mechanical gate working
+  as designed.
+- Console entry points: window.BaycatBackup.panelBackup() /
+  .panelRestore() alongside the workspace pair.
 
 ### v0.2.0 — Renamed from workspace-backup.js (prep for the unified backup story)
 - OWNER RULING (architecture discussion): the planned web-panel

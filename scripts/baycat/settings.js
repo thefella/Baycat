@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.5.9
+// @version        0.6.0
 // ==/UserScript==
 
 (() => {
@@ -148,8 +148,9 @@
     // win.opener is null when prefs opens as a tab - never rely on it.
 
     const BACKUP_PREF_READ = "baycat.workspaceBackup";
-    const SYNC_HINT_PREF =
-        "services.sync.prefs.sync.baycat.workspaceBackup";
+    const SYNC_HINT_PREF = "services.sync.prefs.sync.baycat.workspaceBackup";
+    const PANEL_BACKUP_PREF_READ = "baycat.panelBackup";
+    const PANEL_SYNC_HINT_PREF = "services.sync.prefs.sync.baycat.panelBackup";
 
     const backupExists = () => {
         try {
@@ -163,6 +164,24 @@
         try {
             const parsed = JSON.parse(
                 Services.prefs.getStringPref(BACKUP_PREF_READ, ""));
+            return parsed && typeof parsed === "object" ? parsed : null;
+        } catch (e) {
+            return null;
+        }
+    };
+
+    const panelBackupExists = () => {
+        try {
+            return !!Services.prefs.getStringPref(PANEL_BACKUP_PREF_READ, "");
+        } catch (e) {
+            return false;
+        }
+    };
+
+    const readPanelBackupMeta = () => {
+        try {
+            const parsed = JSON.parse(
+                Services.prefs.getStringPref(PANEL_BACKUP_PREF_READ, ""));
             return parsed && typeof parsed === "object" ? parsed : null;
         } catch (e) {
             return null;
@@ -402,19 +421,22 @@
         intro.textContent = msg("backupIntro");
         fieldset.appendChild(intro);
 
-        // Status line: last backup time, or "never".
-        const status = doc.createElementNS(HTML_NS, "div");
-        status.id = "baycat-backup-status";
-        status.className = "description text-deemphasized";
+        // Workspaces section. ------------------------------
+        const wsHead = doc.createElementNS(HTML_NS, "h4");
+        wsHead.className = "subsection-heading";
+        wsHead.textContent = msg("backupWorkspacesSection");
+        fieldset.appendChild(wsHead);
+
+        const wsStatus = doc.createElementNS(HTML_NS, "div");
+        wsStatus.id = "baycat-backup-status";
+        wsStatus.className = "description text-deemphasized";
         const meta = readBackupMeta();
-        status.textContent = meta?.ts ?
+        wsStatus.textContent = meta?.ts ?
             msg("backupStatusLast", { time: fmtBackupTs(meta.ts) }) :
             msg("backupStatusNone");
-        fieldset.appendChild(status);
+        fieldset.appendChild(wsStatus);
 
-        // Button row: plain div - chrome-side sheets never apply to the
-        // prefs document (content), and the text node provides the gap.
-        const row = doc.createElementNS(HTML_NS, "div");
+        const wsRow = doc.createElementNS(HTML_NS, "div");
 
         const backupBtn = doc.createElementNS(HTML_NS, "moz-button");
         backupBtn.id = "baycat-backup-button";
@@ -422,21 +444,21 @@
         backupBtn.addEventListener("click", async () => {
             const api = getBackupApi(win);
             if (!api) {
-                status.textContent = msg("backupStatusFailed", {
+                wsStatus.textContent = msg("backupStatusFailed", {
                     reason: "backup.js not loaded"
                 });
                 return;
             }
             const res = await api.backup();
-            status.textContent = res?.ok ?
+            wsStatus.textContent = res?.ok ?
                 msg("backupStatusSaved", {
                     workspaces: res.workspaces,
                     pins: res.pins
                 }) :
                 msg("backupStatusFailed", { reason: res?.reason || "?" });
         });
-        row.appendChild(backupBtn);
-        row.appendChild(doc.createTextNode(" "));
+        wsRow.appendChild(backupBtn);
+        wsRow.appendChild(doc.createTextNode(" "));
 
         const restoreBtn = doc.createElementNS(HTML_NS, "moz-button");
         restoreBtn.id = "baycat-restore-button";
@@ -445,30 +467,27 @@
         restoreBtn.addEventListener("click", async () => {
             const api = getBackupApi(win);
             if (!api) {
-                status.textContent = msg("restoreStatusFailed", {
+                wsStatus.textContent = msg("restoreStatusFailed", {
                     reason: "backup.js not loaded"
                 });
                 return;
             }
             const res = await api.restore();
             if (res?.ok) {
-                status.textContent = msg("restoreStatusDone", {
+                wsStatus.textContent = msg("restoreStatusDone", {
                     workspaces: res.workspacesAdded,
                     pins: res.rePinned,
                     skipped: res.skipped
                 });
             } else {
-                status.textContent = msg("restoreStatusFailed", {
+                wsStatus.textContent = msg("restoreStatusFailed", {
                     reason: res?.reason || "?"
                 });
             }
         });
-        row.appendChild(restoreBtn);
-        fieldset.appendChild(row);
+        wsRow.appendChild(restoreBtn);
+        fieldset.appendChild(wsRow);
 
-        // Sync toggle: writes the sync transport pref directly - no
-        // about:config trip, no raw pref name in the UI. Disabled until a
-        // backup exists (nothing to sync otherwise).
         const syncSc = doc.createElementNS(HTML_NS, "setting-control");
         const syncCb = doc.createElementNS(HTML_NS, "moz-checkbox");
         syncCb.setAttribute("data-baycat-sync-pref", SYNC_HINT_PREF);
@@ -490,6 +509,94 @@
 
         syncSc.appendChild(syncCb);
         fieldset.appendChild(syncSc);
+
+        // Web panels section. ------------------------------
+        const pHead = doc.createElementNS(HTML_NS, "h4");
+        pHead.className = "subsection-heading";
+        pHead.textContent = msg("backupPanelsSection");
+        fieldset.appendChild(pHead);
+
+        const pStatus = doc.createElementNS(HTML_NS, "div");
+        pStatus.id = "baycat-panelbackup-status";
+        pStatus.className = "description text-deemphasized";
+        const pMeta = readPanelBackupMeta();
+        pStatus.textContent = pMeta?.ts ?
+            msg("backupStatusLast", { time: fmtBackupTs(pMeta.ts) }) :
+            msg("backupStatusNone");
+        fieldset.appendChild(pStatus);
+
+        const pRow = doc.createElementNS(HTML_NS, "div");
+
+        const pBackupBtn = doc.createElementNS(HTML_NS, "moz-button");
+        pBackupBtn.id = "baycat-panelbackup-button";
+        pBackupBtn.setAttribute("label", msg("backupPanelsButtonLabel"));
+        pBackupBtn.addEventListener("click", async () => {
+            const api = getBackupApi(win);
+            if (!api) {
+                pStatus.textContent = msg("backupStatusFailed", {
+                    reason: "backup.js not loaded"
+                });
+                return;
+            }
+            const res = await api.panelBackup();
+            pStatus.textContent = res?.ok ?
+                msg("backupPanelsSaved", { panels: res.panels }) :
+                msg("backupStatusFailed", { reason: res?.reason || "?" });
+        });
+        pRow.appendChild(pBackupBtn);
+        pRow.appendChild(doc.createTextNode(" "));
+
+        const pRestoreBtn = doc.createElementNS(HTML_NS, "moz-button");
+        pRestoreBtn.id = "baycat-panelrestore-button";
+        pRestoreBtn.setAttribute("label", msg("restoreButtonLabel"));
+        pRestoreBtn.disabled = !panelBackupExists() || !BWB;
+        pRestoreBtn.addEventListener("click", async () => {
+            const api = getBackupApi(win);
+            if (!api) {
+                pStatus.textContent = msg("restoreStatusFailed", {
+                    reason: "backup.js not loaded"
+                });
+                return;
+            }
+            const pMeta2 = readPanelBackupMeta();
+            const count = Array.isArray(pMeta2?.panels) ?
+                pMeta2.panels.length : 0;
+            const pressed = Services.prompt.confirmEx(
+                win,
+                msg("panelRestoreConfirmTitle"),
+                msg("panelRestoreConfirmMsg", { count }),
+                Services.prompt.STD_YES_NO_BUTTONS,
+                null, null, null, null, {});
+            if (pressed !== 0) return;
+            const res = await api.panelRestore();
+            pStatus.textContent = res?.ok ?
+                msg("restorePanelsDone", { panels: res.panels }) :
+                msg("restoreStatusFailed", { reason: res?.reason || "?" });
+        });
+        pRow.appendChild(pRestoreBtn);
+        fieldset.appendChild(pRow);
+
+        const pSyncSc = doc.createElementNS(HTML_NS, "setting-control");
+        const pSyncCb = doc.createElementNS(HTML_NS, "moz-checkbox");
+        pSyncCb.setAttribute("data-baycat-panel-sync-pref", PANEL_SYNC_HINT_PREF);
+        pSyncCb.setAttribute("label", msg("backupSyncLabel"));
+
+        const pSyncDesc = doc.createElementNS(HTML_NS, "div");
+        pSyncDesc.slot = "description";
+        pSyncDesc.className = "description text-deemphasized";
+        pSyncDesc.textContent = msg("backupSyncDesc");
+        pSyncCb.appendChild(pSyncDesc);
+
+        pSyncCb.checked = Services.prefs.getBoolPref(PANEL_SYNC_HINT_PREF, false);
+        pSyncCb.disabled = !panelBackupExists();
+
+        const onPSyncToggle = () =>
+            Services.prefs.setBoolPref(PANEL_SYNC_HINT_PREF, pSyncCb.checked);
+        pSyncCb.addEventListener("change", onPSyncToggle);
+        pSyncCb.addEventListener("command", onPSyncToggle);
+
+        pSyncSc.appendChild(pSyncCb);
+        fieldset.appendChild(pSyncSc);
 
         card.appendChild(fieldset);
         return card;
@@ -904,6 +1011,7 @@
         for (const el of doc.querySelectorAll("[data-baycat-stock]")) {
             el.checked = current.includes(el.getAttribute("data-baycat-stock"));
         }
+
         // Backup card live state: the sync checkbox follows the pref, and
         // the restore button enables as soon as a backup exists.
         for (const el of doc.querySelectorAll("[data-baycat-sync-pref]")) {
@@ -912,6 +1020,13 @@
         }
         const restoreBtn = doc.getElementById("baycat-restore-button");
         if (restoreBtn) restoreBtn.disabled = !backupExists();
+        for (const el of doc.querySelectorAll("[data-baycat-panel-sync-pref]")) {
+            el.checked = Services.prefs.getBoolPref(PANEL_SYNC_HINT_PREF, false);
+            el.disabled = !panelBackupExists();
+        }
+        const pRestoreBtn = doc.getElementById("baycat-panelrestore-button");
+        if (pRestoreBtn) pRestoreBtn.disabled = !panelBackupExists();
+
         // Containers enforcement toggle follows the native pref's
         // effective value (cfg default or stock dark alike).
         for (const el of doc.querySelectorAll("[data-baycat-container-switch]")) {
@@ -1083,6 +1198,8 @@
                 STOCK_PREF,
                 SYNC_HINT_PREF,
                 BACKUP_PREF_READ,
+                PANEL_BACKUP_PREF_READ,
+                PANEL_SYNC_HINT_PREF,
                 SWITCH_NAV_PREF,
             ];
             const observers = watch.map(name => {

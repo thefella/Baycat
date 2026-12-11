@@ -26,7 +26,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
   downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
 - Quick Panel: a web panel that you can send the current page to.
-- Backup and restore for workspaces and pinned tabs, optionally carried
+- Backup and restore for workspaces, pinned tabs, and web panels, optionally copied
   between machines via Firefox Sync.
 - Container tabs pre-populated from a curated catalogue of common
   websites — add them all or pick individually.
@@ -88,6 +88,7 @@ Baycat/
 ├── scripts/
 │   ├── baycat-loader.uc.js        # The only auto-loaded script
 │   └── baycat/
+│       ├── backup.js              # Backup select Baycat settings
 │       ├── containers.js          # Import the containers and URLs
 │       ├── dynamic-web-panel.js   # Add a quick panel to the side panels
 │       ├── history-expiry.js      # Auto-delete history
@@ -98,7 +99,6 @@ Baycat/
 │       ├── side-panel-manager.js  # Side panel organisation
 │       ├── tab-resources.js       # Show resource usage on tab hover
 │       ├── third-party-signin.js  # Block third-party signin prompts
-│       ├── workspace-backup.js    # Backup workspaces and pinned tabs
 │       ├── workspace-keys.js      # Keyboard workspace cycling
 │       ├── workspace-manager.js   # Core functions of workspaces
 │       ├── workspace-pins.js      # Per-workspace pinned-tab ordering
@@ -241,7 +241,9 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)              |
 | *baycat.workspaces.active*                             | ""                                 | The active workspace                   |
 | *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs   |
-| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces                        |
+| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                 |
+| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                   |
+| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                 |
 
 ## Troubleshooting
 

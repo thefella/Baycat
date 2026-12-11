@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.0
+// @version        0.2.1
 // ==/UserScript==
 
 (() => {
@@ -28,6 +28,8 @@
 
     const BACKUP_PREF = "baycat.workspaceBackup";
     const SYNC_HINT_PREF = "services.sync.prefs.sync." + BACKUP_PREF;
+    const PANEL_BACKUP_PREF = "baycat.panelBackup";
+    const PANEL_SYNC_PREF = "services.sync.prefs.sync.baycat.panelBackup";
 
     const readJson = (pref, fallback) => {
         try {
@@ -208,7 +210,109 @@
         }
     };
 
+    // ---------------- web panel backup ----------------
+
+    // Artefact shape: { v, ts, device, panels }. Quick Panel excluded
+    // (per-machine scratchpad); favicons stripped (machine-local
+    // page-icon: refs; the v0.9.0 heal re-registers on first open).
+    const doPanelBackup = async () => {
+        const SP = window.BaycatSidePanels;
+        if (!SP?.listWebPanels) {
+            log("BaycatSidePanels absent - panel backup unavailable.");
+            return { ok: false, reason: "no-manager" };
+        }
+
+        try {
+            const all = SP.listWebPanels();
+            const panels = [];
+            for (const p of all) {
+                if (p.id === "dynamic") continue;
+                const entry = {
+                    id: p.id,
+                    name: p.name || null,
+                    homeURL: p.homeURL,
+                    currentURL: p.currentURL || p.homeURL,
+                };
+                if (p.desktop === true) entry.desktop = true;
+                panels.push(entry);
+            }
+
+            const backup = {
+                v: 1,
+                ts: new Date().toISOString(),
+                device: Services.prefs.getStringPref(
+                    "identity.fxaccounts.account.device.name", ""),
+                panels,
+            };
+            Services.prefs.setStringPref(
+                PANEL_BACKUP_PREF, JSON.stringify(backup));
+
+            const summary = {
+                ok: true,
+                panels: panels.length,
+                ts: fmtTs(backup.ts),
+                syncHint: !Services.prefs.prefHasUserValue(PANEL_SYNC_PREF),
+            };
+            log("Panel backup written:", JSON.stringify(summary));
+            return summary;
+        } catch (e) {
+            log("Panel backup failed:", e);
+            return { ok: false, reason: String(e.message || e) };
+        }
+    };
+
+    // Replace-semantics restore (owner ruling): the backup IS the panel
+    // set; panels not in the backup are removed. The suite's second
+    // destructive path - the CALLER gates it with a confirm dialog.
+    // The write lands in the manager's DATA_PREF; its observer prunes
+    // orphaned browsers and re-renders the rail. A backup taken under
+    // the Quick Panel exclusion deletes a live Quick Panel entry too;
+    // sendToDynamicPanel re-creates it on demand (self-healing).
+    const doPanelRestore = async () => {
+        const backup = readJson(PANEL_BACKUP_PREF, null);
+        if (!backup || !Array.isArray(backup.panels)) {
+            log("No valid panel backup in", PANEL_BACKUP_PREF);
+            return { ok: false, reason: "no-backup" };
+        }
+
+        try {
+            const panels = [];
+            for (const p of backup.panels) {
+                if (!p?.id || typeof p.homeURL !== "string") continue;
+                const entry = {
+                    id: p.id,
+                    kind: "web",
+                    homeURL: p.homeURL,
+                    currentURL: typeof p.currentURL === "string" ?
+                        p.currentURL : p.homeURL,
+                };
+                if (typeof p.name === "string" && p.name) entry.name = p.name;
+                if (p.desktop === true) entry.desktop = true;
+                panels.push(entry);
+            }
+
+            Services.prefs.setStringPref(
+                "baycat.sidePanel.panels", JSON.stringify(panels));
+
+            const summary = {
+                ok: true,
+                panels: panels.length,
+                ts: fmtTs(backup.ts),
+            };
+            log("Panel restore complete:", JSON.stringify(summary));
+            return summary;
+        } catch (e) {
+            log("Panel restore failed:", e);
+            return { ok: false, reason: String(e.message || e) };
+        }
+    };
+
     // Console entry points until the pane card exists.
-    window.BaycatBackup = { backup: doBackup, restore: doRestore };
-    log("Ready. window.BaycatBackup.backup() / .restore()");
+    window.BaycatBackup = {
+        backup: doBackup,
+        restore: doRestore,
+        panelBackup: doPanelBackup,
+        panelRestore: doPanelRestore,
+    };
+    log("Ready. window.BaycatBackup.backup() / .restore() / .panelBackup() / .panelRestore()");
 })();
