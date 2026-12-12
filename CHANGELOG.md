@@ -1716,6 +1716,112 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.11.4 — Per-panel auto-reload (engine, countdown bar, menu ladder)
+- FEATURE (owner-directed; direct port of the Floorp Tweaks
+  panel-sidebar-auto-reload.js v2.3.0 pattern, Vivaldi lineage):
+  web panels reload on a per-panel schedule — even when hidden
+  (onlyWhenVisible designed and DROPPED by owner ruling: the
+  Vivaldi premise, reload-even-hidden is the only behavior, no
+  per-panel deviation, no store field, no console opt-in) — with a
+  depleting countdown bar on the rail button and an Auto-Reload
+  context-menu ladder. Whole feature ships as ONE version: store +
+  API staged first (setAutoReload was the console control surface
+  until UI existed), engine + bar next, submenu last, changelog
+  here — per the sequencing ruling; no intermediate bumps.
+- STORE/API: normalise() keeps a finite positive autoReload
+  (minutes); delete-on-disable. Public API setAutoReload(id,
+  minutes) — 0 (or junk) deletes the field; the write rides the
+  DATA_PREF observer, whose buildPanelSection rebuild attaches and
+  removes the bar statelessly, so the menu needs no paint code.
+- ENGINE: nextFire/lastFire Maps KEYED ON PANEL ID, never button
+  objects (the probeMarked lesson: parse-transient targets
+  appeared to work once, then leaked bars onto all panels every
+  rebuild). One 500ms setInterval while any panel is scheduled;
+  each tick fires due panels — b.reload() for hosted browsers, and
+  for a NEVER-OPENED panel builds the browser hidden and loadInto
+  it, the fresh load being that cycle's refresh (no double-load;
+  the reload-even-hidden premise means a scheduled panel gets its
+  browser at first tick, a background load hits the site once at
+  boot — expected, not a bug). 30-second clamp Math.max(30000,
+  minutes*60000); sub-ladder values drain at the clamped rate.
+  Interval CHANGES keep the running countdown; the new value takes
+  effect at the next fire (by design, reviewed and accepted).
+- COUNTDOWN BAR: wrapper-hosted track+fill inside the graduated
+  hbox.baycat-rail-button-wrap (in-button child broke icon paint —
+  probe v1 verdict, the hand-off's founding lesson; the wrapper was
+  necessity in Floorp Tweaks for the same reason). Stateless
+  re-attach keyed off the store on every rebuild; paint is a 500ms
+  inline style.width on the fill — documented exception, no
+  declarative attr() form exists (the withdrawn attr() experiment
+  left a dead rule in the CSS, consolidated out; see PROCESS
+  below). Photon tokens: track --background-color-list-item-hover,
+  fill --border-color, inset-inline 15% bottom bar, 0.5s linear
+  transition matching the tick cadence for a seamless drain.
+- DRAIN-DIRECTION INVERSION (the arc's hardest lesson, recorded
+  honestly): paintReloadBars first shipped ELAPSED/total — the bar
+  FILLED toward the fire and jumped 100→0 across it, and that jump
+  was answered with a novel-options analysis instead of a source
+  read. The feature was a direct port, yet the precedent file —
+  linked in the repo all along — was never opened before the
+  engine was written, and not after the first question either; the
+  owner had to invoke Floorp Tweaks and Vivaldi by name before it
+  was read, which shows the truth verbatim: the Tweaks bar "starts
+  at 100% after a reload, drains to 0% before the next" — remain/ms,
+  the exact complement of what shipped. Fixed to (fire−now)/total:
+  full after each fire, drains to empty, snaps back up. RULE: a
+  ported feature's precedent file is part of the delivery — read it
+  BEFORE writing code, not after the owner corrects the symptom
+  twice.
+- OWNER ADDITION at verification: width:100% baseline on the fill
+  — kills the re-attach flash (a freshly rebuilt bar painted a
+  sliver until its first tick; full is the correct post-arm state,
+  so the only visible effect is removing mid-cycle-rebuild flashes)
+  and restores parity with the Tweaks injected base style, whose
+  fill also ships width:100%.
+- SUBMENU: a nested <menu> in our own baycat-webpanel-context —
+  OUR popup, built once at eval time, not Floorp's document-capture-
+  rebuilt #webpanel-context, so the Tweaks v2.3.0 standalone-popup
+  workaround is unnecessary and nesting survives (verified live by
+  the owner at test, the ultimate probe). Ladder [1, 2, 5, 10, 30,
+  60, 90]; Disable rides the same radio group; Disable All sits
+  after a separator, clears EVERY schedule in ONE store write (not
+  N setAutoReload calls — one observer fire, one rebuild, all bars
+  vanish in one paint) and greys when no panel is scheduled. Radio
+  sync by attribute PRESENCE/removal (checked="false" is unreliable
+  on type=radio menuitems — the XUL quirk, Tweaks lesson applied).
+  Labels set in popupshowing (i18n loads async), matching the
+  existing ctx items; placement between Update URL and Remove.
+- i18n: sidePanelAutoReload ("Auto-Reload…", owner-approved),
+  sidePanelAutoReloadMinutes ("Reload every {{minutes}} min"),
+  sidePanelAutoReloadDisable, sidePanelAutoReloadDisableAll.
+- PROCESS FAILURES this arc, permanent record per the honest-ledger
+  convention: (a) SOURCE-OF-TRUTH CONFUSION — the GitHub copy of
+  side-panel-manager.js (stale at 0.11.3) was read and treated as
+  canonical while the local working copy (0.11.4, Step 1 already
+  applied) was the repo's declared truth; nearly delivered
+  duplicate blocks for code already on disk, after the local reads
+  had misbehaved and the GitHub tool "worked". Ruling: local disk
+  first, always; GitHub only when asked. (b) WITHDRAWN-TANGENT
+  RESIDUE — a mid-delivery tangent (CSS attr(data-progress number))
+  was withdrawn in prose but its rule had already been pasted,
+  leaving THREE identical fill selectors on disk, one dead rule
+  referencing an attribute nothing sets; caught by the OWNER's
+  read, not mine. Tangents are withdrawn before they enter
+  deliverable text, or they ship. (c) MID-BLOCK INTERRUPTIONS —
+  commentary spliced between two fenced halves of ONE engine block
+  with the seam undocumented, plus tangents interrupting complete
+  blocks the owner explicitly forbade; rule: code arrives complete
+  and contiguous, commentary after the whole block.
+- ORDER-OF-OPERATIONS lesson from the hand-off, banked: with a
+  console API live, build engine/display before menu UI — the
+  engine + bar were console-testable via setAutoReload before the
+  submenu existed, and the sequencing held the whole release in one
+  version.
+- OWNER-VERIFIED: ladder sets and drains per panel; checkmark
+  follows the store across right-clicks; Disable and Disable All
+  behave; bars drain 100→0 and snap up at fire; reload-even-hidden
+  fires on schedule.
+
 ### v0.11.3 — Pref renamed to baycat.sidePanel.quickPanel
 - One-line DYN_PREF rename (quick-panel.js v0.1.5's pref-rename
   escalation): baycat.sidePanel.dynamicWebPanel ->

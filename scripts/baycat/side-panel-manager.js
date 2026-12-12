@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name           Baycat Side Panel Manager
-// @description    Baycat side panel: web panels, stock browser panels,
-//                 workspace integration, and float mode, driven by
-//                 prefs in the baycat.sidePanel.* namespace. See
-//                 CHANGELOG.md for history and rationale.
+// @description    Baycat side panel: web panels with per-panel
+//                 auto-reload and UA modes, stock browser panels,
+//                 and the Quick Panel, driven by prefs in the
+//                 baycat.sidePanel.* namespace. See CHANGELOG.md
+//                 for history and rationale.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
@@ -55,6 +56,7 @@
     const UA_DESKTOP = "desktop";
     const RELOAD_TICK_MS = 500; // countdown paint cadence
     const RELOAD_MIN_INTERVAL = 30000;  // 30-second clamp
+    const RELOAD_LADDER = [1, 2, 5, 10, 30, 60, 90]; // minutes; 0 = Disable
 
     const doc = window.document;
 
@@ -1574,6 +1576,50 @@
     const ctxCopyURL = el("menuitem");
     const ctxOpenMain = el("menuitem");
     const ctxUpdateURL = el("menuitem");
+
+    // v0.11.4: Auto-Reload submenu. Own popup, nested <menu> - ours,
+    // not a Floorp-style rebuilt popup, so nesting survives. Disable
+    // (0) shares the radio group; Disable All is a plain item after a
+    // separator and clears every panel's schedule in ONE store write
+    // (not N setAutoReload calls).
+    const ctxReload = el("menu");
+    const ctxReloadPopup = el("menupopup");
+    const ctxReloadItems = RELOAD_LADDER.map(m => {
+        const item = el("menuitem", {
+            type: "radio",
+            name: "baycat-reload",
+            "data-minutes": String(m),
+        });
+        item.addEventListener("command", () => {
+            api.setAutoReload(ctxTargetId, m);
+        });
+        ctxReloadPopup.appendChild(item);
+        return item;
+    });
+    const ctxReloadOff = el("menuitem", {
+        type: "radio",
+        name: "baycat-reload",
+    });
+    ctxReloadOff.addEventListener("command", () => {
+        api.setAutoReload(ctxTargetId, 0);
+    });
+    ctxReloadPopup.appendChild(ctxReloadOff);
+    ctxReloadPopup.appendChild(el("menuseparator"));
+    const ctxReloadAllOff = el("menuitem");
+    ctxReloadAllOff.addEventListener("command", () => {
+        const panels = parsePanels();
+        let cleared = 0;
+        for (const p of panels) {
+            if (p.autoReload > 0) { delete p.autoReload; cleared++; }
+        }
+        if (cleared) {
+            writePanels(panels);
+            log("Auto-reload disabled for", cleared, "panel(s).");
+        }
+    });
+    ctxReloadPopup.appendChild(ctxReloadAllOff);
+    ctxReload.appendChild(ctxReloadPopup);
+
     const ctxSep2 = el("menuseparator");
     const ctxRemove = el("menuitem");
     panelMenu.appendChild(ctxMoveUp);
@@ -1582,9 +1628,11 @@
     panelMenu.appendChild(ctxCopyURL);
     panelMenu.appendChild(ctxOpenMain);
     panelMenu.appendChild(ctxUpdateURL);
+    panelMenu.appendChild(ctxReload);
     panelMenu.appendChild(ctxSep2);
     panelMenu.appendChild(ctxRemove);
     rail.appendChild(panelMenu);
+
     panelMenu.addEventListener("popupshowing", () => {
         // Belt-and-braces: the menu only attaches to web-panel buttons,
         // but the API defends itself as if it did not.
@@ -1619,10 +1667,38 @@
             }
         }
 
+        // v0.11.4: Auto-Reload - labels set here (i18n loads async), and
+        // the radio sync uses attribute PRESENCE only: for type=radio
+        // menuitems, checked="false" is unreliable - the group can show
+        // its last member as checked (XUL quirk, Floorp Tweaks lesson).
+        ctxReload.setAttribute("label", msg("sidePanelAutoReload"));
+        const cur = webOnly ?
+            (parsePanels().find(x => x.id === ctxTargetId)?.autoReload ?? 0) : 0;
+        for (const item of ctxReloadItems) {
+            const m = parseInt(item.getAttribute("data-minutes"), 10);
+            item.setAttribute("label",
+                msg("sidePanelAutoReloadMinutes", { minutes: m }));
+            if (cur > 0 && m === cur) item.setAttribute("checked", "true");
+            else item.removeAttribute("checked");
+        }
+        ctxReloadOff.setAttribute("label", msg("sidePanelAutoReloadDisable"));
+        if (cur === 0) ctxReloadOff.setAttribute("checked", "true");
+        else ctxReloadOff.removeAttribute("checked");
+        ctxReloadAllOff.setAttribute("label",
+            msg("sidePanelAutoReloadDisableAll"));
+        if (webOnly) ctxReload.removeAttribute("disabled");
+        else ctxReload.setAttribute("disabled", "true");
+        if (parsePanels().some(p => p.autoReload > 0)) {
+            ctxReloadAllOff.removeAttribute("disabled");
+        } else {
+            ctxReloadAllOff.setAttribute("disabled", "true");
+        }
+
         ctxRemove.setAttribute("label", msg("sidePanelRemoveTitle"));
         if (webOnly) ctxRemove.removeAttribute("disabled");
         else ctxRemove.setAttribute("disabled", "true");
     });
+
     rail.addEventListener("contextmenu", e => {
         const wsBtn = e.target.closest("[data-baycat-ws]");
         ctxWsId = wsBtn ? wsBtn.getAttribute("data-baycat-ws") : null;

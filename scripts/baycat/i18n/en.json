@@ -142,5 +142,9 @@
     "searchEngineBrave": "Brave Search",
     "searchEngineQwant": "Qwant",
     "searchEngineEcosia": "Ecosia",
-    "searchEngineMojeek": "Mojeek"
+    "searchEngineMojeek": "Mojeek",
+    "sidePanelAutoReload": "Auto-Reload…",
+    "sidePanelAutoReloadMinutes": "Reload every {{minutes}} min",
+    "sidePanelAutoReloadDisable": "Disable",
+    "sidePanelAutoReloadDisableAll": "Disable All"
 }
