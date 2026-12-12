@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.2
+// @version        0.6.3
 // ==/UserScript==
 
 (() => {
@@ -1008,22 +1008,33 @@
         }
 
         pane.setAttribute("data-baycat-populated", "true");
+        refreshStamped(doc, msg);
     };
 
+
+
+
+
     const refreshStamped = (doc, msg) => {
+        // Master gate (v0.6.3): every side-panel-card row below the
+        // enable toggle is dead while the rail is hidden.
+        const spOn = getVal("baycat.sidePanel.enabled", true, "bool");
         for (const el of doc.querySelectorAll("[data-baycat-pref]")) {
-            const item =
-                PREFS.find(p => p.pref === el.getAttribute("data-baycat-pref"));
+            const pref = el.getAttribute("data-baycat-pref");
+            const item = PREFS.find(p => p.pref === pref);
             if (!item) continue;
             if (item.kind === "bool") {
                 el.checked = getVal(item.pref, item.def, item.kind);
             } else {
                 el.value = String(getVal(item.pref, item.def, item.kind));
             }
+            el.disabled = pref !== "baycat.sidePanel.enabled" &&
+                pref.startsWith("baycat.sidePanel.") && !spOn;
         }
         const current = stockList();
         for (const el of doc.querySelectorAll("[data-baycat-stock]")) {
             el.checked = current.includes(el.getAttribute("data-baycat-stock"));
+            el.disabled = !spOn;
         }
 
         // Backup card live state: the sync checkbox follows the pref, and

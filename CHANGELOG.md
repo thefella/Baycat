@@ -426,6 +426,52 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.3 — Side panel card follows its master toggle (whole-card gate)
+- FOLLOW-UP to quick-panel.js v0.1.6 (same session): with side
+  panels disabled, the side-panel CARD in the pane still
+  showed position, float, Quick Panel and stock-panels rows
+  fully live and clickable — non-actionable controls lying
+  by omission. OWNER QUESTION: "if someone clicks the
+  checkbox to deselect 'Enable side panels', is there any
+  way to add 'disabled' to the Quick Panel checkbox?"
+  Assistant offered two scopes; owner ruled WHOLE CARD:
+  "I guess the whole panel should be disabled, you're right!"
+  Nothing below the enable toggle is actionable while the
+  rail is hidden, so the whole card greys rather than one
+  row.
+- MECHANICS: refreshStamped gained a master-gate pass —
+  spOn read once via getVal (effective-value semantics, so a
+  cfg defaultPref-only install still reads true), then the
+  EXISTING [data-baycat-pref] loop stamps el.disabled for
+  every baycat.sidePanel.* pref except the enable toggle
+  itself, and the EXISTING [data-baycat-stock] loop stamps
+  el.disabled = !spOn. Namespace-keyed, not list-keyed:
+  position/float/quickPanel match today and any future
+  side-panel pref joins the gate automatically. Zero new
+  observers — both prefs are already in the watch list, so
+  the flip fires refreshStamped through the existing
+  machinery.
+- SEED CALL: populatePane now ends with a single
+  refreshStamped(doc, msg) before the populated-marker line,
+  so the card opens pre-gated when the pane is opened while
+  side panels are already off (previously the gate only
+  stamped on the FIRST pref flip). Also future-proofs the
+  card: any live-state logic added to refreshStamped later is
+  seeded at open for free, same single-source-of-truth
+  reasoning as the rows themselves.
+- WIDGET FIT, verified before delivery: data-baycat-pref
+  sits on the moz-checkbox/moz-select ITSELF (not the
+  setting-control wrapper), and both elements take a native
+  disabled property — the backup card's
+  disabled = !backupExists() is the in-file precedent.
+- Bump 0.6.2 -> 0.6.3. Shares this unreleased session's
+  check-in with side-panel-manager 0.11.4 and
+  quick-panel 0.1.6.
+- OWNER-VERIFIED: unticking "Enable side panels" greys the
+  position select, float, Quick Panel and all five stock
+  checkboxes instantly; re-tick revives them; pane opened
+  fresh with side panels off shows the card pre-gated.
+
 ### v0.6.2 — Sentinel keys renamed with the pref (quickPanelLabel/Desc)
 - Coordinated with the pref rename (quick-panel.js v0.1.5):
   DYNAMIC_PREF now reads baycat.sidePanel.quickPanel, and the two
@@ -2517,6 +2563,43 @@ not a blank slate.
 ---
 
 ## quick-panel.js (Baycat Quick Panel Entrypoints)
+
+### v0.1.6 — Side-panel composite gate (entry points follow the host)
+- OWNER REQUEST (feature/bug/suggestion, one line): "The Quick
+  Panel relies on the side panel, and if the side panel is
+  disabled, we should also remove the context menu / urlbar
+  button for Quick Panel."
+- THE HOLE: all three entry points (urlbar page action, tab
+  context item, page context item) gated only on
+  baycat.sidePanel.quickPanel. With the side panel disabled
+  the rail is gone, yet the buttons stayed visible — dead
+  surface advertising a destination that renders nowhere:
+  sendToDynamicPanel still mints the store entry and calls
+  showPanel, painting a browser into an unseen box.
+- FIX (owner's own proposed shape, confirmed correct): enabled()
+  becomes the composite gate — quickPanel pref AND
+  baycat.sidePanel.enabled — so every existing visibility
+  site inherits the gate with zero further edits: syncWindow's
+  setDisabled (urlbar button) and both popupshowing handlers
+  re-read enabled() at their existing call sites. One new
+  observer registration (SP_PREF → onPrefChange) makes side-
+  panel flips live-sync every window, exactly like quickPanel
+  flips already did. Two independent mechanisms both key the
+  same gate — observer-sync for the button, show-time
+  evaluation for the menus — belt and braces by construction.
+- EDGE AUDIT, no further holes found: the reverse case (panel
+  open, then side panel disabled) was already handled — the
+  manager's onEnabledChange calls hidePanel() itself.
+  sendToDynamicPanel's api guard covers the stale-manager
+  case. setAutoReload and the auto-reload engine run on the
+  store regardless of rail visibility BY DESIGN
+  (reload-even-hidden, v0.11.4) — a bar not painting is not a
+  dependency.
+- Header @description updated to state both gates; bump
+  0.1.5 -> 0.1.6.
+- OWNER-VERIFIED: flipping baycat.sidePanel.enabled off greys
+  the urlbar button and hides both context items instantly;
+  re-enable revives all three without restart.
 
 ### v0.1.5 — Renamed to quick-panel.js; pref renamed to baycat.sidePanel.quickPanel
 - RENAME (owner-directed, "do things properly"): dynamic-web-panel.js

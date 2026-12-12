@@ -4,11 +4,12 @@
 //                 that send the current page to the reserved "dynamic"
 //                 side panel slot, replacing whatever it shows. Requires
 //                 side-panel-manager v0.9.3+. Gated by
-//                 baycat.sidePanel.quickPanel. See CHANGELOG.md.
+//                 baycat.sidePanel.quickPanel and the side panel itself
+//                 being enabled. See CHANGELOG.md.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.5
+// @version        0.1.6
 // ==/UserScript==
 
 (() => {
@@ -28,10 +29,15 @@
     };
 
     const PREF = "baycat.sidePanel.quickPanel";
+    const SP_PREF = "baycat.sidePanel.enabled";
     const ACTION_ID = "baycat-send-to-panel";
     const ICON_URL = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
 
-    const enabled = () => Services.prefs.getBoolPref(PREF, true);
+    // Composite gate (v0.1.6): the Quick Panel lives INSIDE the side
+    // panel - every entry point vanishes when EITHER pref is off.
+    const enabled = () =>
+        Services.prefs.getBoolPref(PREF, true) &&
+        Services.prefs.getBoolPref(SP_PREF, true);
 
     const isWebURL = spec => /^https?:/.test(spec || "");
 
@@ -128,6 +134,7 @@
             }
         };
         Services.prefs.addObserver(PREF, onPrefChange);
+        Services.prefs.addObserver(SP_PREF, onPrefChange);
 
         // --- tab context-menu item --------------------------------------
         const tabMenu = window.document.getElementById("tabContextMenu");
