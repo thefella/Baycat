@@ -25,6 +25,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - A side panel: Firefox's built-in panels (bookmarks, history,
   downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
+- The web panels also have optional auto-reloading, from 1-90 mins, and a 
 - Quick Panel: a web panel that you can send the current page to.
 - Backup and restore for workspaces, pinned tabs, and web panels, optionally copied
   between machines via Firefox Sync.
@@ -36,6 +37,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - Quick adding of privacy-focused search engines.
 - RAM and CPU usage on tab hover.
 - Some quality of life browser tweaks (No accidental clicking on the tab audio button 🔈, Find Bar at the top 🔎, *etc*...).
+- A Baycat pane in `about:preferences` — easily find the settings you need, no searching around in `about:config`.
 
 Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thefella.com)
 
