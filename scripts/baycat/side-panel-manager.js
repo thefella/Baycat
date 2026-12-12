@@ -1373,6 +1373,7 @@
 
     const buildPanelSection = () => {
         panelSection.replaceChildren();
+        const now = Date.now();
 
         for (const stock of visibleStock()) {
             const btn = el("toolbarbutton", {
@@ -1434,6 +1435,7 @@
             // Reload bar wrapper
             const wrap = el("hbox", { class: "baycat-rail-button-wrap" });
             wrap.appendChild(btn);
+
             if (panel.autoReload > 0) {
                 const track = el("hbox", {
                     class: "baycat-reload-track",
@@ -1443,6 +1445,17 @@
                     class: "baycat-reload-fill",
                     "data-baycat-panel": panel.id,
                 });
+                // Born with the true remaining fraction: mid-cycle
+                // rebuilds must not flash at the CSS 100% baseline
+                // (the anti-flash fix covers fresh arms only).
+                const fire = nextFire.get(panel.id);
+                if (fire !== undefined) {
+                    const start = lastFire.get(panel.id) ?? fire;
+                    const total = fire - start;
+                    const frac = total > 0 ?
+                        Math.min(1, Math.max(0, (fire - now) / total)) : 0;
+                    fill.style.width = Math.round(frac * 100) + "%";
+                }
                 track.appendChild(fill);
                 wrap.appendChild(track);
             }

@@ -1820,10 +1820,28 @@ not a blank slate.
   twice.
 - OWNER ADDITION at verification: width:100% baseline on the fill
   — kills the re-attach flash (a freshly rebuilt bar painted a
-  sliver until its first tick; full is the correct post-arm state,
-  so the only visible effect is removing mid-cycle-rebuild flashes)
-  and restores parity with the Tweaks injected base style, whose
-  fill also ships width:100%.
+  sliver until its first tick) and restores parity with the
+  Tweaks injected base style, whose fill also ships width:100%.
+- FOLLOW-UP BUG (owner-caught, live use): the baseline FLASHED
+  MID-CYCLE — arming panel 2's reload while panel 1 was mid-drain
+  made panel 1's bar jump to 100% then animate back to its true
+  fraction. Mechanism: the store write fires the DATA_PREF
+  observer, whose rebuild re-births EVERY bar at the stylesheet
+  baseline; full is correct only for fresh arms, wrong for
+  already-draining bars, and the 0.5s transition advertised the
+  correction for up to 500ms until the next tick. First assessment
+  of the baseline ("the only visible effect is removing
+  mid-cycle-rebuild flashes") was therefore exactly inverted for
+  mid-cycle bars — recorded as corrected here. FIX: bars are
+  BORN WITH THEIR TRUE WIDTH — the build loop paints the fill's
+  initial style.width from nextFire/lastFire at construction
+  (now = Date.now() hoisted to buildPanelSection's top), so a
+  mid-cycle rebuild holds its position; a fresh arm (no
+  nextFire entry yet at loop time — syncReloadSchedules runs at
+  the tail) still births at the 100% baseline, correct by
+  definition. The two-halves-agree property: live schedule ->
+  true width at birth, no schedule yet -> full. OWNER-VERIFIED:
+  arming panel 2 mid-drain leaves panel 1's bar unmoved.
 - SUBMENU: a nested <menu> in our own baycat-webpanel-context —
   OUR popup, built once at eval time, not Floorp's document-capture-
   rebuilt #webpanel-context, so the Tweaks v2.3.0 standalone-popup

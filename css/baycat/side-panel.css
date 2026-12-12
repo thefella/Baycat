@@ -178,18 +178,21 @@ toolbarbutton.baycat-rail-button {
 /* Countdown bar: track + fill, positioned against the wrapper. */
 #baycat-rail-panels .baycat-reload-track {
     position: absolute;
-    inset-inline: 18%;
+    inset-inline: 20%;
     bottom: 3px;
-    height: 3px;
-    border-radius: 2px;
+    height: .33em;
+    border-radius: .33em;
     overflow: hidden;
+    clip-path: border-box;
     pointer-events: none;
     background: var(--background-color-list-item-hover);
+    box-shadow: inset 0 0 .2em .05em rgb(from var(--background-color-overlay) r g b / 0.1);
 }
 
 #baycat-rail-panels .baycat-reload-fill {
     height: 100%;
     background: var(--border-color-selected);
+    border-right: solid 1px rgb(from var(--border-color) r g b / 0.15);
     width: 100%;
     transition: width 0.5s linear;
 }
