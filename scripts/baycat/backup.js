@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.1
+// @version        0.2.2
 // ==/UserScript==
 
 (() => {
@@ -234,6 +234,9 @@
                     currentURL: p.currentURL || p.homeURL,
                 };
                 if (p.desktop === true) entry.desktop = true;
+                if (Number.isFinite(p.autoReload) && p.autoReload > 0) {
+                    entry.autoReload = p.autoReload;
+                }
                 panels.push(entry);
             }
 
@@ -288,6 +291,9 @@
                 };
                 if (typeof p.name === "string" && p.name) entry.name = p.name;
                 if (p.desktop === true) entry.desktop = true;
+                if (Number.isFinite(p.autoReload) && p.autoReload > 0) {
+                    entry.autoReload = p.autoReload;
+                }
                 panels.push(entry);
             }
 

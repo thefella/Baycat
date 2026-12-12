@@ -169,6 +169,32 @@ toolbarbutton.baycat-rail-button {
     margin: var(--baycat-rail-button-margin) auto !important;
 }
 
+/* Reload-bar host: the wrapper is the containing block for the
+   per-panel countdown bar (in-button children break icon paint). */
+#baycat-rail-panels .baycat-rail-button-wrap {
+    position: relative;
+}
+
+/* Countdown bar: track + fill, positioned against the wrapper. */
+#baycat-rail-panels .baycat-reload-track {
+    position: absolute;
+    inset-inline: 18%;
+    bottom: 3px;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--background-color-list-item-hover);
+}
+
+#baycat-rail-panels .baycat-reload-fill {
+    height: 100%;
+    background: var(--border-color-selected);
+    width: 100%;
+    transition: width 0.5s linear;
+}
+
+
 /* ---- panel box ---- */
 #baycat-sidepanel-box {
     flex: 0 0 auto;

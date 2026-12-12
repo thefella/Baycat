@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.3
+// @version        0.11.4
 // ==/UserScript==
 
 (() => {
@@ -53,6 +53,8 @@
     const MAX_WEBPANELS = 10;
     const UA_MOBILE = "mobile";
     const UA_DESKTOP = "desktop";
+    const RELOAD_TICK_MS = 500; // countdown paint cadence
+    const RELOAD_MIN_INTERVAL = 30000;  // 30-second clamp
 
     const doc = window.document;
 
@@ -294,6 +296,9 @@
             entry.favicon = p.favicon;
         }
         if (p.desktop === true) entry.desktop = true;
+        if (Number.isFinite(p.autoReload) && p.autoReload > 0) {
+            entry.autoReload = p.autoReload;
+        }
         return entry;
     };
 
@@ -1046,6 +1051,89 @@
         registerPanelFavicon(panelId, spec);
     };
 
+    // ---------------- auto-reload engine (v0.11.4) ----------------
+
+    // Schedule state, keyed on panel id: epoch ms of the last fire and
+    // of the next. Deliberately NOT tied to any button object — bars
+    // are re-attached statelessly on every rebuild and painted off
+    // this Map alone.
+    const nextFire = new Map();
+    const lastFire = new Map();
+    let reloadTicker = null;
+
+    const reloadIntervalMs = p =>
+        Math.max(RELOAD_MIN_INTERVAL, p.autoReload * 60 * 1000);
+
+    const armReload = (panelId, p, from = Date.now()) => {
+        lastFire.set(panelId, from);
+        nextFire.set(panelId, from + reloadIntervalMs(p));
+    };
+
+    const disarmReload = panelId => {
+        nextFire.delete(panelId);
+        lastFire.delete(panelId);
+    };
+
+    // Aligns the schedule with the store. Called from buildPanelSection
+    // on every rebuild, so add/remove/change all converge here.
+    const syncReloadSchedules = () => {
+        const live = new Map(
+            parsePanels().filter(p => p.autoReload > 0).map(p => [p.id, p]));
+        for (const id of [...nextFire.keys()]) {
+            if (!live.has(id)) disarmReload(id);
+        }
+        for (const [id, p] of live) {
+            if (!nextFire.has(id)) armReload(id, p);
+        }
+    };
+
+    const paintReloadBars = now => {
+        if (!nextFire.size) return;
+        for (const wrap of panelSection.querySelectorAll(".baycat-reload-fill")) {
+            const id = wrap.getAttribute("data-baycat-panel");
+            const fire = nextFire.get(id);
+            if (fire === undefined) continue;
+            const start = lastFire.get(id) ?? fire;
+            const total = fire - start;
+            const frac = total > 0 ?
+                Math.min(1, Math.max(0, (fire - now) / total)) : 0;
+            wrap.style.width = Math.round(frac * 100) + "%";
+        }
+    };
+
+    const tickReload = () => {
+        const now = Date.now();
+        for (const id of [...nextFire.keys()]) {
+            if (now < nextFire.get(id)) continue;
+            const panel = parsePanels().find(p => p.id === id);
+            if (!panel || !(panel.autoReload > 0)) { disarmReload(id); continue; }
+            let b = browsers.get(id);
+            if (!b) {
+                // Reload-even-hidden: a panel on schedule that was never
+                // opened still gets its browser — built hidden, loaded,
+                // and the fresh load IS this cycle's refresh.
+                b = getBrowserFor(panel);
+                loadInto(b, panel, panel.currentURL || panel.homeURL);
+                armReload(id, panel, now);
+                continue;
+            }
+            try { b.reload(); } catch (e) { log("auto-reload failed:", id, e); }
+            armReload(id, panel, now);
+        }
+        paintReloadBars(now);
+    };
+
+    const syncReloadTicker = () => {
+        if (parsePanels().some(p => p.autoReload > 0)) {
+            if (!reloadTicker) {
+                reloadTicker = setInterval(tickReload, RELOAD_TICK_MS);
+            }
+        } else if (reloadTicker) {
+            clearInterval(reloadTicker);
+            reloadTicker = null;
+        }
+    };
+
     // v0.9.5: resolve the panel URL's container BEFORE construction.
     // A browser's context (cookie jar) is fixed at birth; the lowercase
     // usercontextid attribute is the spell Gecko reads.
@@ -1335,11 +1423,28 @@
                 "data-baycat-panel": panel.id,
                 context: "baycat-webpanel-context",
             });
+
             btn.addEventListener("command", () => {
                 if (activeId() === panel.id) hidePanel();
                 else showPanel(panel);
             });
-            panelSection.appendChild(btn);
+
+            // Reload bar wrapper
+            const wrap = el("hbox", { class: "baycat-rail-button-wrap" });
+            wrap.appendChild(btn);
+            if (panel.autoReload > 0) {
+                const track = el("hbox", {
+                    class: "baycat-reload-track",
+                    "data-baycat-panel": panel.id,
+                });
+                const fill = el("hbox", {
+                    class: "baycat-reload-fill",
+                    "data-baycat-panel": panel.id,
+                });
+                track.appendChild(fill);
+                wrap.appendChild(track);
+            }
+            panelSection.appendChild(wrap);
         }
 
         const addBtn = el("toolbarbutton", {
@@ -1348,7 +1453,6 @@
             image: "chrome://global/skin/icons/plus.svg",
             tooltiptext: msg("sidePanelAddTitle"),
         });
-
 
         addBtn.addEventListener("command", () => {
             // v0.9.2: refuse at the button, before asking for a URL.
@@ -1378,6 +1482,9 @@
 
 
         panelSection.appendChild(addBtn);
+
+        syncReloadSchedules();
+        syncReloadTicker();
 
         pruneBrowsers(new Set(allPanels().map(p => p.id)));
     };
@@ -1747,6 +1854,17 @@
         removeWebPanel(id) {
             writePanels(parsePanels().filter(p => p.id !== id));
             log("Removed web panel", id);
+        },
+        setAutoReload(id, minutes) {
+            const panels = parsePanels();
+            const p = panels.find(x => x.id === id);
+            if (!p) return false;
+            if (minutes > 0) p.autoReload = minutes;
+            else delete p.autoReload; // unset = no auto-reload
+            writePanels(panels);
+            log("Auto-reload for", id, "->",
+                minutes > 0 ? minutes + " min" : "(disabled)");
+            return true;
         },
         listWebPanels() { return parsePanels().map(p => ({ ...p })); },
         listStockPanels() { return visibleStock().map(s => ({ ...s })); },
