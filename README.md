@@ -34,6 +34,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - Import and export containers (and their URLs).
 - Auto-delete browsing history after a set amount of time.
 - Block third-party signin prompts.
+- Optional settings to restrict fonts to the default install of MacOS/Windows/Linux to help prevent font fingerprinting.
 - Quick adding of privacy-focused search engines.
 - RAM and CPU usage on tab hover.
 - Some quality of life browser tweaks (No accidental clicking on the tab audio button 🔈, Find Bar at the top 🔎, *etc*...).
@@ -107,6 +108,8 @@ Baycat/
 │       ├── workspace-ui.js        # User interface of workspaces
 │       ├── panels/
 │       │   └── quick-panel.html   # Quick Panel placeholder
+│       ├── fonts/
+│       │   └── fonts.json         # Fonts whitelist
 │       └── i18n/
 │           └── en.json            # English language file
 └── css/
@@ -238,6 +241,7 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                 |
 | *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)  |
 | *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts       |
+| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting           |
 | *baycat.findbar.top*                                   | false                              | Find bar position                      |
 | *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots      |
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)              |

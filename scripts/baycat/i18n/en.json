@@ -146,5 +146,7 @@
     "sidePanelAutoReload": "Auto-Reload…",
     "sidePanelAutoReloadMinutes": "Reload every {{minutes}} min",
     "sidePanelAutoReloadDisable": "Disable",
-    "sidePanelAutoReloadDisableAll": "Disable All"
+    "sidePanelAutoReloadDisableAll": "Disable All",
+    "limitFontsLabel": "Limit fonts visible to websites",
+    "limitFontsDesc": "Reduces font fingerprinting by restricting websites to a list of common fonts. May affect sites relying on uncommon local fonts. Web fonts are unaffected."
 }

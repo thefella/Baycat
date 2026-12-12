@@ -289,6 +289,99 @@ not a blank slate.
 - Verified live by owner: container tab, item appears second, opens
   containerless; plain tab menu untouched.
 
+## font-whitelist.js (Baycat Font Whitelist)
+
+### v0.1.0 — Per-platform font whitelist (anti-fingerprinting, opt-in)
+- WEEKEND-LIST ITEM (owner, Dec-11): "Anti font fingerprinting -
+  even possible??" — answered yes, natively. TREE-VERIFIED from
+  gfxPlatformFontList.cpp before design: font.system.whitelist is
+  a comma list read at font-list init; EMPTY = INACTIVE
+  (mFontFamilyWhitelistActive = !IsEmpty()), so untouched default
+  state is exactly stock behaviour. The parent process observes
+  the whitelist pref ITSELF and rebuilds live — InitFontList
+  flushes the font caches, ContentParent::NotifyUpdatedFonts
+  informs content processes, ForceGlobalReflow re-renders open
+  pages — so toggling needs NO RESTART in either direction.
+  Whitelisted-out families are removed from the list content
+  sees: enumeration AND glyph-metric probing both come up empty
+  for excluded fonts.
+- OWNER-DESIGNED STORAGE, after rejecting two assistant proposals
+  (a cfg-resident default list — rejected: a toggle-off ""
+  user value would strand the list, unrestoreable; then a
+  branch-boundary toggle — superseded): fonts.json, one CSV per
+  platform section, GENERATED at apply time — on =
+  setStringPref(csv), off = clearUserPref(). Lossless off/on by
+  construction; the JSON is the sole source of truth, zero new
+  Baycat-owned pref states. Location ruling: data files live in
+  subfolders like i18n/ — so fonts/fonts.json, sibling to
+  i18n/ and panels/, riding the wholesale suite copy unchanged.
+- TOGGLE: defaultPref("baycat.privacy.limitFonts", false) —
+  default-false by owner ruling ("quite impactful", though most
+  sites use web fonts, which the whitelist does not touch).
+  Settings row v0.6.4; loader slot 17 (owner-added), loader
+  0.2.15. Ownership trade accepted: while the toggle is on, the
+  feature OWNS font.system.whitelist — a user's hand-edited
+  value is overwritten on-on and cleared on-off; recourse is
+  custom_prefs.js or turning the toggle off.
+- LIST CURATION, the arc the drafts went through: owner ruled
+  "copy what Tor has" — but Tor's current per-platform lists
+  proved unretrievable, and the deeper finding is that Tor's
+  design is only half a whitelist: they BUNDLE their fonts
+  (Linux exposes ZERO system fonts; Windows/mac = bundled Noto +
+  a small system list), so verbatim copying gives Linux users a
+  whitelist of families many don't have. Without bundling, our
+  honest ceiling is the CLEAN-INSTALL BASELINE — the fonts every
+  unmodified install ships — which collapses each user's
+  self-installed fonts (the actual entropy) while leaving
+  mainstream rendering untouched. Assistant's first drafts
+  (pyllyukko-era Windows set + recalled mac/linux sets) were
+  REJECTED by owner instinct and rightly: Office-era fonts clean
+  Windows doesn't ship, macOS names dead in modern releases,
+  distro-rare Linux families. Rebuilt from PRIMARY manifests:
+  Microsoft "Font List Windows 10" (learn.microsoft.com/
+  typography) and Apple "Fonts included with macOS Sequoia"
+  (support.apple.com/120414) cross-checked against a
+  /System/Library/Fonts dump; Linux has no vendor manifest, so
+  it is the widest common-denominator set (DejaVu/Liberation/
+  Noto cores) plus the Croscore trio Arimo/Tinos/Cousine — the
+  metric-compatible faces fontconfig aliases onto
+  Arial/Times New Roman/Courier New requests, so Linux
+  substitution stays seamless and low-entropy. CJK/script faces
+  are deliberately IN (Segoe UI Emoji, Meiryo, PingFang, Geeza
+  Pro, Noto CJK): dropping them would break rendering on real
+  pages, a worse regression than the entropy they cost.
+- OWNER REJECTED the _meta key in fonts.json: rationale belongs
+  in the changelog, not as comments smuggled into a data file.
+  This entry is that rationale's home.
+- DELIVERY BUG, recorded honestly: the fetch URL shipped as
+  chrome://userChrome/content/baycat/fonts.json — WRONG SCHEME.
+  The in-suite precedent (containers.js line 18) fetches data
+  from chrome://userscripts/content/baycat/ — the same base the
+  loader serves scripts from. Result: fetch failed, loadCsv's
+  DESIGNED fail-safe (leave the pref untouched on an unreadable
+  file rather than apply an empty list) made the bug SILENT —
+  toggle on, pref untouched, font sites unchanged. Worse, the
+  assistant speculated deployment/installer gaps TWICE (owner
+  copies files manually while building) before reading the one
+  precedent file that settled it. The drain-direction lesson,
+  extended: in-suite conventions are precedent files — read
+  them, don't recall them; and diagnose from disk before
+  theorising about the owner's environment.
+- KNOWN BOUNDARIES (the feature's honest ledger): macOS list is
+  owner-machine-verified; win/linux CJK coverage is best-
+  judgement, unverified on those platforms; Linux uniformity is
+  inherently best-effort without bundling (distro variance
+  survives in the fine grain); maintenance = occasional
+  re-curation against the Microsoft/Apple manifests as OS
+  releases change their font sets.
+- OWNER-VERIFIED: toggle populates/clears the pref live, no
+  restart; fingerprint test site reports 1-in-~322,000 with the
+  whitelist on (joint result — owner also runs CanvasBlocker,
+  which noises the canvas/WebGL vectors; the whitelist closes
+  the font vector CB does not cover, complementary layers, and
+  native FPP from the cfg sits beneath both). Feature ruling
+  after review: KEEP.
+
 ## third-party-signin.js (Baycat Third-Party Sign-In)
 
 ### v0.1.0 — Third-party sign-in prompt blocking (channel observer)
@@ -425,6 +518,21 @@ not a blank slate.
 ---
 
 ## settings.js (Baycat Settings Pane)
+
+### v0.6.4 — Limit-fonts row (privacy card)
+- One PREFS entry for the font-whitelist feature (full arc in its
+  own section): baycat.privacy.limitFonts, bool, default false,
+  privacy section directly below blockSigninPrompts. Rides the
+  standard buildCheckboxRow machinery — zero bespoke code; the
+  backing pref's observer in font-whitelist.js does the work.
+- i18n: limitFontsLabel ("Limit fonts visible to websites"),
+  limitFontsDesc (may affect sites relying on uncommon local
+  fonts; web fonts unaffected) — owner-reviewed wording.
+- Bump 0.6.3 -> 0.6.4. Shares this unreleased session's check-in
+  with side-panel-manager 0.11.4, quick-panel 0.1.6,
+  font-whitelist 0.1.0 and loader 0.2.15.
+- OWNER-VERIFIED: row appears in the Privacy card, toggles
+  correctly, description renders.
 
 ### v0.6.3 — Side panel card follows its master toggle (whole-card gate)
 - FOLLOW-UP to quick-panel.js v0.1.6 (same session): with side

@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.3
+// @version        0.6.4
 // ==/UserScript==
 
 (() => {
@@ -106,6 +106,14 @@
             def: true,
             labelKey: "blockSigninPromptsLabel",
             descKey: "blockSigninPromptsDesc"
+        },
+        {
+            section: "privacy",
+            kind: "bool",
+            pref: "baycat.privacy.limitFonts",
+            def: false,
+            labelKey: "limitFontsLabel",
+            descKey: "limitFontsDesc"
         },
         {
             section: "appearance",
