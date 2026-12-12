@@ -25,7 +25,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - A side panel: Firefox's built-in panels (bookmarks, history,
   downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
-- The web panels also have optional auto-reloading, from 1-90 mins, and a 
+- The web panels also have optional auto-reloading, from 1-90 mins, and a per-panel request desktop/mobile option.
 - Quick Panel: a web panel that you can send the current page to.
 - Backup and restore for workspaces, pinned tabs, and web panels, optionally copied
   between machines via Firefox Sync.
@@ -92,10 +92,12 @@ Baycat/
 │   ├── baycat-loader.uc.js        # The only auto-loaded script
 │   └── baycat/
 │       ├── backup.js              # Backup select Baycat settings
-│       ├── containers.js          # Import the containers and URLs
+│       ├── containers.js          # Import containers and URLs
+│       ├── font-whitelist.js      # Font fingerprinting protection
 │       ├── history-expiry.js      # Auto-delete history
 │       ├── i18n.js                # Internationalisation
 │       ├── icon-pack.js           # Display icons for workspaces
+│       ├── link-no-container.js   # Open links in new tabs without containers
 │       ├── quick-panel.js         # Add a quick panel to the side panels
 │       ├── search-engines.js      # Add privacy-focused search engines
 │       ├── settings.js            # Settings pane in preferences
@@ -181,7 +183,7 @@ Works wherever Firefox works — adapt paths to your platform's profile and inst
    cat prefs/baycat.cfg >> "<Firefox install>/config.js"
    ```
 3. Copy `scripts/baycat-loader.uc.js` → `<profile>/chrome/JS/`
-4. Copy `scripts/baycat/` → `<profile>/chrome/JS/baycat/` (includes the `i18n/` packs and `panels/` folder)
+4. Copy `scripts/baycat/` → `<profile>/chrome/JS/baycat/` (includes the `i18n/` packs, `panels/` folder, and `fonts/` folder)
 5. Copy `containers/containers.json` → `<profile>/chrome/JS/baycat/` — the containers feature fetches it from there at startup
 6. Copy `img/icons/` → `<profile>/chrome/resources/baycat/icons/` — workspace icon artwork, served from `chrome://userChrome/content/baycat/icons/`
 7. Copy `css/baycat.css` → `<profile>/chrome/CSS/` and `css/baycat/` → `<profile>/chrome/CSS/baycat/`
