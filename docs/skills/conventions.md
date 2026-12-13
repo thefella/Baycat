@@ -12,10 +12,14 @@ description: House rules for the Baycat Firefox customisation suite — where tr
 
 ## Delivery form
 
-- Every paste-able change arrives as a complete fenced block with an explicit find/replace pair — one-liners included. Never piecemeal, never a line number alone.
+- Every paste-able change arrives as a complete fenced block with an explicit find/replace pair — one-liners included. Never piecemeal, never a line number alone. Heavily-modified files are delivered whole instead: a complete file the owner pastes over the old one; pairs remain the form for surgical edits.
 - Code blocks are never interrupted by commentary. Asides, corrections, and withdrawn experiments come before or after the block, never inside it. A tangent withdrawn in prose but already inside a deliverable SHIPS — so withdraw it before it enters deliverable text.
 - A multi-block delivery states every block's exact location (anchor text on disk), once, after all blocks.
+- Comments in delivered code: one to four lines, and only where a seam is genuinely non-obvious (a guard's load-bearing ordering, a counter-intuitive API quirk). Design stories, feature narratives, and rationale live in the changelog, never in the code.
+- Code, comments, changelog prose, and all deliverable text name NO projects but Baycat and Firefox. Other projects may be consulted as references at planning time, but are never mentioned in anything written to disk. If their patterns are truly load-bearing, describe the mechanism neutrally ("peer-implementation audit found...").
 - Prose and skill files are written WITHOUT manual line breaks mid-sentence. Lines wrap by themselves in every renderer; hard-wrapped text is a defect. Code blocks follow the language's own line discipline.
+- Existing suite assets outrank invention: icons, glyphs, pref names, i18n keys, and idioms already in-tree are found by reading disk BEFORE drafting. Introducing a new asset when an existing one serves is a failure even when the new asset technically works.
+- Read the answer off disk instead of asking the owner for it. Anything checkable — how a tweak landed, what a pref's value is, whether a block shipped — is verified by reading the file, not by requesting a paste or confirmation from the owner.
 
 ## Probe before writing
 
@@ -37,8 +41,10 @@ description: House rules for the Baycat Firefox customisation suite — where tr
 ## Changelog (the honest ledger)
 
 - Newest-first under each script's section. Entry anatomy: origin (owner request verbatim where notable), mechanics with the load-bearing decisions, lessons/process failures recorded by name and plainly, known boundaries, OWNER-VERIFIED line only after the owner has verified live.
-- Claims the changelog makes must stay true. When later work proves an earlier claim wrong, AMEND the entry and record the correction — never leave a false statement standing.
+- NOTHING enters the ledger before it exists on disk. Entries are written only after the owner has pasted, the delivery is disk-verified, and (for OWNER-VERIFIED lines) live-tested — never before, never as an accompanying artefact of a code delivery. Writing history ahead of shipment is the cardinal failure of this section.
+- Claims the changelog makes must stay true. When later work proves an earlier claim wrong, AMEND the entry and record the correction — never leave a false statement standing. An entry must not reference versions that never shipped.
 - Recurring failure family, permanent record: delivering unverified blocks, reading a remote copy as truth, pasted-but-withdrawn residue, mid-block interruptions, in-suite conventions recalled instead of read. Before any delivery: re-read the finished block against disk or search-verify it landed; checking that anchor sites exist is not checking the delivery.
+- Sequence failures, permanent record (2026-12-13 session): (1) attempting the changelog write before anything had shipped; (2) editing a file in the same turn as asking permission to edit it — the question is the gate, not the decoration; when asked, WAIT. (3) Repeating a failed/truncated read a dozen-plus times instead of fixing the read once; a read that returns the same wrong window twice is a broken read, diagnose it, do not resend it.
 
 ## Style (unchanged, binding)
 

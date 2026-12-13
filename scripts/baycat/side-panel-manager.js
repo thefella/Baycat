@@ -1594,10 +1594,9 @@
     const ctxOpenMain = el("menuitem");
     const ctxUpdateURL = el("menuitem");
 
-    // v0.11.4: Auto-Reload submenu. Own popup, nested <menu> - ours,
-    // not a Floorp-style rebuilt popup, so nesting survives. Disable
-    // (0) shares the radio group; Disable All is a plain item after a
-    // separator and clears every panel's schedule in ONE store write
+    // v0.11.4: Auto-Reload submenu. Own popup, nested <menu>. Disable (0)
+    // shares the radio group; Disable All is a plain item after a separator
+    // and clears every panel's schedule in ONE store write
     // (not N setAutoReload calls).
     const ctxReload = el("menu");
     const ctxReloadPopup = el("menupopup");

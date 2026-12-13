@@ -63,7 +63,7 @@
     // custom tab values instead of being stamped with the active workspace.
     let restoring = true;
 
-    // Close keep-alive state (Floorp-Tweaks v5.3.1 pattern). v0.1.13 adds
+    // Close keep-alive state. v0.1.13 adds
     // removingTabs: on this build the successor TabSelect fires BEFORE the
     // TabClose dispatch and before any closing flag is recorded (probes:
     // "closing tabs: NONE"), so the keep-alive is armed at removeTab ENTRY

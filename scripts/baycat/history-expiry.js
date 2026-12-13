@@ -83,7 +83,7 @@
 
     let timer = null;
 
-    // Inherited Floorp semantics: ANY write re-anchors session-only.
+    // ANY write re-anchors session-only.
     const onPrefChange = () => {
         sessionStartedAt = new Date();
         prune();
