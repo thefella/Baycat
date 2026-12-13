@@ -233,6 +233,7 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | Pref                                                   | Default                            | Function                               |
 | ------------------------------------------------------ | ---------------------------------- | -------------------------------------- |
 | *baycat.debug*                                         | false                              | Show debug info in the browser console |
+| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                      |
 | *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail               |
 | *baycat.sidePanel.side*                                | start                              | Side for panels                        |
 | *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels                |

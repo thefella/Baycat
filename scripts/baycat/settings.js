@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.4
+// @version        0.6.5
 // ==/UserScript==
 
 (() => {
@@ -50,6 +50,7 @@
     const STOCK_DEFAULTS = ["bookmarks", "history", "downloads"];
 
     const SECTIONS = [
+        { id: "workspaces", labelKey: "settingsSectionWorkspaces" },
         { id: "sidePanel", labelKey: "settingsSectionSidePanel" },
         { id: "tabs", labelKey: "settingsSectionTabs" },
         { id: "privacy", labelKey: "settingsSectionPrivacy" },
@@ -90,6 +91,14 @@
             def: true,
             labelKey: "quickPanelLabel",
             descKey: "quickPanelDesc"
+        },
+        {
+            section: "workspaces",
+            kind: "bool",
+            pref: "baycat.workspaces.enabled",
+            def: true,
+            labelKey: "workspacesEnabledLabel",
+            descKey: "workspacesEnabledDesc"
         },
         {
             section: "tabs",
@@ -253,6 +262,7 @@
         privacy: "chrome://browser/skin/preferences/category-privacy-security.svg",
         appearance: "chrome://global/skin/icons/eye.svg",
         history: "chrome://browser/skin/history.svg",
+        workspaces: "chrome://browser/skin/grid-sparkle.svg",
         backup: "chrome://global/skin/icons/reload.svg",
         containers: "chrome://browser/skin/controlcenter/tracking-protection.svg",
         containersTransfer: "chrome://browser/skin/controlcenter/tracking-protection.svg",

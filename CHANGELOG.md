@@ -582,6 +582,18 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.5/v0.6.6 — Workspaces master toggle
+
+- v0.6.5: Workspaces card added - one bool row on baycat.workspaces.enabled
+  (default true), the master gate for the suite's largest feature, so the
+  card uses the suite's existing grid-sparkle.svg workspaces icon rather
+  than minting a new one. Single row: the toggle IS the gate, no grey-out
+  cascade needed (contrast: the side-panel card's whole-card disable).
+- v0.6.6: card moved to FIRST in the pane, owner-ruled ("it's the biggest
+  feature of the suite!" - placement after tab hover resources was my
+  misjudgement of the suite's hierarchy).
+- OWNER-VERIFIED: toggle flips workspaces live; card placement correct.
+
 ### v0.6.4 — Limit-fonts row (privacy card)
 - One PREFS entry for the font-whitelist feature (full arc in its
   own section): baycat.privacy.limitFonts, bool, default false,
@@ -1659,6 +1671,45 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.2.0 — Workspaces off-switch (live flip)
+
+- ORIGIN: owner floated "a new pref that turned workspaces off" - remove the
+  toolbar button, side panel buttons, tab context menu, decide tab fate, keep
+  the data for re-enable. Rulings agreed before build:
+  baycat.workspaces.enabled (default TRUE), LIVE flip, re-enable ALWAYS
+  restores baycat.workspaces.active. The "restore or start fresh" option was
+  declined: fresh start is one click away via the workspace list, restore is
+  state already stored for free, and an extra pref doubles the audit surface.
+- GATES: enabled() is the first line of TabOpen, TabClose, TabSelect, the
+  removeTab pre-arm, and updateVisibility itself (a stray store write such as
+  a backup restore could otherwise re-hide tabs behind the switch).
+  restoreAttribution clears the `restoring` flag BEFORE its disabled
+  early-return - leaving it true would suppress TabOpen stamping into the
+  re-enabled future and corrupt attribution on the flip-back. Boot-disabled:
+  flag cleared, no stamping, showAllTabs() as belt-and-braces for a session
+  that may carry hidden tabs.
+- TRANSITIONS: one pref observer owns the flip. Disable shows every tab,
+  strips baycat-workspace-hidden (an off-switch must not strand hidden tabs
+  with no lever to reveal them), and unarms the keep-alive. Enable replays
+  restoreAttribution() verbatim - tabs created while off land in Default,
+  same as unrecorded tabs always have. UI lifecycle (toolbar widget, menus)
+  is delegated to workspace-ui.js through the __baycatWsUIBoot /
+  __baycatWsUIDispose hooks; the manager never touches CustomizableUI.
+- OFF-SWITCH AUDIT alignment: the two pre-identified seams closed inside this
+  delivery rather than front-run as dead code - workspace-pins v0.1.4 gains
+  the disabled check, restoreAttribution is gated. Both would otherwise burn
+  real work behind the off-switch: the audit's own failure class.
+- Boundaries: attribution and the registry are never destroyed on disable;
+  backup/restore keep working while off (data-layer operations). A flip in
+  the narrow manager-before-UI window finds the hooks unset and no-ops
+  (guarded ?.()); the UI installs per the pref at its next boot.
+- OWNER-VERIFIED: live disable flip pass. Restart-disabled and full
+  re-enable-restore cycles not yet separately exercised.
+- PREFS LEDGER: baycat.workspaces.enabled declared in prefs/baycat.cfg
+  (defaultPref, true) and documented in README.md's preferences table.
+  buttonPlacement deliberately absent from both: runtime state written by
+  the UI on disable, same class as store/active.
+
 ### v0.1.14 — Restart always landed on Default (restore-time TabSelect chase)
 - OWNER BUG: restarting Firefox always returned to the Default
   workspace, never the saved active one (baycat.workspaces.active
@@ -1855,6 +1906,27 @@ not a blank slate.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.4.0 — Live-flip support for the off-switch
+
+- Teardown + rebuild plumbing for the manager's flip: boot() gains the
+  enabled gate and pre-cleans (all installs are append-only, so a
+  re-enable after disable must wipe tagged rows before rebuilding);
+  dispose() removes the all-tabs section rows ([data-baycat-item]), the
+  tab-context section ([data-baycat-section]), and the toolbar widget.
+  Both hooks are exposed on the window before the i18n wait, so an early
+  flip finds them.
+- PLACEMENT LESSON (owner-run live probe on this build): CustomizableUI
+  destroyWidget removes the node cleanly but DROPS the placement record
+  (getPlacementOfWidget -> NONE afterwards). The probe's stub re-place
+  only recovered pos=6 because the probe itself carried the captured
+  value. Therefore disable captures getPlacementOfWidget into
+  baycat.workspaces.buttonPlacement (area + position stored generically -
+  the user may have dragged the button to any area) BEFORE destroy; enable
+  replays it via addWidgetToArea after re-registration, falling back to
+  the default-placement logic when the pref is empty.
+- OWNER-VERIFIED: live disable/re-enable flip; button, both menus, and
+  placement all restored correctly.
+
 ### v0.3.8 — Toolbar button tooltip: tooltiptext, not dynamic-shortcut-tooltip
 - Bug: hovering the Workspaces toolbar button showed the literal string
   "undefined". The label attribute was correct ("Workspaces" — verified
@@ -1932,6 +2004,20 @@ not a blank slate.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.11.5 — Workspaces off-switch gates (rail)
+
+- buildWorkspaceSection() and updateWorkspaceChecks() gain the enabled
+  first-line; buildWorkspaceSection's gate doubles as the wipe on a
+  boot-disabled start (rows stay cleared). WS_ENABLED_PREF constant joins
+  the two existing workspace pref constants; one new observer drives the
+  flip so the rail's workspace section follows the master pref.
+- The v0.9.x workspace context menu, icon picker, and panel-section
+  workspace scoping needed no new code: they dereference BW at call time and
+  their menus only attach to rows buildWorkspaceSection no longer creates
+  while off.
+- OWNER-VERIFIED: rail workspace section clears on disable and rebuilds on
+  enable (part of the live flip pass).
 
 ### v0.11.4 — Per-panel auto-reload (engine, countdown bar, menu ladder)
 - FEATURE (owner-directed; direct port of the Floorp Tweaks
@@ -3269,6 +3355,18 @@ not a blank slate.
 
 ## workspace-pins.js (Baycat Per-Workspace Pins)
 
+### v0.1.4 — Off-switch guard extension
+- repair() gains the disabled check: BaycatWorkspaces absent, feature
+  disabled, OR <=1 workspaces. The disabled condition is load-bearing - the
+  store may hold many workspaces while the feature is off, and the old guard
+  (audit-era, <=1 only) would sail through and keep classifying/repairing the
+  strip behind the switch. The observer stays attached and dies with the
+  window; its callback is now a constant-time guard. Deliberately NOT
+  front-run as a pre-fix: the off-path is untestable dead code before the
+  pref exists, and it folds into this delivery as one version.
+- OWNER-VERIFIED: live regression check repeated from the audit - two
+  workspaces with foreign pins still repair contiguity with the feature on.
+
 ### v0.1.3 — Off-switch audit hardening: single-workspace early-out
 - ORIGIN: the suite-wide off-switch audit (its own section) found the
   pins MutationObserver event-driven but unconditional — every tab-
@@ -3311,6 +3409,12 @@ not a blank slate.
 ---
 
 ## workspace-keys.js (Baycat Workspace Keys)
+
+### v0.1.2 — Off-switch gate
+- cycle() first-line: enabled boolean checked beside the existing API and
+  two-workspace guards. keydown itself is only reached on Alt+Shift+Arrow,
+  so the audit cost while off is zero.
+- OWNER-VERIFIED: shortcut inert while disabled (part of the live flip pass).
 
 ### v0.1.1 — Header slimmed
 - Keyboard cycling via the native BaycatWorkspaces API; defers

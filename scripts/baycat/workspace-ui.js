@@ -4,12 +4,15 @@
 //                 a workspace section in the "List all tabs" panelview,
 //                 a CustomizableUI-registered Workspaces toolbar button,
 //                 and a "Move to workspace" tab-context submenu. Strings
-//                 via BaycatI18n. See CHANGELOG.md for history and the
-//                 widget-lifecycle lessons.
+//                 via BaycatI18n. Skips install entirely when workspaces
+//                 are disabled (baycat.workspaces.enabled); tears down
+//                 and rebuilds on the live flip via the manager's
+//                 boot/dispose hooks. See CHANGELOG.md for history and
+//                 the widget-lifecycle lessons.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.3.9
+// @version        0.4.0
 // ==/UserScript==
 
 (() => {
@@ -24,6 +27,13 @@
         return;
     }
     window.__baycatUI = true;
+
+    const ENABLED_PREF = "baycat.workspaces.enabled";
+    const BUTTON_PLACEMENT_PREF = "baycat.workspaces.buttonPlacement";
+    const UI_BOOT_HOOK = "__baycatWsUIBoot";
+    const UI_DISPOSE_HOOK = "__baycatWsUIDispose";
+
+    const wsEnabled = () => Services.prefs.getBoolPref(ENABLED_PREF, true);
 
     const TAG = "[Baycat][UI]";
     const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
@@ -378,6 +388,68 @@
         }
     };
 
+    // ---------------- teardown + widget placement (v0.4.0) ----------------------
+    // Live flip support. Every install path in this file is append-only, so
+    // boot() pre-cleans with these teardowns before rebuilding.
+
+    const teardownAllTabsSection = () => {
+        for (const node of document.querySelectorAll("[data-baycat-item]")) {
+            node.remove();
+        }
+    };
+
+    const teardownTabContextMenu = () => {
+        const ctx = document.getElementById(TAB_CONTEXT_MENU_ID);
+        if (!ctx) return;
+        for (const node of [...ctx.querySelectorAll("[data-baycat-section]")]) {
+            node.remove();
+        }
+    };
+
+    const removeToolbarWidget = () => {
+        const CUI = window.CustomizableUI;
+        if (typeof CUI?.destroyWidget !== "function") {
+            // Fallback without CUI: direct-DOM button, remove by id.
+            document.getElementById(WIDGET_ID)?.remove();
+            return;
+        }
+        // Capture the saved placement BEFORE destroy: destroyWidget drops the
+        // placement record entirely (owner-run live probe - node removed
+        // cleanly, getPlacementOfWidget NONE afterwards). Area is stored
+        // generically: the user may have dragged the button to any area.
+        const placement = CUI.getPlacementOfWidget(WIDGET_ID);
+        if (placement) {
+            try {
+                Services.prefs.setStringPref(BUTTON_PLACEMENT_PREF,
+                    JSON.stringify({
+                        area: placement.area,
+                        position: placement.position,
+                    }));
+            } catch (e) { log("placement capture failed:", e); }
+        }
+        try { CUI.destroyWidget(WIDGET_ID); } catch (e) {
+            log("destroyWidget failed:", e);
+        }
+    };
+
+    const applySavedPlacement = () => {
+        const CUI = window.CustomizableUI;
+        if (typeof CUI?.addWidgetToArea !== "function") return;
+        let saved = null;
+        try {
+            saved = JSON.parse(
+                Services.prefs.getStringPref(BUTTON_PLACEMENT_PREF, ""));
+        } catch (e) {}
+        if (!saved?.area) return;
+        try {
+            CUI.addWidgetToArea(WIDGET_ID, saved.area, saved.position);
+            CUI.ensureWidgetPlacedInWindow(WIDGET_ID, window);
+            log("Toolbar widget restored to saved placement:", saved);
+        } catch (e) {
+            log("Saved placement restore failed:", e);
+        }
+    };
+
     // 3. Tab context menu: Move to workspace ------------------------------------
     const TAB_CONTEXT_MENU_ID = "tabContextMenu";
 
@@ -426,11 +498,26 @@
     // button and tab menu install immediately after i18n resolves; the
     // all-tabs section stamps its template and attaches in the same pass.
     const boot = () => {
+        if (!wsEnabled()) return;
+        teardownAllTabsSection();
+        teardownTabContextMenu();
         setupToolbarWidget();
+        applySavedPlacement();
         setupTabContextMenu();
         setupAllTabsSection();
         log("UI ready.");
     };
+
+    // Hooks for the manager-owned flip (workspace-manager.js)
+    const dispose = () => {
+        teardownAllTabsSection();
+        teardownTabContextMenu();
+        removeToolbarWidget();
+        log("UI torn down for disabled workspaces.");
+    };
+
+    window[UI_BOOT_HOOK] = boot;
+    window[UI_DISPOSE_HOOK] = dispose;
 
     if (I18N?.ready && typeof I18N.ready.then === "function") {
         I18N.ready.then(boot, boot); // boot either way; msg() falls back to keys

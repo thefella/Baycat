@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.1.4
 // ==/UserScript==
 
 (() => {
@@ -52,9 +52,10 @@
 
     // Classify + conditional repair. Idempotent: safe to run on every change.
     const repair = (duringDrag = false) => {
-        // Off-switch audit hardening: with zero or one workspace there is
-        // nothing to classify or repair - skip the whole pass.
+        // Off-switch audit hardening: feature disabled (or absent), or zero
+        // or one workspace in the registry - nothing to classify or repair.
         if (!window.BaycatWorkspaces ||
+            !Services.prefs.getBoolPref("baycat.workspaces.enabled", true) ||
             window.BaycatWorkspaces.listWorkspaces().length <= 1) return;
         const ws = window.BaycatWorkspaces?.currentWorkspace || "default";
 

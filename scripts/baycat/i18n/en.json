@@ -148,5 +148,8 @@
     "sidePanelAutoReloadDisable": "Disable",
     "sidePanelAutoReloadDisableAll": "Disable All",
     "limitFontsLabel": "Limit fonts visible to websites",
-    "limitFontsDesc": "Reduces font fingerprinting by restricting websites to a list of common fonts. May affect sites relying on uncommon local fonts. Web fonts are unaffected."
+    "limitFontsDesc": "Reduces font fingerprinting by restricting websites to a list of common fonts. May affect sites relying on uncommon local fonts. Web fonts are unaffected.",
+    "settingsSectionWorkspaces": "Workspaces",
+    "workspacesEnabledLabel": "Enable workspaces",
+    "workspacesEnabledDesc": "Your workspace layout and tab assignments are remembered while this is off."
 }

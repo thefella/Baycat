@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.4
+// @version        0.11.5
 // ==/UserScript==
 
 (() => {
@@ -35,6 +35,7 @@
     const STOCK_PREF = "baycat.sidePanel.stockPanels";
     const WS_STORE_PREF = "baycat.workspaces.store";
     const WS_ACTIVE_PREF = "baycat.workspaces.active";
+    const WS_ENABLED_PREF = "baycat.workspaces.enabled";
     const FLOAT_PREF = "baycat.sidePanel.float";
     const FWIDTH_PREF = "baycat.sidePanel.floatWidth";
     const DYN_PREF = "baycat.sidePanel.quickPanel";
@@ -634,7 +635,7 @@
     };
 
     const updateWorkspaceChecks = () => {
-        if (!BW) return;
+        if (!BW || !Services.prefs.getBoolPref(WS_ENABLED_PREF, true)) return;
         for (const btn of wsSection.querySelectorAll("[data-baycat-ws]")) {
             btn.setAttribute("checked",
                 btn.getAttribute("data-baycat-ws") === BW.currentWorkspace ?
@@ -644,7 +645,9 @@
 
     const buildWorkspaceSection = () => {
         wsSection.replaceChildren();
-        if (!BW) return;
+        // Disabled: rows stay cleared (the pref observer below drives the
+        // flip, so this gate doubles as the wipe on disable).
+        if (!BW || !Services.prefs.getBoolPref(WS_ENABLED_PREF, true)) return;
         for (const ws of BW.listWorkspaces()) {
             const btn = el("toolbarbutton", {
                 class: "baycat-rail-button",
@@ -1864,6 +1867,7 @@
     Services.prefs.addObserver(STOCK_PREF, onStockPrefChange);
     Services.prefs.addObserver(FLOAT_PREF, onFloatChange);
     Services.prefs.addObserver(DYN_PREF, onDynamicPrefChange);
+
     if (BW) {
         const onWsPref = () => {
             buildWorkspaceSection();
@@ -1871,6 +1875,11 @@
         };
         Services.prefs.addObserver(WS_STORE_PREF, onWsPref);
         Services.prefs.addObserver(WS_ACTIVE_PREF, updateWorkspaceChecks);
+        // Live flip: the rail's workspace section follows the master pref.
+        // Off: buildWorkspaceSection's gate leaves the section empty. On: rows rebuild fresh.
+        Services.prefs.addObserver(WS_ENABLED_PREF, () => {
+            buildWorkspaceSection();
+        });
     }
 
     // ---------------- public API ----------------

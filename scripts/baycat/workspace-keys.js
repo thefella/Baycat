@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {
@@ -15,7 +15,7 @@
 
     const cycle = dir => {
         const BW = window.BaycatWorkspaces;
-        if (!BW) return;
+        if (!BW || !Services.prefs.getBoolPref("baycat.workspaces.enabled", true)) return;
         const list = BW.listWorkspaces();
         if (list.length < 2) return;
         const idx = list.findIndex(w => w.id === BW.currentWorkspace);

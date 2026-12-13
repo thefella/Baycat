@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.14
+// @version        0.2.0
 // ==/UserScript==
 
 (() => {
@@ -24,8 +24,14 @@
     const PREF_ACTIVE = "baycat.workspaces.active";
     const KEEP_MS = 500;
     const MAX_WORKSPACES = 8;
+    const ENABLED_PREF = "baycat.workspaces.enabled";
+    const UI_BOOT_HOOK = "__baycatWsUIBoot";
+    const UI_DISPOSE_HOOK = "__baycatWsUIDispose";
 
     const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
+
+    const enabled = () =>
+        Services.prefs.getBoolPref(ENABLED_PREF, true);
 
     // ---------------- registry (pref-backed JSON) -----------------------------
     let store = (() => {
@@ -103,7 +109,11 @@
     };
 
     const restoreAttribution = () => {
+        // The flag is cleared BEFORE the disabled early-return: leaving it
+        // true would suppress TabOpen stamping into the re-enabled future
+        // and corrupt attribution on the flip-back.
         restoring = false;
+        if (!enabled()) return; // boot-disabled: no stamping, no visibility work
         for (const tab of gBrowser.tabs) {
             if (tab.hasAttribute(ATTR) || tab.closing) continue;
             const id = ssGet(tab);
@@ -127,18 +137,22 @@
         log("Attribution restored.");
     };
 
-    const whenRestored = () => {
+    const whenRestored = done => {
         const ss = window.SessionStore;
         const p = ss?.promiseAllWindowsRestored;
         if (p && typeof p.then === "function") {
-            p.then(() => restoreAttribution(), () => restoreAttribution());
+            p.then(done, done);
         } else {
-            restoreAttribution();
+            done();
         }
     };
 
     // ---------------- visibility --------------------------------------------------
     const updateVisibility = () => {
+        // Off: never show/hide. The enable/disable transitions run their
+        // own explicit passes, so no store write (e.g. a backup restore)
+        // can re-hide tabs behind the off-switch.
+        if (!enabled()) return;
         // TWO PASSES, SHOWS FIRST: Firefox's hideTab refuses to hide a tab
         // when it is the window's only visible tab (it needs at least one
         // visible tab to maintain the session). If we interleaved shows and
@@ -200,13 +214,17 @@
     // ---------------- events ----------------------------------------------------------
     window.addEventListener("TabOpen", ev => {
         const tab = ev.target;
-        if (restoring) return; // restore pass attributes saved tabs itself
+        // Off while disabled: unattributed tabs are stamped by
+        // restoreAttribution() on the next enable instead.
+        if (restoring || !enabled()) return;
         if (!tab.hasAttribute(ATTR)) setWorkspaceOf(tab, current);
     });
 
     window.addEventListener("TabClose", ev => {
         const tab = ev.target;
-        if (!tab || tab.pinned) return;
+        // Gate FIRST: with the feature off the keep-alive would defend a
+        // workspace that no longer governs the strip.
+        if (!enabled() || !tab || tab.pinned) return;
         const ws = workspaceOf(tab);
         if (ws !== current) return;
 
@@ -232,7 +250,7 @@
     // Restore-time selections are ignored; restoreAttribution()
     // reconciles selection after session restore completes.
     window.addEventListener("TabSelect", () => {
-        if (restoring) return;
+        if (restoring || !enabled()) return;
         const tab = gBrowser.selectedTab;
         if (!tab) return;
         const ws = workspaceOf(tab);
@@ -272,7 +290,8 @@
     const nativeRemoveTab = gBrowser.removeTab;
     gBrowser.removeTab = function (aTab, aParams, aSkipPermitUnload) {
         try {
-            if (aTab && !aTab.pinned && workspaceOf(aTab) === current) {
+            if (enabled() && aTab && !aTab.pinned &&
+                workspaceOf(aTab) === current) {
                 keepWS = current;
                 keepUntil = Date.now() + KEEP_MS;
             }
@@ -283,6 +302,43 @@
                 gBrowser, aTab, aParams, aSkipPermitUnload);
         } finally {
             removingTabs.delete(aTab);
+        }
+    };
+
+    // ---------------- enable / disable transitions ------------------------------
+    const showAllTabs = () => {
+        for (const tab of gBrowser.tabs) {
+            if (tab.closing || tab.pinned) continue;
+            if (tab.hidden) {
+                try { gBrowser.showTab(tab); } catch (e) { log("showTab failed:", e); }
+            }
+        }
+        for (const tab of gBrowser.tabs) {
+            if (tab.closing || !tab.pinned) continue;
+            if (tab.hasAttribute(HIDDEN_ATTR)) tab.removeAttribute(HIDDEN_ATTR);
+        }
+        try { gBrowser.tabContainer._invalidateCachedVisibleTabs(); } catch (e) {}
+    };
+
+    const applyEnable = () => {
+        restoreAttribution();
+        window[UI_BOOT_HOOK]?.();
+    };
+
+    const applyDisable = () => {
+        showAllTabs();
+        keepWS = null;
+        keepUntil = 0;
+        window[UI_DISPOSE_HOOK]?.();
+    };
+
+    const applyEnabledAtBoot = () => {
+        if (enabled()) {
+            restoreAttribution();
+            window[UI_BOOT_HOOK]?.();
+        } else {
+            restoreAttribution(); // clears `restoring`; early-returns on disabled
+            showAllTabs();        // belt-and-braces: session may carry hidden tabs
         }
     };
 
@@ -533,7 +589,14 @@
         updateVisibility,
     };
 
+    // Single owner of the flip: one observer here drives both directions
+    Services.prefs.addObserver(ENABLED_PREF, () => {
+        if (enabled()) applyEnable();
+        else applyDisable();
+    });
+
     window.BaycatWorkspaces = api;
-    whenRestored();
-    log("Ready. Active workspace:", current);
+    whenRestored(applyEnabledAtBoot);
+    log("Ready. Active workspace:", current,
+        enabled() ? "(enabled)" : "(disabled)");
 })();
