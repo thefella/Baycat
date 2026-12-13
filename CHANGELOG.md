@@ -2005,6 +2005,54 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.0 — Stock-panel header extensions (manage bookmarks, clear downloads)
+
+- ORIGIN: owner's list item - a "Manage bookmarks" button in the stock
+  bookmarks panel header, extended on his suggestion to a "Clear downloads"
+  button on the downloads panel via one registry mechanism
+  (extraButton per STOCK_PANELS entry) rather than special cases.
+- Manage button: PlacesCommandHook.showPlacesOrganizer(), bare call -
+  probe-verified the function exists and takes zero arguments (length: 0);
+  the delivery's initial "BookmarksMenu" argument was wrong and removed.
+  Icon: in-tree places/folder-smart.svg (existence verified). Fallback
+  openDialog retained for a missing hook.
+- Clear button: matches the NATIVE about:downloads Clear command exactly,
+  read from in-tree allDownloadsView.js: list.removeFinished() PLUS
+  PlacesUtils.history.removeVisitsByFilter({ transition: DOWNLOAD }).
+  DELIVERY FAILURE recorded: the initial implementation called
+  removeFinished() only, on my wrong claim that the native Clear was
+  list-only and Places erasure was the heavier "sanitize" behaviour.
+  Wrong layer: the panel's rows are HISTORY downloads (Places-backed),
+  so the list was empty yet rows persisted - the owner's probe showed
+  zero finished items while the panel stayed full. Three probe rounds
+  were spent before the in-tree read corrected the semantics. The
+  original "list semantics" ruling was REVERSED: the native Clear does
+  erase DOWNLOAD-transition visits; the button now matches it.
+  Files on disk are untouched; browsing history is untouched.
+- Visibility sync: stockExtraButtons built once at scaffold time;
+  syncStockExtraButtons(id) is called EXPLICITLY with the panel id from
+  showPanel after data-active-panel is set, and with null from hidePanel.
+  DELIVERY FAILURE recorded: the first version read activeId()
+  internally and was called from showPanel BEFORE panelBox.hidden was
+  cleared - it synced against the previous panel's state and the icons
+  visibly leapt from stock panel to stock panel. Fixed by making the id
+  an explicit parameter; found and fixed live by the owner.
+- DELIVERY FAILURE, process-level, permanent record: this feature's
+  delivery was contaminated end to end - garbage tokens inside paste
+  blocks, a withdrawn block retracted only in prose (the owner pasted it
+  anyway, causing a parse-fatal duplicate stockExtraButtons declaration),
+  contradictory versions of the same pair, in-block commentary, and
+  repeated identical failed reads (inverted start/end parameters, resent
+  dozens of times). The owner diagnosed and drove the repairs. The
+  conventions file gained the two-change rule from this session:
+  the second identical failure requires a different action, never a
+  resend; and deliveries are composed complete, then re-read against
+  the target file before sending.
+- OWNER-VERIFIED: live - manage button opens the Library; clear button
+  empties the panel including past-session rows; extra buttons show only
+  on their own panel (no jumping); hidePanel clears them.
+
+
 ### v0.11.6 — Workspace shortcut labels on rail tooltips
 
 - Rail workspace buttons append their registry-position shortcut (from

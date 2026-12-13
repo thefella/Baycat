@@ -43,6 +43,8 @@
     "sidePanelRequestMobile": "Request Mobile Version",
     "sidePanelRequestDesktop": "View Desktop Site",
     "sidePanelClearPanel": "Clear Quick Panel",
+    "stockPanelManageBookmarks": "Manage Bookmarks",
+    "stockPanelClearDownloads": "Clear Downloads",
     "sidePanelFloatOverPage": "Float Panels Over Page",
     "sendToPanelLabel": "Send to Quick Panel",
     "dynamicPanelTitle": "Quick Panel",

@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.6
+// @version        0.12.0
 // ==/UserScript==
 
 (() => {
@@ -71,6 +71,21 @@
             contextMenuId: "sidebar-bookmarks-context-menu",
             gate: () => true,
             visibleByDefault: true,
+            extraButton: {
+                icon: "chrome://browser/skin/places/folder-smart.svg",
+                tooltipKey: "stockPanelManageBookmarks",
+                onClick: w => {
+                    const hook = w.PlacesCommandHook;
+                    if (hook?.showPlacesOrganizer) {
+                        hook.showPlacesOrganizer();
+                        return;
+                    }
+                    w.openDialog(
+                        "chrome://browser/content/places/places.xhtml",
+                        "", "chrome,extrachrome,dialog=no,resizable",
+                        "BookmarksMenu");
+                },
+            },
         },
         {
             id: "history",
@@ -89,6 +104,23 @@
             contextMenuId: null,
             gate: () => true,
             visibleByDefault: true,
+            extraButton: {
+                icon: CLEAR_ICON,
+                tooltipKey: "stockPanelClearDownloads",
+                onClick: async () => {
+                    const { Downloads } = ChromeUtils.importESModule(
+                        "resource://gre/modules/Downloads.sys.mjs");
+                    const list = await Downloads.getList(Downloads.PUBLIC);
+                    list.removeFinished();
+                    const { PlacesUtils } = ChromeUtils.importESModule(
+                        "resource://gre/modules/PlacesUtils.sys.mjs");
+                    PlacesUtils.history
+                        .removeVisitsByFilter({
+                            transition: PlacesUtils.history.TRANSITIONS.DOWNLOAD,
+                        })
+                        .catch(console.error);
+                },
+            },
         },
         {
             id: "syncedtabs",
@@ -507,6 +539,27 @@
         b.addEventListener("command", onClick);
         header.appendChild(b);
         return b;
+    };
+
+    // v0.12.0: per-stock-panel extra header buttons, built once at scaffold
+    // time alongside the other header buttons. Hidden until their stock
+    // panel is the active one; visibility synced in showPanel/hidePanel.
+    const stockExtraButtons = {};
+    for (const stock of STOCK_PANELS) {
+        const def = stock.extraButton;
+        if (!def) continue;
+        const b = navButton("baycat-extra-" + stock.id, () => {
+            def.onClick(window);
+        });
+        b.setAttribute("image", def.icon);
+        b.setAttribute("hidden", "true");
+        stockExtraButtons[stock.id] = b;
+    }
+    const syncStockExtraButtons = (id = null) => {
+        for (const stock of STOCK_PANELS) {
+            const b = stockExtraButtons[stock.id];
+            if (b) b.hidden = id !== stock.id;
+        }
     };
 
     const syncUAButton = panel => {
@@ -1279,6 +1332,7 @@
         panelBox.hidden = false;
         splitter.hidden = floatMode();
         panelBox.setAttribute("data-active-panel", panel.id);
+        syncStockExtraButtons(panel.id);
 
         applyWidth(panel);
         updateTitleFromBrowser(b);
@@ -1322,6 +1376,7 @@
         panelBox.hidden = true;
         splitter.hidden = true;
         panelBox.removeAttribute("data-active-panel");
+        syncStockExtraButtons(null);
         refreshDim();
         updatePanelChecks();
     };
@@ -2033,6 +2088,11 @@
         btnHome.setAttribute("tooltiptext", msg("sidePanelHome"));
         btnClose.setAttribute("tooltiptext", msg("sidePanelClose"));
         btnClear.setAttribute("tooltiptext", msg("sidePanelClearPanel"));
+        for (const stock of STOCK_PANELS) {
+            const def = stock.extraButton;
+            const b = stockExtraButtons[stock.id];
+            if (def && b) b.setAttribute("tooltiptext", msg(def.tooltipKey));
+        }
 
         refreshDim();
 
