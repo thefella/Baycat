@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.11.5
+// @version        0.11.6
 // ==/UserScript==
 
 (() => {
@@ -648,12 +648,13 @@
         // Disabled: rows stay cleared (the pref observer below drives the
         // flip, so this gate doubles as the wipe on disable).
         if (!BW || !Services.prefs.getBoolPref(WS_ENABLED_PREF, true)) return;
-        for (const ws of BW.listWorkspaces()) {
+
+        for (const [idx, ws] of BW.listWorkspaces().entries()) {
             const btn = el("toolbarbutton", {
                 class: "baycat-rail-button",
                 label: ws.name,
                 image: wsIconURL(ws),
-                tooltiptext: ws.name,
+                tooltiptext: ws.name + (idx < 9 && window.BaycatWorkspaceKeys ? ` (${window.BaycatWorkspaceKeys.shortcutLabel(idx + 1)})` : ""),
                 "data-baycat-ws": ws.id,
                 context: "baycat-ws-context",
             });

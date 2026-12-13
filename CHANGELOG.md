@@ -2005,6 +2005,17 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.11.6 — Workspace shortcut labels on rail tooltips
+
+- Rail workspace buttons append their registry-position shortcut (from
+  BaycatWorkspaceKeys.shortcutLabel, workspace-keys v0.1.5) to the tooltip
+  when the position has a key (idx < 9) and the keys module is loaded;
+  absent module or key means the plain name, no suffix. The glyph/digit
+  spacing within the label itself belongs to workspace-keys v0.1.5, not
+  here.
+- Loop switched to entries() for the index; behaviour otherwise identical.
+- OWNER-VERIFIED: live - tooltips render "Name (⌥⇧ 1)".
+
 ### v0.11.5 — Workspaces off-switch gates (rail)
 
 - buildWorkspaceSection() and updateWorkspaceChecks() gain the enabled
@@ -3409,6 +3420,33 @@ not a blank slate.
 ---
 
 ## workspace-keys.js (Baycat Workspace Keys)
+
+### v0.1.5 — Configurable chord + tooltip labels
+
+- ORIGIN: owner wanted number-key workspace jumping, then two refinements:
+  show the shortcut after the workspace name in tooltips, and store the
+  modifiers in a pref so users can re-chord later (e.g. from other
+  browsers). All three landed as one version: the jump drafts were written
+  as v0.1.3/v0.1.4 in chat but folded into this paste before deployment -
+  the digit jump (1-9, ev.code physical-key matching after Alt+Shift was
+  found to rewrite ev.key) and the configurable chord ship together here.
+- baycat.workspaces.shortcutModifiers (string, "opt+shift" default,
+  cfg/README wired): "+""-separated tokens. Parse-time alias normalisation:
+  opt/option -> alt, command -> cmd, control -> ctrl - so "opt+shift",
+  "shift+opt", "option+shift" and "alt+shift" all fire identically (owner
+  ruling: no Mac user should have to type or read "alt"). Order-independent
+  matching via required-modifier flags; the existing arrow chords follow
+  the same pref.
+- Tooltips: BaycatWorkspaceKeys.shortcutLabel(n) exposes a display label -
+  Mac glyphs in Apple HIG order ("⌥⇧"), text elsewhere ("Alt+Shift+").
+  Owner-refined on paste: a space between the glyph run and the digit
+  ("⌥⇧ 1") for clarity. Consumed by side-panel-manager v0.11.6, which
+  appends " (label)" to rail workspace button tooltips for registry
+  positions 1-9 only - tenth-and-later workspaces have no key, so no
+  suffix (the idx < 9 guard).
+- Digits still match on ev.code (physical key), unchanged from v0.1.4.
+- OWNER-VERIFIED: live - opt+shift chord fires; tooltips render with
+  labels; alias and order variants equivalent.
 
 ### v0.1.2 — Off-switch gate
 - cycle() first-line: enabled boolean checked beside the existing API and

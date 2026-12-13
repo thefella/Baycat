@@ -230,29 +230,30 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 
 ## Preferences
 
-| Pref                                                   | Default                            | Function                               |
-| ------------------------------------------------------ | ---------------------------------- | -------------------------------------- |
-| *baycat.debug*                                         | false                              | Show debug info in the browser console |
-| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                      |
-| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail               |
-| *baycat.sidePanel.side*                                | start                              | Side for panels                        |
-| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels                |
-| *baycat.sidePanel.float*                               | false                              | Float side panels over the page        |
-| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)          |
-| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings          |
-| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                       |
-| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                 |
-| *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)  |
-| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts       |
-| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting           |
-| *baycat.findbar.top*                                   | false                              | Find bar position                      |
-| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots      |
-| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)              |
-| *baycat.workspaces.active*                             | ""                                 | The active workspace                   |
-| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs   |
-| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                 |
-| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                   |
-| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                 |
+| Pref                                                   | Default                            | Function                                                     |
+| ------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------ |
+| *baycat.debug*                                         | false                              | Show debug info in the browser console                       |
+| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                                            |
+| *baycat.workspaces.shortcutModifiers*                  | shift+opt                          | Workspace shortcut modifier keys (shift, opt/alt, ctrl, cmd) |
+| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail                                     |
+| *baycat.sidePanel.side*                                | start                              | Side for panels                                              |
+| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels                                      |
+| *baycat.sidePanel.float*                               | false                              | Float side panels over the page                              |
+| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)                                |
+| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings                                |
+| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                                             |
+| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                                       |
+| *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)                        |
+| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts                             |
+| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting                                 |
+| *baycat.findbar.top*                                   | false                              | Find bar position                                            |
+| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots                            |
+| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)                                    |
+| *baycat.workspaces.active*                             | ""                                 | The active workspace                                         |
+| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                         |
+| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                                       |
+| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                                         |
+| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                                       |
 
 ## Troubleshooting
 
