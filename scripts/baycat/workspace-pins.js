@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -52,6 +52,10 @@
 
     // Classify + conditional repair. Idempotent: safe to run on every change.
     const repair = (duringDrag = false) => {
+        // Off-switch audit hardening: with zero or one workspace there is
+        // nothing to classify or repair - skip the whole pass.
+        if (!window.BaycatWorkspaces ||
+            window.BaycatWorkspaces.listWorkspaces().length <= 1) return;
         const ws = window.BaycatWorkspaces?.currentWorkspace || "default";
 
         // Pass 1: classification only. Own pins un-hidden, foreign pins hidden.

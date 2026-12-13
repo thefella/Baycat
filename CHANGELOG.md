@@ -10,7 +10,70 @@ appended/prepended to the relevant section.
 
 ---
 
+## off-switch audit (suite-wide) — December 2026
+
+Question: when a baycat.* feature is OFF (or its substrate absent), does
+anything keep burning cycles or building DOM? Scope: every pref-gated
+surface across the 17-script suite, checked from fresh disk reads; two
+watch-items probed live in the Browser Console.
+
+- side-panel-manager dim poll (300ms): startDimPoller fires only in
+  showPanel, stopDimPoller only in hidePanel — the heartbeat exists
+  only while a panel is open. OK — intended cost, correctly gated.
+- auto-reload ticker (500ms): syncReloadTicker clears the interval
+  when the last schedule drops; schedule state is store-keyed. OK.
+- third-party-signin, http-on-modify-request (EVERY HTTP request in
+  the browser): the first line is the enabled boolean, so OFF costs
+  one boolean read per request; ON, the scheme/host/path gates run
+  BEFORE the mozIThirdPartyUtil call, so the expensive check executes
+  only for accounts.google.com/gsi/iframe* requests. Full unload
+  teardown (channel observer AND pref observer removed, {once:true})
+  — the suite's only module with explicit teardown. EXEMPLAR.
+- workspace-pins MutationObserver: PROBED LIVE — zero records on an
+  idle strip; same-value toggleAttribute produces no mutation records
+  in Firefox; event-driven only. Residual mutation-rate cost removed
+  by the v0.1.3 single-workspace guard.
+- workspace-pins document capture listeners (dragstart/dragend/drop/
+  mouseup): endManualDrag early-returns on !manualDrag; dragstart
+  does one closest("tab") check. OK — constant-time guards.
+- workspace-keys keydown: four boolean modifier reads before any
+  work; cycle() no-ops below two workspaces. OK.
+- panel-browser listeners (DOMTitleChanged, webProgress): element-
+  owned closures; pruned browsers are remove()d — a detached browser
+  cannot load, so the listener can never fire again, and the closure
+  graph collects. The webProgress listener is weak-referenced
+  (nsISupportsWeakReference). OK — no leak, no fire after prune.
+- per-window pref observers without unload teardown (most modules):
+  die with the window by design; callbacks are cheap pref-conditional
+  reads; settings.js (the pane) tears down its full watch list on
+  unload. OK by design.
+
+Findings beyond the rows: the audit's premise held everywhere it
+looked — no orphaned timers, no hidden DOM for disabled features, no
+observer doing real work behind its off-switch. The session's two
+shipped gates (quick-panel v0.1.6 composite gate; settings v0.6.3
+whole-card disable) were this audit's first fruits; workspace-pins
+v0.1.3 is its only code change. Workspaces carry no master pref BY
+DESIGN (flagship surface; selection discipline always wanted), so the
+closest thing to an always-on watcher — the pins observer — was
+hardened rather than gated. Shelved, not audit scope: the tab-drag
+parting flake on a cold-start strip with unloaded pins (owner-reported,
+unreproduced after restart; lazy-load width suspicion; the mutation
+probe is documented and ready if it recurs). Boundary, stated honestly:
+verdicts are STRUCTURAL (what runs, from reads plus the two probes),
+not measured runtime cost — nothing here was profiled.
+
+---
+
 ## baycat-loader.uc.js (Baycat Suite Loader)
+
+### v0.2.15 — Slot 17: font-whitelist.js (standalone)
+- One-line LOAD_ORDER addition after link-no-container.js (slot added
+  by the owner during the font-whitelist arc; recorded here so the
+  slot table stays complete per the v0.2.10 numbering rule). The
+  module is pref-gated at boot and standalone - no suite dependencies;
+  its pref observer does the applying, so the loader contract is
+  unchanged.
 
 ### v0.2.14 — Slot 15 renamed: dynamic-web-panel.js -> quick-panel.js
 - Coordinated rename (quick-panel.js v0.1.5): one LOAD_ORDER edit,
@@ -3205,6 +3268,33 @@ not a blank slate.
 ---
 
 ## workspace-pins.js (Baycat Per-Workspace Pins)
+
+### v0.1.3 — Off-switch audit hardening: single-workspace early-out
+- ORIGIN: the suite-wide off-switch audit (its own section) found the
+  pins MutationObserver event-driven but unconditional — every tab-
+  strip mutation ran the full pinned-tab walk even for a user with
+  ONE workspace, and the module has no pref to check. Fix: repair()
+  early-returns when window.BaycatWorkspaces is absent or
+  listWorkspaces().length <= 1 — one pref-parse call per GENUINE
+  mutation instead of a full classify pass with per-tab attribute
+  writes.
+- The guard also covers the manager-absent case (the module's own
+  workspaceOf fallback previously ran the classify pass anyway) —
+  strictly stronger than the audit scoped.
+- EDGE CASE AUDITED BEFORE SHIPPING (the owner insisted the check
+  happen before paste, not after): tabs carrying a deleted
+  workspace's id are owned by workspace-manager, not pins —
+  deleteWorkspace CLOSES the doomed workspace's tabs;
+  cross-window stragglers stay CSS-hidden via the manager's
+  HIDDEN_ATTR pass, which ignores liveness; session restore
+  sanitises unknown ids. Identical behaviour with or without the
+  guard. The observer itself stays attached (detach/reattach on
+  workspace-count churn would cost more than it saves; post-probe
+  the observer's residual cost is its registration alone).
+- Bump 0.1.2 -> 0.1.3.
+- OWNER-VERIFIED: guard pasted and disk-verified; live check is the
+  regression case — two workspaces with foreign pins must still
+  repair contiguity exactly as before.
 
 ### v0.1.1 — Header slimmed; history relocated here
 - @description reduced to a functional summary. Comment-only change.
