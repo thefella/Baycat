@@ -25,7 +25,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 - A side panel: Firefox's built-in panels (bookmarks, history,
   downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
-- The web panels also have optional auto-reloading, from 1-90 mins, and a per-panel request desktop/mobile option.
+- The web panels also have optional auto-reloading, from 1-90 mins (even when hidden), and a per-panel request desktop/mobile option.
 - Quick Panel: a web panel that you can send the current page to.
 - Backup and restore for workspaces, pinned tabs, and web panels, optionally copied
   between machines via Firefox Sync.
@@ -248,6 +248,8 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 | *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting                                 |
 | *baycat.findbar.top*                                   | false                              | Find bar position                                            |
 | *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots                            |
+| *baycat.sidePanel.mobileAndroidVersion*                | 16                                 | Firefox Mobile Android Version *[HIDDEN PREF]*               |
+| *baycat.newContainerTabsStyle*                         | false                              | New style for focused container tab *[HIDDEN PREF]*          |
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)                                    |
 | *baycat.workspaces.active*                             | ""                                 | The active workspace                                         |
 | *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                         |
