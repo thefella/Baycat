@@ -3068,6 +3068,46 @@ not a blank slate.
 
 ## quick-panel.js (Baycat Quick Panel Entrypoints)
 
+### v0.1.8 — Urlbar page action: fixed-paint twin + dark-field invert
+
+- CONTEXT: suite-wide Tabler icon conversion to context-stroke (see
+  the img/icons section) made the rail icons theme-following but
+  BROKE the quick-panel urlbar page action - invisible after the
+  conversion.
+- DIAGNOSED EMPIRICALLY, not assumed (this is the arc's whole story):
+  the urlbar page action paints through a child <image class=
+  "urlbar-icon"> (probe: hbox parent, image child, list-style-image
+  ON THE CHILD). Grants were chased across three rounds (button rule,
+  child-class rule, INLINE STYLE on the painting element itself) -
+  all invisible. Controlled experiments then isolated the layer:
+  native fill icon swapped in -> APPEARS (node renders); same
+  geometry with stroke='red' data URI -> RED GLYPH APPEARS (paint
+  chain works). Conclusion: context-stroke DOES NOT RESOLVE through
+  the urlbar <image> embedding, even with -moz-context-properties
+  granted inline on the painting element - while the SAME file
+  resolves fine in the rail's toolbarbutton hosts.
+- second measurement: currentColor in this embedding does NOT adapt
+  to theme (data-URI test: glyph black regardless of theme) - no
+  colour inheritance flows into SVG-as-image here, so the fallback
+  black is what any keyword-free paint delivers.
+- FIX, the in-tree precedent (urlbar.css Bug 2001318, the addon-icon
+  dark-field filter): layout-columns-urlbar.svg twin with fixed
+  stroke="black" for the Action's iconURL; side-panel.css gains the
+  scheme-aware invert filter (lwt dark-field paths + default-dark
+  media query) copied in structure from the source. Light field ->
+  black glyph; dark field -> filtered white. The rail keeps the
+  context-stroke file untouched.
+- WATCH ITEM (mechanism unresolved, recorded honestly): WHY
+  context-stroke fails in this embedding is unknown - rail and urlbar
+  hosts differ in some Gecko-internal way that three CSS rounds could
+  not reach. If a future build makes the keyword resolve here, the
+  twin + filter can retire in favour of ICON_URL.
+- LESSON (conventions candidate): icon paint contracts are
+  PER-EMBEDDING, not per-file - a keyword that resolves in one host
+  proves nothing about another; verify in every surface a file loads
+  into, and when CSS rounds fail, escalate to controlled experiments
+  (swap native icon / literal colour) before iterating further.
+
 ### v0.1.7 — Observer teardown (prefs service holds strong references)
 
 - Same class as side-panel-manager v0.12.2: onPrefChange was named but
@@ -3562,6 +3602,47 @@ not a blank slate.
   earlier in the session — re-read the file section first, every
   time; (3) after any edit to this file, re-read the edited region
   to verify structure before reporting success.
+
+---
+
+## img/icons/ (Tabler Icon Set — Theme-Following Conversion)
+
+### Suite-wide context-stroke conversion — December 2026
+- TRIGGER (owner, via a friend's screenshot of Baycat on another
+  machine): native icons followed the theme; every Baycat Tabler icon
+  (rail, workspace rows, quick panel) rendered BLACK regardless.
+- CAUSE: all 62 SVGs shipped stroke="currentColor" - correct inside a
+  live DOM, but standalone SVG-as-image documents have no colour
+  context to inherit, and standalone-image currentColor falls back to
+  black. Native chrome icons use context-stroke/context-fill so
+  -moz-context-properties on the HOST element can drive the paint.
+- FIX 1 (owner sed, 62 files): stroke="currentColor" ->
+  stroke="context-stroke" on every <svg> root. ua-switcher.svg
+  already used the keywords (prior hand-made icon, pattern proven);
+  layout-columns.svg's minified bounding-box path (stroke="none")
+  correctly untouched by the sed.
+- REGRESSION (same-day, honest): icons VANISHED. The host-side paint
+  grant was fill-only - the rail's icon rules declared
+  -moz-context-properties: fill, fill-opacity but never stroke, so
+  the converted glyphs stroked themselves with nothing (default
+  stroke: none). Native chrome sets stroke: currentColor globally on
+  its own hosts; Baycat had replicated the grant list but not the
+  paint values.
+- FIX 2 (side-panel.css, three rules): stroke: currentColor added
+  beside the fill grants on the rail/header button rule, the
+  rail/header icon-child rule, and the workspace picker icon rule.
+  Rail + rows + picker confirmed live by owner.
+- SECOND REGRESSION: the quick-panel urlbar page action (outside the
+  rail, see quick-panel v0.1.8) remained invisible - its <image>
+  embedding does not resolve context-stroke AT ALL. Fixed there by
+  the twin+filter approach; the mechanism gap is that entry's watch
+  item.
+- LESSON (recorded twice now, worth the repetition): the SVG
+  keyword change and the consuming CSS are ONE ATOMIC CHANGE - a
+  keyword switch without the host-side paint contract is a shipped
+  regression, not an incremental improvement.
+- OWNER-VERIFIED: confirmed live - rail, workspace rows, picker, and
+  (via v0.1.8) the urlbar page action all paint theme-following.
 
 ---
 

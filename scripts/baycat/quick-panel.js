@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.7
+// @version        0.1.8
 // ==/UserScript==
 
 (() => {
@@ -32,6 +32,7 @@
     const SP_PREF = "baycat.sidePanel.enabled";
     const ACTION_ID = "baycat-send-to-panel";
     const ICON_URL = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
+    const ICON_URLBAR = "chrome://userChrome/content/baycat/icons/layout-columns-urlbar.svg";
 
     // Composite gate (v0.1.6): the Quick Panel lives INSIDE the side
     // panel - every entry point vanishes when EITHER pref is off.
@@ -97,7 +98,7 @@
                     id: ACTION_ID,
                     title: msg("sendToPanelLabel"),
                     tooltip: msg("sendToPanelLabel"),
-                    iconURL: ICON_URL,
+                    iconURL: ICON_URLBAR,
                     pinnedToUrlbar: true,
                     // v0.1.2: NO onBeforePlacedInWindow. Placement fires it, and a
                     // setDisabled inside placement loops: place -> hook ->

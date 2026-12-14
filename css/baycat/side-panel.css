@@ -100,6 +100,7 @@ toolbarbutton.baycat-header-button {
     outline: none !important;
     -moz-context-properties: fill, fill-opacity;
     fill: currentColor;
+    stroke: currentColor;
 }
 
 toolbarbutton.baycat-rail-button:focus-visible>.toolbarbutton-icon,
@@ -120,7 +121,8 @@ toolbarbutton.baycat-header-button>.toolbarbutton-icon {
     border-radius: var(--toolbarbutton-border-radius, 4px);
     overflow-clip-margin: padding-box;
     background-color: transparent !important;
-    -moz-context-properties: fill, fill-opacity;
+    -moz-context-properties: fill, fill-opacity, stroke;
+    stroke: currentColor;
 }
 
 toolbarbutton.baycat-header-button>.toolbarbutton-icon {
@@ -300,7 +302,21 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon>.toolbarbutton-icon {
     height: var(--baycat-picker-icon-size);
     padding: var(--baycat-picker-icon-pad);
     border-radius: var(--toolbarbutton-border-radius, 4px);
-    -moz-context-properties: fill, fill-opacity;
+    -moz-context-properties: fill, fill-opacity, stroke;
+    stroke: currentColor;
+}
+
+/* Fixed-paint urlbar twin: invert when the urlbar field is dark, the
+   in-tree addon-icon approach (urlbar.css Bug 2001318). */
+:root[lwt-toolbar-field="dark"] #urlbar:not([focused]) #pageAction-urlbar-baycat-send-to-panel > .urlbar-icon,
+:root[lwt-toolbar-field-focus="dark"] #urlbar[focused] #pageAction-urlbar-baycat-send-to-panel > .urlbar-icon {
+    filter: grayscale(100%) brightness(20%) invert();
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([lwtheme]) #pageAction-urlbar-baycat-send-to-panel > .urlbar-icon {
+        filter: grayscale(100%) brightness(20%) invert();
+    }
 }
 
 #baycat-rail-panels menuseparator {
