@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.5
+// @version        0.12.6
 // ==/UserScript==
 
 (() => {
@@ -159,6 +159,8 @@
     // ---------------- SidebarController shim ----------------
 
     let shimInstalled = false;
+    let shimGetter = null;
+    let shimOriginalDesc = null;
 
     const installContextMenuShim = () => {
         if (shimInstalled) return true;
@@ -206,6 +208,14 @@
             });
         }
         shimInstalled = true;
+        // Remember the getter that preceded OUR install so unload can
+        // restore it: the shim lands on the WINDOW-INDEPENDENT singleton,
+        // so without restoration the singleton keeps routing through a
+        // closed window's closures until another window reinstalls.
+        shimGetter = SC.currentContextMenu; // our getter, for the unload check
+        shimOriginalDesc = desc?.get ? desc :
+            Object.getOwnPropertyDescriptor(Object.getPrototypeOf(SC),
+                "currentContextMenu");
         log("SidebarController.currentContextMenu shim installed.");
         return true;
     };
@@ -1996,6 +2006,21 @@
     window.addEventListener("unload", () => {
         for (const [name, fn] of prefObservers) {
             try { Services.prefs.removeObserver(name, fn); } catch (e) {}
+        }
+        // Restore the shimmed getter IF ours is still the live one: a
+        // newer window may have installed over ours (its unload will
+        // handle restoration), and Firefox's own code may have redefined
+        // the property - in that case ours is already superseded and
+        // touching it would clobber the newcomer.
+        if (shimInstalled && shimOriginalDesc) {
+            const SC = window.SidebarController;
+            const current = SC &&
+                Object.getOwnPropertyDescriptor(SC, "currentContextMenu");
+            if (current?.get === shimGetter) {
+                Object.defineProperty(SC, "currentContextMenu", shimOriginalDesc);
+            }
+            shimInstalled = false;
+            shimOriginalDesc = null;
         }
     }, { once: true });
 

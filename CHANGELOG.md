@@ -2231,6 +2231,36 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.6 — SidebarController shim: restore original getter at unload
+
+- FINDING (external code review, partially stale): the audit's observer
+  and DOM claims were already-fixed v0.12.2 history (unload teardown
+  landed; scaffold dies with its window by design), but ONE gap was
+  real: the currentContextMenu shim is defineProperty on the
+  WINDOW-INDEPENDENT SidebarController singleton and was never
+  restored - the singleton always carried the most recent installing
+  window's closures, so a closed shim-window's getter kept routing
+  through dead DOM until another window happened to reinstall over it,
+  and there was no undo path at all if Firefox's own code ever
+  redefined the getter.
+- FIX: capture OUR getter and the descriptor that preceded the install
+  at shim time; the unload listener restores the original ONLY if the
+  live property still IS our getter (current?.get === shimGetter) - a
+  newer window's shim supersedes ours (its unload then owns the
+  chain), and a Firefox-side redefinition is left untouched. Exactly
+  one shim, owned by one live window, unwound at its owner's death.
+- DELIVERY NOTE, recorded because the ledger should tell the truth:
+  the capture line (shimGetter = SC.currentContextMenu) was missed in
+  the paste - the owner assembled the fix from a delivery that had
+  been split across messages with re-anchored pairs, caught the
+  incoherence, and the missing line was diagnosed by diffing the
+  deliverable against disk. Landed as a one-liner. The failure mode
+  (multi-message deliveries with dependent anchors) is now a
+  conventions-grade no.
+- OWNER-VERIFIED: confirmed live - native sidebar and Baycat panels
+  behave identically to before, including across open/close of a
+  second window (the shim handoff seam this fix targets).
+
 ### v0.12.5 — Favicon heal ladders generation-guarded (stacking + stale-icon race closed)
 
 - FINDINGS (external code review + in-file confirmation): healFavicon's
