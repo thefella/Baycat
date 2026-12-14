@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -23,8 +23,7 @@
 	// ---------------- state ------------------------------------------------------
 
 	let resolved = null; // best base pack (object), or null
-	let overlay = null; // best overlay pack (object), or null
-	let localeLabel = ""; // for logs, e.g. "en-GB over en"
+    let localeLabel = ""; // for logs, e.g. "en-GB"
 	let loadPromise = null;
 
 	// ---------------- pack loading ------------------------------------------------
@@ -86,23 +85,13 @@
 				}
 			}
 
-			// Overlays: any LATER candidate (more specific than the base or
-			// from a higher-preference app locale) merges on top. In practice
-			// this means "en-GB.json" overrides "en.json" for appLocales
-			// ["en-GB", "en"].
-			if (resolved) {
-				const baseIndex = chain.indexOf(localeLabel);
-				for (let i = 0; i < baseIndex; i++) {
-					const pack = await fetchPack(chain[i]);
-					if (pack) {
-						overlay = pack;
-						localeLabel = `${chain[i]} over ${localeLabel}`;
-						break;
-					}
-				}
-			}
+			// NOTE: an earlier revision had an "overlay" stage re-fetching
+            // candidates ahead of the base - provably dead, since the base
+            // loop already fetched every candidate before baseIndex and
+            // they all returned null (otherwise the base would have been
+            // found earlier). Removed after external review.
 
-			if (!resolved) {
+            if (!resolved) {
 				log(`No locale pack found for any candidate (${chain.join(", ")}) - ` +
 					"t()/format() will return raw keys until one is installed.");
 			} else {
@@ -129,10 +118,18 @@
 		get locale() { return localeLabel; },
 
 		t(key) {
-			if (overlay && key in overlay) return overlay[key];
-			if (resolved && key in resolved) return resolved[key];
-			return key;
-		},
+            // Own-property + string check only: "key in pack" also sees
+            // Object.prototype names (constructor, toString, ...), whose
+            // values are non-strings that would break format()'s .replace.
+            if (
+                resolved &&
+                Object.prototype.hasOwnProperty.call(resolved, key) &&
+                typeof resolved[key] === "string"
+            ) {
+                return resolved[key];
+            }
+            return key;
+        },
 
 		format(key, vars) {
 			return interpolate(api.t(key), vars);

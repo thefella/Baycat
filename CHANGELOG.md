@@ -3718,6 +3718,38 @@ not a blank slate.
   regression case — two workspaces with foreign pins must still
   repair contiguity exactly as before.
 
+## i18n.js (Baycat I18n)
+
+### v0.1.3 — Dead overlay removed; prototype-safe t()
+
+- TWO FINDINGS, both from external code review, both verified correct
+  from a full file read before fixing:
+  (1) OVERLAY WAS PROVABLY DEAD: the base pack loop walks the
+  candidate chain from index 0 and stops at the first pack that
+  loads, so resolved is set at baseIndex and every chain[i] for
+  i < baseIndex already returned null in that same loop (else the
+  base would have been found earlier). The overlay stage re-fetched
+  exactly those known-null candidates - it could never succeed. The
+  design assumed an ordering the candidate chain makes impossible:
+  for appLocales ["en-GB","en"], en-GB IS the first candidate and so
+  already the base. Mechanism removed; localeLabel loses an "over"
+  log variant that could never occur.
+  (2) "key in pack" SEES INHERITED PROTOTYPE NAMES: t("constructor")
+  resolved via Object.prototype membership and returned the Function
+  object, so format() crashed calling .replace on it - any pack key
+  colliding with a prototype name (constructor, toString, valueOf,
+  hasOwnProperty) was a crash path.
+- FIX: t() now requires an OWN string property - 
+  Object.prototype.hasOwnProperty.call(resolved, key) plus a
+  typeof-string check, making t() return the raw key for malformed
+  pack entries (nested object where a string belongs) instead of
+  letting format() throw. interpolate() already guarded vars
+  correctly; untouched. The "Carried from the former header" note
+  describing overlay merging (above) is superseded by this entry.
+- OWNER-VERIFIED: confirmed live - t("constructor")/format return
+  the literal string, real keys unchanged, locale reads the bare
+  base locale.
+
 ### v0.1.1 — Header slimmed; history relocated here
 - @description reduced to a functional summary. Comment-only change.
 
@@ -3773,8 +3805,6 @@ not a blank slate.
   Comment-only change.
 
 ---
-
-## i18n.js (Baycat I18n)
 
 ### v0.1.1 — Header slimmed; history relocated here
 - @description reduced to a functional summary. Comment-only change.
