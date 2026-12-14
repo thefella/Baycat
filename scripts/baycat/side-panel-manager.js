@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.3
+// @version        0.12.4
 // ==/UserScript==
 
 (() => {
@@ -1949,10 +1949,16 @@
     ];
 
     if (BW) {
-        const onWsPref = () => {
+        // Deferred one tick: observers notify in registration order, and
+        // workspace-manager's store-sync observer registers AFTER ours, so
+        // a synchronous rebuild here would read the store BEFORE the sync
+        // updated it - the rail always showing the PREVIOUS state (a
+        // created workspace missing, a deleted one immortal). The timeout
+        // lands after the whole notification cycle, past the sync.
+        const onWsPref = () => setTimeout(() => {
             buildWorkspaceSection();
             buildPanelSection();
-        };
+        }, 0);
         prefObservers.push([WS_STORE_PREF, onWsPref]);
         prefObservers.push([WS_ACTIVE_PREF, updateWorkspaceChecks]);
         // Live flip: the rail's workspace section follows the master pref.

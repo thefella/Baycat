@@ -1718,6 +1718,48 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.2.3 — Cross-window store sync (observe PREF_STORE; per-window current preserved)
+
+- FINDING (external code review): the store (baycat.workspaces.store)
+  is read-modify-write JSON in a single pref, observed by NOTHING -
+  store read once at boot into a module-local object; save() writes
+  the whole snapshot back. A rename/delete/create in window A was
+  invisible to window B until restart, AND B's next save() wrote its
+  stale snapshot over A's changes. The same pref with side-panel-
+  manager as a (properly observing) consumer made the asymmetry ugly:
+  the rail followed the store, the owner module didn't.
+- FIX: onStoreSync observes PREF_STORE, re-parsing the pref into the
+  SAME store object (mutations replace .workspaces/.defaultID, so
+  every pull-based reader - UI ViewShowing rebuilds, key cycling,
+  isNameTaken - sees fresh data with zero per-callsite changes).
+  Own-write echo absorbed by a JSON.stringify equality check (also
+  defuses the re-entry hazard); torn/half writes keep the last good
+  store; tabs attributed to a workspace deleted ELSEWHERE re-home to
+  default, mirroring local deleteWorkspace semantics.
+- REVISED SAME SESSION (v0.2.2 delivery, honest record): the first
+  cut ALSO observed PREF_ACTIVE, making each window FOLLOW the global
+  active pref live. That was wrong: tab attribution is per-WINDOW, so
+  a switch in A ran updateVisibility in B, whose tabs belong to
+  different workspaces - B's strip emptied to a blank window. The
+  active pref is global but current is per-window: the active
+  observer was removed; onStoreSync re-syncs current only when that
+  workspace is deleted elsewhere. Recorded for anyone tempted to make
+  active-following work "properly": true per-window active workspaces
+  need per-window state, a design change deliberately not taken.
+- DOCUMENTED LIMITATION (owner's option 3, paired with this fix):
+  observe-and-refresh shrinks the last-writer-wins window to
+  sub-second but is NOT a lock. Two windows mutating the store in the
+  same instant can still clobber (same shape as the side-panel
+  manager's 500ms debounce, which has the identical boundary).
+  Merge-on-write with a conflict policy is the complete remedy,
+  deliberately unbuilt - the everyday symptom is fixed, the race is
+  documented. Side-panel-manager's own rebuild ordering around this
+  observer is v0.12.4's subject.
+- OWNER-VERIFIED: confirmed live - create/rename/delete propagate
+  cross-window; per-window workspaces preserved (blank-window
+  regression from the first cut caught by owner immediately and
+  fixed same session).
+
 ### v0.2.1 — Observer teardown (prefs service holds strong references)
 
 - Same class as side-panel-manager v0.12.2, diagnosed by the same
@@ -2104,6 +2146,46 @@ not a blank slate.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.12.4 — Rail store-sync ordering: deferred rebuild (created/deleted workspaces immortal)
+
+- SYMPTOM (owner, multi-window): workspaces created in window B never
+  appeared in A's rail; ones deleted in B stayed in A forever -
+  right-clicking the immortal row gave a fully greyed context menu
+  (Move Up/Down, Change Icon, Delete all disabled), because ctxWsId
+  pointed at an id no longer in the live list (pos === -1 disables
+  the position-dependent items).
+- DIAGNOSIS CHAIN (honest record of the route): three misrouted
+  probes first - the tab-context submenu was instrumented when the
+  broken surface was the rail's workspace button; one probe used a
+  broken filter (dataset.baycat cannot see data-baycat-section) and
+  yielded a false "orphaned nodes" conclusion that was RETRACTED.
+  The discriminating probes that worked, in order: rail row ids+labels
+  (TEST from B still present = stale rail), pref contents (store
+  FRESH, no TEST = the pref itself was never stale), console
+  listWorkspaces in A (fresh = manager sync working). Three layers
+  measured, two stale and one healthy: the rail was the only liar.
+- ROOT CAUSE: observer notification order. Firefox notifies pref
+  observers in REGISTRATION order; side-panel-manager loads before
+  workspace-manager, so on every store write side-panel's onWsPref
+  rebuilt the rail from BW.listWorkspaces() BEFORE workspace-manager's
+  own sync observer had updated the underlying store. The rail always
+  reflected the PREVIOUS write's state: a created workspace was one
+  write behind (invisible), a deleted one persisted (immortal -
+  rebuilt from a store that still held it). The manager's own console
+  view stayed correct because its sync runs LAST in the cycle.
+- FIX: the rebuild defers one tick (setTimeout 0), landing after the
+  entire notification cycle - past workspace-manager's sync - so it
+  reads the settled store. Ordering dependence eliminated rather than
+  shuffled.
+- GENERALISATION (conventions candidate): any suite module observing
+  a pref that ANOTHER module also observes to update ITS authoritative
+  object must assume it runs BEFORE the owner of that object and may
+  read stale state - defer or sequence explicitly. This hazard family
+  is invisible until two windows divide the labour.
+- OWNER-VERIFIED: confirmed live - create and delete propagate to the
+  other window's rail instantly; greyed-menu symptom gone with the
+  immortal row.
 
 ### v0.12.3 — Dotless-host panels (explicit-scheme carve-out)
 

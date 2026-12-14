@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.1
+// @version        0.2.3
 // ==/UserScript==
 
 (() => {
@@ -601,6 +601,59 @@
     // stays pinned until app shutdown. Anonymous fns could never be removed.
     window.addEventListener("unload", () => {
         try { Services.prefs.removeObserver(ENABLED_PREF, onEnabledFlip); } catch (e) {}
+    }, { once: true });
+
+    // Cross-window store sync (v0.2.2): the store is pref-backed JSON read
+    // into a module-local object at boot, so without this a rename/delete
+    // in window A was invisible to window B until restart - and B's next
+    // save() wrote its stale snapshot OVER A's changes. Mirrors the
+    // side-panel manager's observe-and-rebuild pattern: re-parse the pref
+    // into the SAME store object (mutations replace its .workspaces array),
+    // so every pull-based reader (UI ViewShowing rebuilds, key cycling,
+    // isNameTaken) sees fresh data with zero per-callsite changes.
+    const onStoreSync = () => {
+        if (!enabled()) return;
+        let parsed;
+        try {
+            parsed = JSON.parse(Services.prefs.getStringPref(PREF_STORE, ""));
+        } catch (e) { return; } // torn/half write: keep the last good store
+        if (!parsed || !Array.isArray(parsed.workspaces)) return;
+        if (JSON.stringify(parsed) === JSON.stringify(store)) return; // own-write echo
+        store.workspaces = parsed.workspaces;
+        store.defaultID = parsed.defaultID;
+
+        // Another window may have DELETED the workspace we're on; fall back
+        // to default. The active pref is NOT followed (see the observer
+        // registration note above) - per-window current is deliberate.
+        const prev = current;
+        if (!byId(current)) current = store.defaultID;
+
+        // Tabs attributed to a workspace deleted elsewhere re-home to the
+        // default, mirroring what deleteWorkspace would have done locally.
+        let rehomed = false;
+        for (const tab of gBrowser.tabs) {
+            if (tab.closing) continue;
+            const id = workspaceOf(tab);
+            if (id !== store.defaultID && !byId(id)) {
+                setWorkspaceOf(tab, store.defaultID);
+                rehomed = true;
+            }
+        }
+        if (rehomed || current !== prev) updateVisibility();
+    };
+    Services.prefs.addObserver(PREF_STORE, onStoreSync);
+    // DELIBERATE: only PREF_STORE is observed. PREF_ACTIVE is global but
+    // tab attribution is per-window - following it live made a switch in
+    // window A run updateVisibility in window B, whose tabs belong to
+    // different workspaces, hiding them all (blank window). Each window
+    // keeps its local current; onStoreSync re-syncs it only when that
+    // workspace is deleted elsewhere.
+    // Services hold STRONG references - same teardown duty as onEnabledFlip.
+    window.addEventListener("unload", () => {
+        try {
+            Services.prefs.removeObserver(PREF_STORE, onStoreSync);
+            Services.prefs.removeObserver(PREF_ACTIVE, onStoreSync);
+        } catch (e) {}
     }, { once: true });
 
     window.BaycatWorkspaces = api;
