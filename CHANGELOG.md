@@ -2231,6 +2231,112 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.9 — Mobile UA applied BEFORE first load (headers commit at initiation)
+
+- FOUND LIVE by owner while verifying v0.12.8: a mobile-mode panel
+  booted with the DESKTOP UA after restart; toggling desktop then
+  mobile fixed it. Console showed "UA applied for ... (mobile)" at
+  boot, so the override was being SET - and lost.
+- ROOT CAUSE: load ordering. showPanel's boot path ran loadInto
+  (fixupAndLoadURIString) FIRST and applied the UA override AFTER -
+  but request headers commit AT INITIATION, so the mid-flight
+  customUserAgent change never reached the first load. The post-set
+  reload() rescue raced the still-pending original load and lost.
+  Toggling worked because setPanelUA sets the override on a SETTLED
+  page. The asymmetry (boot broken, toggle fine) was the diagnostic
+  fingerprint.
+- FIX: stamp the override on the browsingContext BEFORE the boot
+  load initiates (four-line pre-load stamp in showPanel, same
+  expression as setUA computes). The existing post-load applyUA
+  remains as belt-and-braces: its equality check now reads equal,
+  returns false, triggers no reload - but if the pre-stamp failed,
+  the old rescue still fires. The expression is duplicated rather
+  than refactoring setUA, whose compare/mutate/reload-decide
+  semantics the toggle path depends on.
+- LESSON (generalises): UA and any header-level override must be
+  set before load initiation; post-initiation property writes on
+  the browsingContext do not amend in-flight transactions.
+- OWNER-VERIFIED: confirmed live - cold-booted mobile panel comes up
+  with the Android UA; toggle path unchanged.
+
+### v0.12.8 — Mobile UA: Android version from pref-else-constant (was hardcoded "16")
+
+- FINDING (external code review): the spoofed mobile UA derived the
+  Firefox version live from the desktop UA (self-bumping) but pinned
+  ANDROID 16 as a literal - a policy value frozen in time, looking
+  staler with every Android release cycle.
+- DESIGN RULING (owner, two-path): no single truth exists for "what
+  Android version do real Fenix users run" (in-tree read: Mozilla
+  reads android.os.Build.VERSION.RELEASE at DEVICE runtime - it is
+  POLICY, not derivable). Shipped as: dated const SPOOF_ANDROID_
+  VERSION = "16" in the top-of-file constants block (owner
+  correction: my first delivery buried it beside the function,
+  defeating the point - config constants live with their siblings),
+  reviewed each Android major cycle; STRING pref override
+  baycat.sidePanel.mobileAndroidVersion (digit-regex validated,
+  non-numeric or unset silently falls back to the const) for sites
+  that misbehave. Updating has two paths: code const or about:config.
+- MECHANICS: deriveMobileUA runs ON DEMAND (mobileUA() at the apply
+  path, no observer per owner ruling - "it won't change often
+  enough"), so pref edits take effect at the next panel toggle/boot.
+  The boot application itself had a separate bug - v0.12.9.
+- Verification of the two-path design live: pref 10 → next toggle
+  claims Android 10; reset → const 16 returns.
+- OWNER-VERIFIED: confirmed live, both paths.
+
+### v0.12.9 — Mobile UA applied before the boot load (load-ordering fix)
+
+- FOUND LIVE by owner after the v0.12.8 paste: a panel stored as mobile
+  still booted with the DESKTOP UA after restart; toggling to desktop
+  and back fixed it - i.e. the override worked when set on a settled
+  page, never on the boot load.
+- MECHANISM, traced from source: showPanel's boot path ran
+  loadInto (fixupAndLoadURIString - the request commits its headers at
+  INITIATION) and only then applied the UA override via applyUA ->
+  setUA. Setting customUserAgent mid-flight does not reach the
+  in-flight request; setUA's built-in reload rescue raced the pending
+  original load and lost. Console confirmed the apply ran ("UA applied
+  ... (mobile)") while the page served desktop - the override landed
+  after the request had already committed.
+- FIX: the override is stamped on the browsingContext BEFORE
+  loadInto on the boot path. The existing applyUA becomes a no-op
+  confirmation on this path (customUserAgent already equals want, no
+  spurious reload) and remains the rescue if the pre-stamp failed.
+  Deliberate four-line expression duplication instead of refactoring
+  setUA - its compare/mutate/reload-decide semantics don't decompose
+  without touching the working toggle path; smaller diff wins.
+- LESSON (generalises): UA override (and any request-header-affecting
+  state) must be set before LOAD INITIATION, not after - request
+  headers commit at initiation. A set-after-then-reload pattern works
+  only on settled pages and silently loses every race against a
+  first load.
+- OWNER-VERIFIED: confirmed live - cold-booted mobile panel comes up
+  with the Android UA; toggle behaviour unchanged.
+
+### v0.12.8 — Mobile-UA Android version: dated const + pref override
+
+- FINDING (external code review): the spoofed mobile UA hardcoded
+  "Android 16" - Firefox version self-bumped via live derivation, the
+  Android major was a literal destined to look stale over time.
+- RULING (owner): the Android version is POLICY, not derivable (no
+  API for the real Fenix population's OS versions; in-tree GeckoView
+  reads the DEVICE's Build.VERSION at runtime). Two update paths:
+  a dated const at the top of the file with the other suite constants
+  (owner's correction - constants belong in the header block, not
+  beside the function), plus a user pref override for site trouble.
+- MECHANICS: SPOOF_ANDROID_VERSION const ("16", reviewed each Android
+  major cycle); pref baycat.sidePanel.mobileAndroidVersion (STRING
+  type, digit-validated regex, whitespace-tolerant, non-numeric or
+  unset falls back to the const). Derive-on-demand (applyUA path) so
+  pref edits take effect at the next panel toggle - NO observer, no
+  cached module state (owner ruling: changes too rarely to warrant
+  one). mobileUA changed from a boot-derived variable to a function.
+- Paste casualty, cosmetic, repaired: the pref const line briefly
+  swallowed the neighbouring RELOAD_LADDER comment tail; restored.
+- OWNER-VERIFIED: confirmed live - default path byte-identical,
+  pref override to Android 10 took effect at next toggle, reset
+  returned the const.
+
 ### v0.12.7 — Copy URL: guarded + routed through the clipboard helper (works)
 
 - TWO FINDINGS IN ONE, from the review and its aftermath:
@@ -2262,7 +2368,62 @@ not a blank slate.
 - OWNER-VERIFIED: confirmed live - panel URL copy works, clipboard
   receives the URL.
 
-### v0.12.6 — SidebarController shim: restore original getter at unload
+### v0.12.9 — Mobile UA applied before the boot load (load-ordering fix)
+
+- FOUND LIVE by owner after the v0.12.8 paste: a panel stored as mobile
+  booted showing the DESKTOP UA after restart; toggling desktop then
+  mobile made the Android UA stick. Debug log showed "UA applied
+  (mobile)" at boot - the apply RAN, the override was set, and the
+  page still loaded desktop.
+- ROOT CAUSE: load ordering. The boot path calls loadInto
+  (fixupAndLoadURIString) BEFORE applyUA set customUserAgent - and
+  request headers COMMIT at load initiation, so an in-flight
+  customUserAgent change never reached the first load. The post-set
+  reload() rescue raced the still-pending original load and lost.
+  Toggling worked because it sets the UA on a SETTLED page. The log
+  line lied by omission: setUA's success says nothing about which
+  request observed the override.
+- FIX: stamp the override on the browsingContext BEFORE the boot load
+  initiates (pre-load block in the show path). The existing post-load
+  applyUA stays as belt-and-braces: its equality check now reads
+  "already set" and no-ops in the normal case, but still rescues if
+  the pre-stamp failed. The want-expression is duplicated inline
+  rather than refactored: setUA's compare/mutate/reload-decide
+  semantics don't decompose without touching the working toggle path.
+- LESSON (generalises): UA-class overrides that affect request
+  headers must be applied BEFORE load initiation - a mid-flight
+  property write commits to the browsingContext but not to the
+  in-flight transaction. Same family as v0.9.5's container lesson:
+  the browser's state is fixed at CONSTRUCTION/INITIATION points,
+  not continuously observable by later writes.
+- OWNER-VERIFIED: confirmed live - cold-booted mobile panel comes up
+  with the Android UA; toggle paths unchanged.
+
+### v0.12.8 — Mobile-UA Android version: dated const + pref override
+
+- FINDING (external code review): the spoofed mobile UA hardcoded
+  "Android 16" - Firefox version self-bumped via live derivation, the
+  Android major was a literal destined to look stale over time.
+- RULING (owner, two-path design): the literal can't be derived (no
+  API for the real Fenix-on-Android distribution - Mozilla reads the
+  DEVICE's own Build.VERSION.RELEASE at runtime, confirmed in-tree
+  from GeckoView's build.gradle). So: SPOOF_ANDROID_VERSION const,
+  dated and reviewed each Android major cycle, placed with the other
+  suite constants at the top of the file (owner placement correction
+  - module-local placement defeated the find-and-bump purpose); plus
+  pref baycat.sidePanel.mobileAndroidVersion (STRING, digit-
+  validated, non-numeric or unset falls back to the const) for
+  site-misbehaviour cases users can fix without a script edit.
+- Derive-on-demand (applyUA reads the pref each call), no observer
+  (owner ruling: change frequency doesn't justify one) - pref edits
+  take effect at the next panel toggle/open.
+- After paste: a paste casualty repaired (the const line swallowed a
+  neighbouring comment's tail; cosmetic, fixed in a follow-up pair).
+- OWNER-VERIFIED: pref path confirmed live (pref=10 -> UA claims
+  Android 10 -> reset -> 16 returns); const path byte-identical
+  default.
+
+
 
 - FINDING (external code review, partially stale): the audit's observer
   and DOM claims were already-fixed v0.12.2 history (unload teardown

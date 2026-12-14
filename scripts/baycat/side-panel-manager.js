@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.7
+// @version        0.12.9
 // ==/UserScript==
 
 (() => {
@@ -58,6 +58,12 @@
     const RELOAD_TICK_MS = 500; // countdown paint cadence
     const RELOAD_MIN_INTERVAL = 30000;  // 30-second clamp
     const RELOAD_LADDER = [1, 2, 5, 10, 30, 60, 90]; // minutes; 0 = Disable
+    // Mobile-UA spoof's Android version: POLICY, not derivable (no API
+    // for "what Android do real Fenix users run"). Dated const, reviewed
+    // each Android major cycle; user pref overrides for sites that
+    // misbehave: baycat.sidePanel.mobileAndroidVersion (string digits).
+    const SPOOF_ANDROID_VERSION = "16";
+    const ANDROID_VERSION_PREF = "baycat.sidePanel.mobileAndroidVersion";// minutes; 0 = Disable
 
     const doc = window.document;
 
@@ -256,22 +262,29 @@
 
     // ---------------- per-panel user agent ----------------
 
-    // Live desktop UA, read once at boot; the mobile string is derived
-    // from it so the version self-bumps with Firefox updates.
+    // Desktop Firefox version derives live from the desktop UA so it
+    // self-bumps with Firefox updates. Derived on demand (applyUA path)
+    // so pref edits take effect at the next panel toggle - no observer.
     const deriveMobileUA = () => {
+        let av = null;
+        try {
+            const p = Services.prefs.getStringPref(ANDROID_VERSION_PREF, "");
+            if (/^\d+$/.test(p.trim())) av = p.trim();
+        } catch (e) {}
+        if (!av) av = SPOOF_ANDROID_VERSION;
         try {
             const hh = Cc["@mozilla.org/network/protocol;1?name=http"]
                 .getService(Ci.nsIHttpProtocolHandler);
             const ver = hh.userAgent.match(/Firefox\/(\d+(?:\.\d+)?)/)?.[1];
             if (ver) {
-                return "Mozilla/5.0 (Android 16; Mobile; rv:" + ver +
+                return "Mozilla/5.0 (Android " + av + "; Mobile; rv:" + ver +
                     ") Gecko/" + ver + " Firefox/" + ver;
             }
         } catch (e) {}
         return null;
     };
 
-    let mobileUA = deriveMobileUA();
+    const mobileUA = () => deriveMobileUA();
 
     // Missing field = mobile; `desktop: true` is the only stored state.
     const wantsDesktop = p => p.desktop === true;
@@ -283,7 +296,7 @@
         if (panel.kind !== "web" || panel.id === DYNAMIC_ID) return false;
         const bc = b.browsingContext;
         if (!bc) return false;
-        const want = wantsDesktop(panel) ? "" : mobileUA || "";
+        const want = wantsDesktop(panel) ? "" : (mobileUA() || "");
         if (bc.customUserAgent === want) return false;
         bc.customUserAgent = want;
         log("UA applied for", panel.id, want ? "(mobile)" : "(desktop)");
@@ -1389,6 +1402,17 @@
         const wanted = panel.currentURL || panel.homeURL;
         let cur = "";
         try { cur = b.currentURI?.spec || ""; } catch (e) {}
+        // Set the UA override BEFORE the load initiates: fixupAndLoadURIString
+        // commits the request headers at initiation, so a mid-flight
+        // customUserAgent change (the old ordering) never reached the first
+        // load - panels booted with the desktop UA despite mobile being
+        // stored, fixed only by the next manual toggle.
+        if (isUAHost) {
+            try {
+                const want = wantsDesktop(panel) ? "" : (mobileUA() || "");
+                if (b.browsingContext) b.browsingContext.customUserAgent = want;
+            } catch (e) {}
+        }
         if (cur !== wanted) loadInto(b, panel, wanted);
 
         // v0.9.7: chrome-type loads may never emit the STATE_STOP the
