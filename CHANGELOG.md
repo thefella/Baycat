@@ -494,6 +494,26 @@ not a blank slate.
 
 ## third-party-signin.js (Baycat Third-Party Sign-In)
 
+### REVIEW ADJUDICATION — fail-open on classification failure (kept, December 2026)
+
+- FLAGGED (external code review, a design question not a bug): the
+  observer fails OPEN when tpu.isThirdPartyChannel throws - thirdParty
+  initialised false, catch returns, so an unclassifiable channel lets
+  the sign-in prompt through. Generic instinct for a blocking feature
+  is fail-closed.
+- RULED: KEPT AS IS. Reasoning recorded so the question stays settled:
+  isThirdPartyChannel throwing (for a channel already QI'd and
+  scheme-checked two lines earlier) means Gecko could not CLASSIFY the
+  request - an indeterminate state, not a third-party signal. Fail-
+  open's worst outcome is one extra unwanted sign-in PROMPT (mild);
+  fail-closed's worst is silently NS_ERROR_ABORT-ing a sign-in the
+  user deliberately navigated to, including first-party-looking
+  traffic if classification failures ever correlate with edge cases -
+  a worse, user-hostile failure. Fail-closed is the right default for
+  tracking-protection-class features; prompt suppression is not that
+  class.
+- No code change. Owner ruled after the trade-off was laid out.
+
 ### v0.1.0 — Third-party sign-in prompt blocking (channel observer)
 - Feature origin: Vivaldi's "third-party sign-in" setting (block
   sign-in prompts from identity services). Research findings that
@@ -2210,6 +2230,40 @@ not a blank slate.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.12.5 — Favicon heal ladders generation-guarded (stacking + stale-icon race closed)
+
+- FINDINGS (external code review + in-file confirmation): healFavicon's
+  retry ladder is sequential awaited sleeps summing to ~137s per run,
+  and callers STACK - showPanel fires a direct heal at 3s while the
+  web-progress listener fires another on STATE_STOP (both deliberate,
+  the 0.8.5 lesson: the listener can miss the first load), with no
+  guard between them, so one panel load routinely ran two concurrent
+  ladders; opened web panels accumulate dormant timer chains. Sharper
+  consequence the review did not name: each ladder reads currentURI
+  at ITS start, so an old ladder waking after a navigation could
+  write the PREVIOUS page's icon after a newer heal set the right
+  one - a stale-icon race, not just wasted timers.
+- FIX: per-panel generation Map. Each healFavicon invocation takes the
+  next generation for its panel; every loop iteration checks
+  supersession before querying, after the await (mid-await deaths
+  never write a stale icon), and before the terminal
+  registerPanelFavicon fallback. Newest heal always wins; superseded
+  ladders die at their next wake as no-ops. Both callers still fire -
+  the redundancy is the design; only the write authority is single.
+- DISABLE CUT (owner ruling): stopReloadEngine supersedes every
+  panel's generation, so the off-switch also cuts winding-down
+  ladders - a feature switched off leaves nothing running.
+- COSTS, bounded and recorded: the Map holds one entry per panel id
+  (<= MAX_WEBPANELS), never pruned - lifecycle code would outweigh
+  the bytes. Superseded wakes are 7-byte no-ops.
+- COMMENT SIZING note (owner correction, kept): the delivered comment
+  blocks were trimmed at paste - the code stands without the essays,
+  confirming the suite's comment-density norm. Entry sized to match.
+- OWNER-VERIFIED: confirmed live - normal web panels icon as before,
+  happy path untouched; rapid panel switching with debug on shows
+  "favicon heal superseded" lines (the guard working) rather than
+  double-heal behaviour.
 
 ### v0.12.4 — Rail store-sync ordering: deferred rebuild (created/deleted workspaces immortal)
 

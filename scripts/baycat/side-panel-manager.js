@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.4
+// @version        0.12.5
 // ==/UserScript==
 
 (() => {
@@ -988,6 +988,7 @@
     };
 
     const FAVICON_RETRY_DELAYS = [2000, 5000, 10000, 20000, 40000, 60000];
+    const faviconHealGen = new Map();
 
     const buttonForPanel = id =>
         panelSection.querySelector(`[data-baycat-panel="${id}"]`);
@@ -1086,21 +1087,30 @@
     };
 
     // v0.8.2: rewritten around PU.favicons.getFaviconForPage (promise).
+    // v0.12.5: generation-guarded - a newer heal for the same panel (or a
+    // disable) supersedes any still-running ladder at its next sleep wake.
     const healFavicon = async (panelId, b) => {
         let spec = null;
         try { spec = b.currentURI?.spec; } catch (e) {}
         if (!spec || spec === "about:blank") return;
         const uri = b.currentURI;
-
+        const gen = (faviconHealGen.get(panelId) || 0) + 1;
+        faviconHealGen.set(panelId, gen);
         const PU = getPlacesUtils();
         if (!PU?.favicons?.getFaviconForPage) {
             log("favicon heal: getFaviconForPage unavailable.");
             return;
         }
 
+        const superseded = () => faviconHealGen.get(panelId) !== gen;
         for (let step = 0; step <= FAVICON_RETRY_DELAYS.length; step++) {
+            if (superseded()) {
+                log("favicon heal superseded for", spec, "- aborting ladder.");
+                return;
+            }
             let icon = null;
             try { icon = await PU.favicons.getFaviconForPage(uri); } catch (e) { log("favicon heal query failed:", e); }
+            if (superseded()) return; // died mid-await: don't write a stale icon
             if (icon?.uri?.spec) {
                 setPanelIcon(panelId, icon.uri.spec);
                 log("favicon set for", spec, "->", icon.uri.spec);
@@ -1110,6 +1120,7 @@
                 await new Promise(r => setTimeout(r, FAVICON_RETRY_DELAYS[step]));
             }
         }
+        if (superseded()) return;
         log("favicon heal: Places has no icon for", spec,
             "- trying direct registration.");
         registerPanelFavicon(panelId, spec);
@@ -1210,6 +1221,11 @@
         for (const id of [...nextFire.keys()]) disarmReload(id);
         activeBrowser = null;
         pruneBrowsers(new Set());
+        // Also cut any winding-down favicon heal ladders: supersede every
+        // panel's generation so each aborts at its next sleep wake.
+        for (const id of [...faviconHealGen.keys()]) {
+            faviconHealGen.set(id, (faviconHealGen.get(id) || 0) + 1);
+        }
     };
 
     // v0.9.5: resolve the panel URL's container BEFORE construction.
