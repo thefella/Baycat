@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.0
+// @version        0.12.1
 // ==/UserScript==
 
 (() => {
@@ -1183,7 +1183,8 @@
     };
 
     const syncReloadTicker = () => {
-        if (parsePanels().some(p => p.autoReload > 0)) {
+        if (enabled() &&
+            parsePanels().some(p => p.autoReload > 0)) {
             if (!reloadTicker) {
                 reloadTicker = setInterval(tickReload, RELOAD_TICK_MS);
             }
@@ -1191,6 +1192,19 @@
             clearInterval(reloadTicker);
             reloadTicker = null;
         }
+    };
+
+    // Full teardown for the disable path: kill the ticker, forget every
+    // schedule, and destroy all panel browsers - a feature switched off
+    // must not keep hidden remote frames loading on a timer.
+    const stopReloadEngine = () => {
+        if (reloadTicker) {
+            clearInterval(reloadTicker);
+            reloadTicker = null;
+        }
+        for (const id of [...nextFire.keys()]) disarmReload(id);
+        activeBrowser = null;
+        pruneBrowsers(new Set());
     };
 
     // v0.9.5: resolve the panel URL's container BEFORE construction.
@@ -1899,8 +1913,12 @@
     const onEnabledChange = () => {
         const on = enabled();
         rail.hidden = !on;
-        if (!on) hidePanel();
-        else buildPanelSection();
+        if (!on) {
+            hidePanel();
+            stopReloadEngine();
+        } else {
+            buildPanelSection();
+        }
     };
 
     const dynamicEnabled = () =>

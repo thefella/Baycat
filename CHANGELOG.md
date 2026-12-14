@@ -2005,6 +2005,51 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.1 — Off-switch stops the auto-reload engine
+
+- BUG (external code review, confirmed by in-file read): flipping
+  baycat.sidePanel.enabled off hid the rail and stopped the dim
+  poller but never touched the reload engine - syncReloadTicker
+  was called only from buildPanelSection, so the 500ms interval
+  kept firing while the feature was "off", and tickReload's
+  reload-even-hidden path kept minting hidden remote browsers
+  (remote="true", up to MAX_WEBPANELS) for never-opened panels
+  and loading them on schedule. pruneBrowsers likewise never ran
+  on disable, so already-hosted browsers survived and kept
+  reloading on the timer. The reviewer's diagnosis was correct
+  on every count.
+- EXTENSION the review missed, same hole: booting with the pref
+  already off ran the identical path - boot() hid the rail but
+  buildPanelSection still armed schedules and started the ticker,
+  so a restart-disabled session polled from the moment the window
+  opened.
+- FIX, three coordinated edits: syncReloadTicker gains the
+  enabled() gate (closes both the runtime and boot-time holes -
+  schedules may still be armed while off, but they are inert
+  without the ticker); new stopReloadEngine() kills the ticker,
+  disarms every schedule, and pruneBrowsers(new Set()) destroys
+  all panel browsers; onEnabledChange's off path calls it after
+  hidePanel. Re-enable is unchanged - buildPanelSection re-arms
+  each scheduled panel FROM THE MOMENT OF RE-ENABLING (first
+  reload a full interval later), correct for a feature that was
+  nominally off.
+- pruneBrowsers(new Set()) also clears the Quick Panel
+  placeholder and stock browsers; all lazily rebuilt on next
+  open, the suite's existing stateless-rebuild posture.
+- LESSON (audit blind spot, recorded): the suite-wide off-switch
+  audit (its own section) verified the ticker "clears when the
+  last schedule drops" but never asked whether the MASTER pref
+  gates it - a correct verdict about one switch proving nothing
+  about another. The same class is worth re-checking wherever a
+  per-feature observer meets a suite-level timer.
+- Indentation nit on disk, cosmetic: the syncReloadTicker gate's
+  condition lines sit one level shallow; owner's call whether to
+  paste the re-indent pair.
+- OWNER-VERIFIED: pending - live flip (console quiet on disable,
+  no lingering panel browsers in about:performance, bars re-arm
+  on re-enable) awaits the owner's run.
+
+
 ### v0.12.0 — Stock-panel header extensions (manage bookmarks, clear downloads)
 
 - ORIGIN: owner's list item - a "Manage bookmarks" button in the stock
