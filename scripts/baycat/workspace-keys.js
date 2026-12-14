@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name           Baycat Workspace Keys
-// @description    Alt+Shift+ArrowLeft/ArrowRight cycles between
+// @description    Opt/Alt+Shift+ArrowLeft/ArrowRight cycles between
 //                 workspaces; Opt/Alt+Shift+1..9 jumps to the workspace at
 //                 that registry position. Modifiers configurable via
 //                 baycat.workspaces.shortcutModifiers. Via the native
