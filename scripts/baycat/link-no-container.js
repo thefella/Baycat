@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {
@@ -38,7 +38,14 @@
     };
 
     for (const win of Services.wm.getEnumerator("navigator:browser")) install(win);
-    Services.obs.addObserver(subject => install(subject), "browser-window-ready");
+    // The observer service holds STRONG references: the anonymous form could
+    // never be removed, pinning this window's closure past close.
+    const onWindowReady = subject => install(subject);
+    Services.obs.addObserver(onWindowReady, "browser-window-ready");
+    window.addEventListener("unload", () => {
+        try { Services.obs.removeObserver(onWindowReady, "browser-window-ready"); } catch (e) {}
+    }, { once: true });
     window.BaycatLinkNoContainer = true;
+
     log("Registered: stock new-tab item unhides in container tabs.");
 })();

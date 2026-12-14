@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.0
+// @version        0.1.1
 // ==/UserScript==
 
 (() => {
@@ -75,10 +75,16 @@
 
     // Toggle live: observe our bool; the gfx engine's own observer on
     // WL_PREF does the font-list rebuild + global reflow for us.
-    Services.prefs.addObserver(TOGGLE_PREF, () => {
+    const onToggleChange = () => {
         log("pref change ->", Services.prefs.getBoolPref(TOGGLE_PREF, false) ? "on" : "off");
         apply();
-    });
+    };
+    Services.prefs.addObserver(TOGGLE_PREF, onToggleChange);
+    // The prefs service holds STRONG references: unremoved observers pin
+    // this window's closure (apply's fetch handle included) past close.
+    window.addEventListener("unload", () => {
+        try { Services.prefs.removeObserver(TOGGLE_PREF, onToggleChange); } catch (e) {}
+    }, { once: true });
 
     apply();
     log("Ready. limitFonts:", Services.prefs.getBoolPref(TOGGLE_PREF, false) ? "on" : "off");

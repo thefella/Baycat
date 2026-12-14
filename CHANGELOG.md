@@ -48,6 +48,26 @@ watch-items probed live in the Browser Console.
   reads; settings.js (the pane) tears down its full watch list on
   unload. OK by design.
 
+AMENDED after this section shipped (December 2026, external code
+review, then confirmed against in-tree nsObserverService.cpp): the
+row above was WRONG. The prefs and observer services hold STRONG
+references to their observers, so an unremoved observer does not die
+with its window - it pins the window's closure (and the object graph
+it captured: gBrowser, rail DOM, timers) until APP shutdown. Window
+open/close cycles accumulate. Eight modules leaked; fixed with the
+suite's own exemplar pattern (named handlers, {once:true} unload
+removal): side-panel-manager 0.12.2, workspace-manager 0.2.1,
+quick-panel 0.1.7, font-whitelist 0.1.1, link-no-container 0.1.1 -
+settings.js and third-party-signin.js already had teardown, which is
+why the audit's only two examples were the only two correct rows.
+workspace-pins' document-scoped MutationObserver and window listeners
+genuinely DO die with the window and were correctly cleared. LESSON,
+recorded hard: a correct verdict about one switch proves nothing
+about another; "by design" must be evidenced from source, never
+asserted from expectation. The audit's boundary statement ("verdicts
+are STRUCTURAL") was accurate and still was not enough - the
+structure itself was misread.
+
 Findings beyond the rows: the audit's premise held everywhere it
 looked — no orphaned timers, no hidden DOM for disabled features, no
 observer doing real work behind its off-switch. The session's two
@@ -285,6 +305,21 @@ not a blank slate.
 
 ## link-no-container.js (Baycat Link No-Container Tab)
 
+### v0.1.1 — Observer teardown (obs service holds strong references)
+
+- Same class as side-panel-manager v0.12.2, but on the OBSERVER
+  service rather than prefs: the browser-window-ready observer was an
+  ANONYMOUS function (subject => install(subject)), never removed, so
+  every closed window pinned its closure until app shutdown — and the
+  closure was the one that could still install into windows opened
+  AFTER it died, a past-close behaviour strictly worse than a passive
+  pin.
+- FIX: handler named onWindowReady, {once:true} unload removal.
+  Multi-window design intent preserved: each surviving window keeps
+  its own registration; only the closed window's copy stops acting.
+- Verified byte-exact on disk; header reads 0.1.1.
+- OWNER-VERIFIED: pending - structural fix.
+
 ### v0.1.0 — Stock "Open Link in New Tab" unhides in container tabs
 - FEATURE (owner request): in a container tab, the only containerless
   path for a link right-click was the two-step submenu (Open in new
@@ -353,6 +388,18 @@ not a blank slate.
   containerless; plain tab menu untouched.
 
 ## font-whitelist.js (Baycat Font Whitelist)
+
+### v0.1.1 — Observer teardown (prefs service holds strong references)
+
+- Same class as side-panel-manager v0.12.2: the TOGGLE_PREF observer
+  was an ANONYMOUS arrow function — unremovable by construction — with
+  no unload handler, pinning every closed window's closure (apply's
+  pref-write path included) until app shutdown.
+- FIX: handler named onToggleChange, {once:true} unload removal.
+  Behaviour untouched; the gfx engine's own WL_PREF observer still
+  does the font-list rebuild + global reflow.
+- Verified byte-exact on disk; header reads 0.1.1.
+- OWNER-VERIFIED: pending - structural fix.
 
 ### v0.1.0 — Per-platform font whitelist (anti-fingerprinting, opt-in)
 - WEEKEND-LIST ITEM (owner, Dec-11): "Anti font fingerprinting -
@@ -1671,6 +1718,19 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.2.1 — Observer teardown (prefs service holds strong references)
+
+- Same class as side-panel-manager v0.12.2, diagnosed by the same
+  external review: the single workspaces-enabled observer was
+  registered as an anonymous function with no unload removal, so the
+  prefs service pinned every closed window's closure (and its
+  captured graph) until app shutdown.
+- FIX: handler named onEnabledFlip, {once:true} unload removal with
+  try/catch, rationale comment in place. Verified byte-exact on disk
+  (lines 593-603).
+- OWNER-VERIFIED: pending - structural fix, no observable behaviour
+  change during a window's life.
+
 ### v0.2.0 — Workspaces off-switch (live flip)
 
 - ORIGIN: owner floated "a new pref that turned workspaces off" - remove the
@@ -1906,6 +1966,46 @@ not a blank slate.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.4.1 — Duplicate createWidget crash fixed (guard was unprobed)
+
+- CRASH (owner-reported at boot, two days standing): createWidget
+  threw "can't access property startsWith, aStringOrNode is
+  undefined" in isSpecialWidget, via getWidgetProvider, wrapWidget,
+  createWidget — caught by our own log-and-continue, so the cost was
+  a missing Workspaces toolbar button on the affected boots, not a
+  broken session.
+- ROOT CAUSE, fully traced from the build-matched in-tree source
+  (CustomizableUI.sys.mjs): getWidget ALWAYS returns a wrapper — for
+  unknown ids it fabricates an XULWidgetGroupWrapper fallback — and
+  NO wrapper type exposes onBuild (WidgetGroupWrapper copies a fixed
+  prop list that excludes it). So the v0.4.0-era guard
+  `if (!registered?.onBuild)` was ALWAYS true: every
+  setupToolbarWidget run after the first registration (second
+  window, re-injection) re-called createWidget with a duplicate id.
+  normalizeWidget correctly returned null for the duplicate
+  (gPalette.has check), internal createWidget logged "unable to
+  normalize widget" and returned UNDEFINED (the in-tree
+  "XXXunf This should probably throw" comment marks this known wart),
+  and public createWidget called wrapWidget(undefined) —
+  getWidgetProvider(undefined) reaches isSpecialWidget, which guards
+  null but not undefined and calls .startsWith on it. QED.
+- FIX: the guard now detects registration by PROVIDER —
+  registered?.provider !== CUI.PROVIDER_API. API means our
+  registration populated the palette; the XUL fallback means
+  unregistered and createWidget proceeds. First window registers
+  exactly as before; subsequent windows register nothing.
+- LESSON (conventions.md candidate): the guard was written against
+  ASSUMED wrapper semantics — "getWidget returns the definition
+  including onBuild" — without reading the wrapper surface. The
+  suite rule "API semantics only from in-tree read/probe" was
+  written BECAUSE of previous assumption-failures and was not
+  applied here. The wrapper prop list is a dozen lines in the same
+  file we had already read for the placement lesson (v0.4.0).
+- HEADER on disk reads 0.4.1; fix verified byte-exact (lines
+  344-362).
+- OWNER-VERIFIED: confirmed solved by owner after paste — crash gone
+  on the two-window path, checked in same session.
+
 ### v0.4.0 — Live-flip support for the off-switch
 
 - Teardown + rebuild plumbing for the manager's flip: boot() gains the
@@ -2005,6 +2105,31 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.2 — Observer teardown (prefs service holds strong references)
+
+- BUG CLASS (external code review + in-tree confirmation): side-panel-
+  manager registered six pref observers unconditionally (plus three
+  workspace observers behind the BW check) as ANONYMOUS functions and
+  removed none - no unload handler existed anywhere in the file. The
+  prefs service holds STRONG references, so every window that ever
+  opened pinned the module's closure (rail DOM, panelBox, browsers
+  map) until app shutdown; window open/close cycles accumulated.
+- FIX: all nine handlers named (the three BW-gated ones become named
+  consts pushed onto a prefObservers registry alongside the six),
+  registered in one loop, and removed in a {once:true} unload
+  listener with try/catch per pair - the third-party-signin.js
+  EXEMPLAR pattern, finally adopted by the flagship module.
+- Folded in: the v0.12.1 indentation nit (syncReloadTicker gate
+  condition re-indented one level) - cosmetic, touched the file
+  anyway.
+- NOTE the header on disk still read 0.12.1 after the paste (the
+  one-liner bump was missed); owner has the pair queued. Entry
+  written as 0.12.2; header to be confirmed before check-in.
+- OWNER-VERIFIED: pending - structural fix (a leak that no longer
+  registers observers has nothing left to pin); live open/close
+  window cycling recommended but the disk-verified teardown is its
+  own proof.
+
 ### v0.12.1 — Off-switch stops the auto-reload engine
 
 - BUG (external code review, confirmed by in-file read): flipping
@@ -2045,9 +2170,9 @@ not a blank slate.
 - Indentation nit on disk, cosmetic: the syncReloadTicker gate's
   condition lines sit one level shallow; owner's call whether to
   paste the re-indent pair.
-- OWNER-VERIFIED: pending - live flip (console quiet on disable,
-  no lingering panel browsers in about:performance, bars re-arm
-  on re-enable) awaits the owner's run.
+- OWNER-VERIFIED: confirmed — live flip exercised (console quiet on
+  disable, engines stopped, re-enable re-armed from full interval),
+  checked in same session.
 
 
 ### v0.12.0 — Stock-panel header extensions (manage bookmarks, clear downloads)
@@ -2942,6 +3067,20 @@ not a blank slate.
 ---
 
 ## quick-panel.js (Baycat Quick Panel Entrypoints)
+
+### v0.1.7 — Observer teardown (prefs service holds strong references)
+
+- Same class as side-panel-manager v0.12.2: onPrefChange was named but
+  registered against BOTH prefs (PREF and SP_PREF) and never removed —
+  two service-held strong references per closed window, pinning the
+  closure (including its PageActions handle and the
+  window-enumerator walk) until app shutdown.
+- FIX: watchedPrefs list, registration in a loop over it, single
+  {once:true} unload removal iterating both prefs — the subtlety here
+  was that a naive single removeObserver would have left the second
+  registration pinned.
+- Verified byte-exact on disk; header reads 0.1.7.
+- OWNER-VERIFIED: pending - structural fix.
 
 ### v0.1.6 — Side-panel composite gate (entry points follow the host)
 - OWNER REQUEST (feature/bug/suggestion, one line): "The Quick

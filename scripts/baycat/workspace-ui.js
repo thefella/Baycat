@@ -12,7 +12,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.4.0
+// @version        0.4.1
 // ==/UserScript==
 
 (() => {
@@ -341,9 +341,14 @@
             return;
         }
 
-        // Guard on OUR onBuild, not on getWidget truthiness (see header).
+        // getWidget ALWAYS returns a wrapper (XUL-provider fallback for
+        // unknown ids) and no wrapper exposes onBuild on current builds -
+        // so the old onBuild guard re-called createWidget for an
+        // already-registered widget, and CUI crashed wrapping the
+        // undefined normalizeWidget returns for a duplicate id.
+        // Registration is detected by provider: API means we created it.
         const registered = CUI.getWidget(WIDGET_ID);
-        if (!registered?.onBuild) {
+        if (registered?.provider !== CUI.PROVIDER_API) {
             try {
                 CUI.createWidget({
                     id: WIDGET_ID,

@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.1
+// @version        0.12.2
 // ==/UserScript==
 
 (() => {
@@ -1934,26 +1934,43 @@
     const onSideChange = () => applyFloat();
     const onFloatChange = () => applyFloat();
 
-    Services.prefs.addObserver(DATA_PREF, onPanelPrefChange);
-    Services.prefs.addObserver(ENABLED_PREF, onEnabledChange);
-    Services.prefs.addObserver(SIDE_PREF, onSideChange);
-    Services.prefs.addObserver(STOCK_PREF, onStockPrefChange);
-    Services.prefs.addObserver(FLOAT_PREF, onFloatChange);
-    Services.prefs.addObserver(DYN_PREF, onDynamicPrefChange);
+    const prefObservers = [
+        [DATA_PREF, onPanelPrefChange],
+        [ENABLED_PREF, onEnabledChange],
+        [SIDE_PREF, onSideChange],
+        [STOCK_PREF, onStockPrefChange],
+        [FLOAT_PREF, onFloatChange],
+        [DYN_PREF, onDynamicPrefChange],
+    ];
 
     if (BW) {
         const onWsPref = () => {
             buildWorkspaceSection();
             buildPanelSection();
         };
-        Services.prefs.addObserver(WS_STORE_PREF, onWsPref);
-        Services.prefs.addObserver(WS_ACTIVE_PREF, updateWorkspaceChecks);
+        prefObservers.push([WS_STORE_PREF, onWsPref]);
+        prefObservers.push([WS_ACTIVE_PREF, updateWorkspaceChecks]);
         // Live flip: the rail's workspace section follows the master pref.
         // Off: buildWorkspaceSection's gate leaves the section empty. On: rows rebuild fresh.
-        Services.prefs.addObserver(WS_ENABLED_PREF, () => {
+        const onWsEnabled = () => {
             buildWorkspaceSection();
-        });
+        };
+        prefObservers.push([WS_ENABLED_PREF, onWsEnabled]);
     }
+
+    for (const [name, fn] of prefObservers) {
+        Services.prefs.addObserver(name, fn);
+    }
+
+    // The prefs service holds STRONG references: without this removal every
+    // window that ever closed pins its closure (rail, panelBox, browsers)
+    // until app shutdown. Registered handlers must therefore be named and
+    // tracked so unload can remove them.
+    window.addEventListener("unload", () => {
+        for (const [name, fn] of prefObservers) {
+            try { Services.prefs.removeObserver(name, fn); } catch (e) {}
+        }
+    }, { once: true });
 
     // ---------------- public API ----------------
 

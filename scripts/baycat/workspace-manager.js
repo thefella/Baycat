@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.0
+// @version        0.2.1
 // ==/UserScript==
 
 (() => {
@@ -590,10 +590,18 @@
     };
 
     // Single owner of the flip: one observer here drives both directions
-    Services.prefs.addObserver(ENABLED_PREF, () => {
+    const onEnabledFlip = () => {
         if (enabled()) applyEnable();
         else applyDisable();
-    });
+    };
+    Services.prefs.addObserver(ENABLED_PREF, onEnabledFlip);
+
+    // The prefs service holds STRONG references: without this removal a
+    // closed window's observer closure (and the gBrowser graph it captures)
+    // stays pinned until app shutdown. Anonymous fns could never be removed.
+    window.addEventListener("unload", () => {
+        try { Services.prefs.removeObserver(ENABLED_PREF, onEnabledFlip); } catch (e) {}
+    }, { once: true });
 
     window.BaycatWorkspaces = api;
     whenRestored(applyEnabledAtBoot);

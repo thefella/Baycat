@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.6
+// @version        0.1.7
 // ==/UserScript==
 
 (() => {
@@ -133,8 +133,15 @@
                 syncWindow(win);
             }
         };
-        Services.prefs.addObserver(PREF, onPrefChange);
-        Services.prefs.addObserver(SP_PREF, onPrefChange);
+        const watchedPrefs = [PREF, SP_PREF];
+        for (const p of watchedPrefs) Services.prefs.addObserver(p, onPrefChange);
+        // The prefs service holds STRONG references: unremoved observers
+        // pin this window's closure (and its PageActions handle) past close.
+        window.addEventListener("unload", () => {
+            for (const p of watchedPrefs) {
+                try { Services.prefs.removeObserver(p, onPrefChange); } catch (e) {}
+            }
+        }, { once: true });
 
         // --- tab context-menu item --------------------------------------
         const tabMenu = window.document.getElementById("tabContextMenu");
