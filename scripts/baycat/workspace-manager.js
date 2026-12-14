@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.3
+// @version        0.2.4
 // ==/UserScript==
 
 (() => {
@@ -33,13 +33,38 @@
     const enabled = () =>
         Services.prefs.getBoolPref(ENABLED_PREF, true);
 
+
+
+
     // ---------------- registry (pref-backed JSON) -----------------------------
+
+    // Entry-level validation: the pref may hold JSON that parses cleanly
+    // but contains garbage entries (bad restore, hand edit). A usable
+    // store has object entries with non-empty string id and string name;
+    // defaultID falls back to a present default, else the first entry.
+    const sanitizeStore = parsed => {
+        if (!parsed || !Array.isArray(parsed.workspaces)) return null;
+        const workspaces = parsed.workspaces.filter(
+            w => w && typeof w === "object" &&
+                 typeof w.id === "string" && w.id &&
+                 typeof w.name === "string");
+        if (!workspaces.length) return null;
+        return {
+            workspaces,
+            defaultID: workspaces.some(w => w.id === parsed.defaultID)
+                ? parsed.defaultID
+                : (workspaces.some(w => w.id === "default")
+                    ? "default" : workspaces[0].id),
+        };
+    };
+
     let store = (() => {
         try {
             const raw = Services.prefs.getStringPref(PREF_STORE, "");
             const parsed = raw ? JSON.parse(raw) : null;
-            if (parsed && Array.isArray(parsed.workspaces) && parsed.workspaces.length) {
-                return parsed;
+            const safe = sanitizeStore(parsed);
+            if (safe) {
+                return safe;
             }
         } catch (e) { /* fall through to fresh store */ }
         const fresh = {
@@ -464,6 +489,10 @@
             const skippedIds = [];
             if (!Array.isArray(incoming)) return [addedIds, skippedIds];
             for (const ws of incoming) {
+                if (store.workspaces.length >= MAX_WORKSPACES) {
+                    if (ws?.id) skippedIds.push(ws.id);
+                    continue;
+                }
                 if (!ws?.id || !ws.name || byId(ws.id)) {
                     if (ws?.id) skippedIds.push(ws.id);
                     continue;
@@ -577,12 +606,6 @@
                 setCurrent(id);
             }
             updateVisibility();
-            // Selection drives the active workspace in this model: a selected
-            // tab moving into another workspace switches the active workspace.
-            if (tab === gBrowser.selectedTab && current !== id) {
-                setCurrent(id);
-                updateVisibility();
-            }
             return true;
         },
 
@@ -617,7 +640,8 @@
         try {
             parsed = JSON.parse(Services.prefs.getStringPref(PREF_STORE, ""));
         } catch (e) { return; } // torn/half write: keep the last good store
-        if (!parsed || !Array.isArray(parsed.workspaces)) return;
+        parsed = sanitizeStore(parsed);
+        if (!parsed) return; // structurally valid JSON, unusable entries
         if (JSON.stringify(parsed) === JSON.stringify(store)) return; // own-write echo
         store.workspaces = parsed.workspaces;
         store.defaultID = parsed.defaultID;
@@ -652,7 +676,6 @@
     window.addEventListener("unload", () => {
         try {
             Services.prefs.removeObserver(PREF_STORE, onStoreSync);
-            Services.prefs.removeObserver(PREF_ACTIVE, onStoreSync);
         } catch (e) {}
     }, { once: true });
 

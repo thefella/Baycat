@@ -1718,6 +1718,38 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.2.4 — Review fixes: dead branch, import cap, store sanitisation
+
+- THREE FINDINGS, all from external code review, all verified correct
+  from fresh region reads before fixing:
+  (1) UNREACHABLE BRANCH in moveTabToWorkspace: after the first
+  setCurrent(id), current === id by construction, so the second
+  `if (tab === gBrowser.selectedTab && current !== id)` could never
+  fire. Removed - provably identical behaviour (owner live-checked
+  move-to-workspace after the fix).
+  (2) IMPORT BYPASSED THE CAP: importWorkspaces pushed without any
+  MAX_WORKSPACES check (only createWorkspace enforced it), so an
+  oversized backup restore sailed past 8. Import now skip-guards at
+  the cap before the validity check; skipped-over-cap ids surface in
+  the existing skippedIds report.
+  (3) STORE ENTRIES UNVALIDATED: the boot loader checked only
+  Array.isArray(workspaces).length, accepting garbage entries from a
+  bad restore or hand edit; the v0.2.3 onStoreSync re-parse shared
+  the same gap (structurally valid JSON, rotten contents passed both
+  guards). SHARED sanitizeStore helper now gates all three entry
+  points (boot load, sync observer): object entries with non-empty
+  string id + string name kept, garbage filtered; defaultID falls
+  back through present-default / "default" / first surviving entry
+  so the sanitized store is self-consistent.
+- SCOPE OF LIVE CHECK, recorded honestly: moveTabToWorkspace verified
+  live by owner; the import-cap and sanitiser paths were NOT
+  exercised (no oversized backup available; owner declined to corrupt
+  live stores to test corruption handling) - those fixes are
+  disk-verified structurally, live confirmation pending opportunity.
+- Cosmetic, same session: the unload teardown's removeObserver of
+  PREF_ACTIVE (a registration dropped in the v0.2.3 revision) removed
+  as an inert no-op.
+
 ### v0.2.3 — Cross-window store sync (observe PREF_STORE; per-window current preserved)
 
 - FINDING (external code review): the store (baycat.workspaces.store)
