@@ -6,6 +6,10 @@
             border-bottom: 1px solid var(--chrome-content-separator-color) !important;
             border-top: none !important;
             grid-area: notificationbox !important;
+
+            & .findbar-textbox {
+                width: 22em !important;
+            }
         }
     }
 }
