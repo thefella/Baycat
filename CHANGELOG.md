@@ -2105,6 +2105,32 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.3 — Dotless-host panels (explicit-scheme carve-out)
+
+- FINDING (external code review): the dot rule in normaliseURL
+  (hostname must include ".") silently excluded http://localhost:3000
+  and any bare intranet hostname - local dev servers, a real audience
+  for the suite, could never be web panels. The http/https-only
+  restriction stays; only the dot rule was accidental policy. Its
+  accidentalness was visible in an inconsistency: 127.0.0.1 and
+  bracketed ::1 passed while bare names failed.
+- DESIGN RULING (owner chose option 2 of four): dotless hostnames are
+  valid panel targets when the scheme was EXPLICIT - http://nas or
+  http://localhost:3000 is deliberate input and gets honoured -
+  while AUTO-PREFIXED input (bare "banana") still requires a dot, so
+  the typo-garbage defence the dot rule actually performed is kept.
+  Deliberate nonsense (http://banana) is accepted as a removable bad
+  panel rather than guarded against; owner aware of the trade.
+- MECHANICS: explicitScheme is captured BEFORE the https:// auto-
+  prefix mutates s (reading s after the prefix would always see a
+  scheme - the first delivery draft got this wrong and was withdrawn
+  before shipping, recorded here per the false-start discipline);
+  the hostname guard becomes !explicitScheme &&
+  !hostname.includes(".").
+- OWNER-VERIFIED: confirmed live - localhost:3000 and bare intranet
+  names panel correctly, bare typo input still refused, existing
+  dotted panels unaffected, Quick Panel send-path shares the seam.
+
 ### v0.12.2 — Observer teardown (prefs service holds strong references)
 
 - BUG CLASS (external code review + in-tree confirmation): side-panel-

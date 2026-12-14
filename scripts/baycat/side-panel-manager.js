@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.2
+// @version        0.12.3
 // ==/UserScript==
 
 (() => {
@@ -227,7 +227,8 @@
         if (typeof input !== "string") return null;
         let s = input.trim();
         if (!s) return null;
-        if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = "https://" + s;
+        const explicitScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s);
+        if (!explicitScheme) s = "https://" + s;
         let u;
         try {
             u = new URL(s);
@@ -235,7 +236,11 @@
             return null;
         }
         if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-        if (!u.hostname || !u.hostname.includes(".")) return null;
+        if (!u.hostname) return null;
+        // Dotless hostnames (localhost, bare intranet names) are valid
+        // panel targets when the scheme was EXPLICIT; auto-prefixed
+        // input still requires a dot so typo-garbage can't mint a panel.
+        if (!explicitScheme && !u.hostname.includes(".")) return null;
         return u.href.replace(/\/$/, "");
     };
 
