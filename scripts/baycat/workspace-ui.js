@@ -12,7 +12,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.4.1
+// @version        0.4.2
 // ==/UserScript==
 
 (() => {
@@ -230,6 +230,11 @@
     const ALLTABS_TEMPLATE_ID = "allTabsMenu-container";
     const ALLTABS_VIEW_ID = "allTabsMenu-allTabsView";
 
+    // The rebuild handler currently bound to the persistent native
+    // all-tabs view; kept so teardown can remove it (each setup binds a
+    // fresh closure, and unremoved pairs would accumulate per flip).
+    let allTabsRebuild = null;
+
     const setupAllTabsSection = () => {
         let stamped = false;
 
@@ -293,6 +298,11 @@
             }
         };
 
+        // Tracked at module scope so teardown can remove them: the view
+        // element is persistent native markup, and unremoved listeners
+        // would accumulate one pair per enable/disable flip (each flip's
+        // rebuild closure differing, so removal needs the stored ref).
+        allTabsRebuild = rebuild;
         view.addEventListener("ViewShowing", rebuild);
         // Some Firefox builds use popupshown for this panel view.
         view.addEventListener("popupshown", rebuild);
@@ -400,6 +410,14 @@
     const teardownAllTabsSection = () => {
         for (const node of document.querySelectorAll("[data-baycat-item]")) {
             node.remove();
+        }
+        if (allTabsRebuild) {
+            const view = document.getElementById(ALLTABS_VIEW_ID);
+            if (view) {
+                view.removeEventListener("ViewShowing", allTabsRebuild);
+                view.removeEventListener("popupshown", allTabsRebuild);
+            }
+            allTabsRebuild = null;
         }
     };
 

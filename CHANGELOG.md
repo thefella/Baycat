@@ -2008,6 +2008,38 @@ not a blank slate.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.4.2 — All-tabs listeners removed at teardown (accumulate-per-flip closed)
+
+- FINDING (external code review): teardownAllTabsSection removed
+  [data-baycat-item] nodes but never removed the ViewShowing/popupshown
+  handlers bound in setupAllTabsSection - the host is a PERSISTENT
+  native panelview (allTabsMenu-allTabsView), so each enable/disable
+  flip accumulated one more pair of listeners, each closure a fresh
+  rebuild that all fired on every later panel open.
+- FIX: the bound handler is tracked at module scope (allTabsRebuild,
+  declared beside the section constants) and teardown removes both
+  events with the stored ref before nulling it - the stored-ref
+  pattern because each setup binds a NEW closure; removeEventListener
+  needs the identical function reference. Boot's own pre-clean
+  (teardown before setup) now de-dupes correctly across flips too.
+- SCOPE, stated precisely: only the all-tabs pair needed this - the
+  tab-context submenu and toolbar popup listeners are bound to nodes
+  the teardowns already REMOVE, so theirs die with their hosts; the
+  panelview is the one persistent host in the file.
+- VERIFICATION LIMIT, recorded honestly: stacked rebuild closures
+  manifest as wasted work, not necessarily visible duplication, so
+  the live check (two flip cycles, panel normal, nothing doubled) is
+  CONSISTENT with the fix but not itself proof; the proof is
+  structural, from the whole-file read of the landed code.
+- PROCESS NOTE: the delivery initially missed that a tracker line
+  already existed on disk (partial verification by narrow greps
+  instead of a whole-region read) - owner caught the provenance gap.
+  Discipline hardened: whole-region read BEFORE delivering edit
+  pairs, not only after paste.
+- OWNER-VERIFIED: confirmed live - two flip cycles exercised, all-tabs
+  panel renders a single normal section; fix verified structurally on
+  disk.
+
 ### v0.4.1 — Duplicate createWidget crash fixed (guard was unprobed)
 
 - CRASH (owner-reported at boot, two days standing): createWidget
