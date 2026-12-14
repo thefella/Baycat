@@ -2231,6 +2231,37 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.12.7 — Copy URL: guarded + routed through the clipboard helper (works)
+
+- TWO FINDINGS IN ONE, from the review and its aftermath:
+  (1) UNGUARDED CALL + SUCCESS LOG LYING (review): the copy-URL handler
+  called Services.clipboard.copyString bare - no try/catch, no probe
+  annotation (suite policy for private APIs), and the "Copied panel
+  URL" log ran unconditionally, claiming success even when url was
+  null or the call threw. Fixed: early return when there is nothing
+  to copy, call guarded, log only on real success, failure logged
+  with the error.
+  (2) THE CALL ITSELF WAS BROKEN ON FIREFOX CURRENT STABLE (found live
+  by owner after paste): copyString does not exist on
+  Services.clipboard - probed: that property exposes the RAW
+  nsIClipboard surface (setData/getData family). The widget/
+  nsIClipboardHelper.idl in-tree read MISLEAD the diagnosis: it
+  documents the helper INTERFACE, not the Services.clipboard
+  PROPERTY. The working route is the separate contract:
+  Cc["@mozilla.org/widget/clipboardhelper;1"]
+    .getService(Ci.nsIClipboardHelper).copyString(url)
+  (probed live: typeof copyString === "function"; copy verified by
+  owner pasting the result).
+- LESSON, existing convention re-learned the hard way: API semantics
+  from PROBE, not from IDL/interface reading - an interface existing
+  in the tree says nothing about which XPCOM object the caller's
+  Services property exposes. The suite's own probe protocol was
+  skipped under time pressure and produced a "refuted" verdict that
+  the owner's one copy attempt overturned. Live probe costs one
+  console line; skipping it cost the round-trip.
+- OWNER-VERIFIED: confirmed live - panel URL copy works, clipboard
+  receives the URL.
+
 ### v0.12.6 — SidebarController shim: restore original getter at unload
 
 - FINDING (external code review, partially stale): the audit's observer

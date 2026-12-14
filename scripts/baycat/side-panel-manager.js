@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.6
+// @version        0.12.7
 // ==/UserScript==
 
 (() => {
@@ -1833,8 +1833,24 @@
     });
     ctxCopyURL.addEventListener("command", () => {
         const url = liveURLFor(ctxTargetId);
-        if (url) Services.clipboard.copyString(url);
-        log("Copied panel URL:", url);
+        if (!url) { log("Copy panel URL: nothing to copy."); return; }
+        // nsIClipboardHelper.copyString - in-tree verified on this build
+        // (widget/nsIClipboardHelper.idl), but guarded per suite policy:
+        // a services-API call must never throw uncaught in a command
+        // handler, and the log must not claim success that didn't happen.
+        // Services.clipboard on this build is the RAW nsIClipboard (setData/
+        // getData family, probed live) - copyString lives on the separate
+        // nsIClipboardHelper contract, so route through it directly. The
+        // widget/nsIClipboardHelper.idl in-tree read MISLED here: it
+        // documents the helper interface, not the Services.clipboard
+        // property's actual surface.
+        try {
+            Cc["@mozilla.org/widget/clipboardhelper;1"]
+                .getService(Ci.nsIClipboardHelper).copyString(url);
+            log("Copied panel URL:", url);
+        } catch (e) {
+            log("Copy panel URL failed:", e);
+        }
     });
     ctxOpenMain.addEventListener("command", () => {
         const url = liveURLFor(ctxTargetId);
