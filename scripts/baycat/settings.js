@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.7
+// @version        0.6.8
 // ==/UserScript==
 
 (() => {
@@ -419,10 +419,10 @@
 
             cb.addEventListener("change", () => {
                 const ids = stockList();
-                const has = ids.includes(entry.id);
-                if (cb.checked && !has) ids.push(entry.id);
-                if (!cb.checked && has) writeStockList(ids.filter(x => x !== entry.id));
-                else if (cb.checked) writeStockList(ids);
+                if (cb.checked === ids.includes(entry.id)) return; // no-op write guard
+                writeStockList(cb.checked ?
+                    [...ids, entry.id] :
+                    ids.filter(x => x !== entry.id));
             });
 
             sc.appendChild(cb);

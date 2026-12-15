@@ -660,6 +660,16 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.8 — buildStockRows handler clarified
+
+- External audit finding (style, not behaviour): stock-panel checkbox
+  handler mutated a local array in one branch and wrote from it on an
+  interleaved else-path — correct but required simulating four cases to
+  believe. Rewritten as one explicit no-op guard plus compute-then-write;
+  identical outcomes in all four toggle states, writes still skipped for
+  no-op toggles.
+- OWNER-VERIFIED: pane unchanged, stock rows behave as before.
+
 ### v0.6.7 — Refresh path restores API gate on restore buttons
 
 - External audit finding: refreshStamped computed restore-button disabled
