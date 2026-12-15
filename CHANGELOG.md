@@ -2060,6 +2060,17 @@ not a blank slate.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### REVIEW ADJUDICATION (post-0.4.2) — placement capture: known, accepted
+
+- External audit: removeToolbarWidget captures whatever placement exists at
+  dispose — including a default one the user never chose — and re-applies it
+  on re-enable, pinning it even if Firefox later changes its default index.
+  Real but cosmetic: one-time, first-boot-before-any-drag edge case; once the
+  user drags the button, the captured placement is genuinely theirs. Fix
+  (a moved-widget listener) would cost an observer/lifecycle obligation and
+  needs unverified-API reads. Dropping the feature entirely loses a real
+  annoyance guard. Owner ruling: keep as-is.
+
 ### v0.4.2 — All-tabs listeners removed at teardown (accumulate-per-flip closed)
 
 - FINDING (external code review): teardownAllTabsSection removed
