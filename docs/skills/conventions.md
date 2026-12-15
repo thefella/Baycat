@@ -73,6 +73,7 @@ description: House rules for the Baycat Firefox customisation suite — where tr
 ## Style (unchanged, binding)
 
 - Native components, design-system variables, no inline CSS. XUL attribute discipline: setAttribute(x, "true") / removeAttribute; for type=radio menuitems checked="false" is unreliable — sync by attribute PRESENCE.
+- RE-ENTRY GUARD SEMANTICS (adjudicated 2026-12-15): module re-entry guards set the private __baycat* flag at the TOP, before any work can throw. This is deliberate, not drift: the loader never re-runs a thrown module, so the "retry after partial failure" benefit of end-assigned guards does not exist in this suite — and a half-executed module that already registered observers or listeners must not be re-entered. Guards that check the public symbol (window.Baycat*) are permitted ONLY where the check also serves as a dependency gate on another module's API (workspace-ui, workspace-pins, containers). Do not unify; do not "fix" this in future audits.
 - Fix/replacement posture: complete stateless store-keyed re-attachments over object-identity gates; browser construction changes for chrome-kind panels must never reintroduce type="content" (v0.7.2 docshell lesson).
 
 ## Working relationship
