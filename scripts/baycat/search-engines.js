@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -33,9 +33,16 @@
     // The search service has no XPCOM contract in this generation of
     // Firefox (Services.search is not populated here); import the ES
     // module singleton directly. URL verified against in-tree consumers.
-    const svc = ChromeUtils.importESModule(
-        "moz-src:///toolkit/components/search/SearchService.sys.mjs"
-    ).SearchService;
+    // A moved module path degrades the API, never the window: callers
+    // get a truthful { ok: false } instead of an undefined symbol.
+    let svc = null;
+    try {
+        svc = ChromeUtils.importESModule(
+            "moz-src:///toolkit/components/search/SearchService.sys.mjs"
+        ).SearchService;
+    } catch (e) {
+        log("SearchService import failed; API degraded:", e);
+    }
 
     // Dedupe without getEngineByInstallURL (absent on this build):
     // OpenSearch engines carry their installURL as a public getter;
@@ -44,6 +51,7 @@
     const add = async id => {
         const entry = CATALOGUE.find(e => e.id === id);
         if (!entry) return { ok: false, reason: "unknown engine" };
+        if (!svc) return { ok: false, reason: "search service module unavailable" };
         try {
             await svc.init();
             const engines = await svc.getEngines();

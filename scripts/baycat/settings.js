@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.6
+// @version        0.6.7
 // ==/UserScript==
 
 (() => {
@@ -1061,13 +1061,13 @@
             el.disabled = !backupExists();
         }
         const restoreBtn = doc.getElementById("baycat-restore-button");
-        if (restoreBtn) restoreBtn.disabled = !backupExists();
+        if (restoreBtn) restoreBtn.disabled = !backupExists() || !window.BaycatBackup;
         for (const el of doc.querySelectorAll("[data-baycat-panel-sync-pref]")) {
             el.checked = Services.prefs.getBoolPref(PANEL_SYNC_HINT_PREF, false);
             el.disabled = !panelBackupExists();
         }
         const pRestoreBtn = doc.getElementById("baycat-panelrestore-button");
-        if (pRestoreBtn) pRestoreBtn.disabled = !panelBackupExists();
+        if (pRestoreBtn) pRestoreBtn.disabled = !panelBackupExists() || !window.BaycatBackup;
 
         // Containers enforcement toggle follows the native pref's
         // effective value (cfg default or stock dark alike).

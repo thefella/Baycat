@@ -627,7 +627,18 @@ not a blank slate.
 
 ## history-expiry.js (Baycat History Expiry)
 
-### v0.1.2 — Header slimmed; history relocated here
+### v0.1.3 — Protected SearchService import
+
+- External audit finding (half upheld): an unprotected importESModule at
+  module top level meant a moved module path left BaycatSearchEngines
+  undefined with no degraded mode. Import now try/catch'd; add() returns
+  { ok: false, reason: "search service module unavailable" } when the
+  service never imported; addAll() inherits the failure per entry.
+- Name-based dedupe fallback adjudicated NOT a bug: a user engine named
+  "Brave" pre-empting ours is correct user-ownership behaviour; recorded as
+  a known boundary.
+
+ — Header slimmed; history relocated here
 - `@description` reduced to a functional summary.
 
 ### v0.1.1 — Fixed NS_ERROR_ILLEGAL_VALUE on addObserver
@@ -648,6 +659,16 @@ not a blank slate.
 ---
 
 ## settings.js (Baycat Settings Pane)
+
+### v0.6.7 — Refresh path restores API gate on restore buttons
+
+- External audit finding: refreshStamped computed restore-button disabled
+  state as !backupExists() only, dropping the build-time !BWB (API-present)
+  check — a prefs window opened before backup.js loads could show an enabled
+  button that then reports "backup.js not loaded". Both restore buttons
+  (workspaces + panels) now gate on !window.BaycatBackup in refreshStamped
+  too, matching build-time semantics.
+- OWNER-VERIFIED: works live.
 
 ### v0.6.5/v0.6.6 — Workspaces master toggle
 
