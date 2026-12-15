@@ -1,9 +1,8 @@
 // ==UserScript==
 // @name           Baycat Settings Pane
 // @description    Adds a "Baycat" pane to about:preferences hosting the
-//                 suite's prefs (side panel cluster, tab hover
-//                 resources, history retention). Registers through the
-//                 page's own SettingPaneManager/SettingGroupManager,
+//                 suite's prefs Registers through the page's
+//                 own SettingPaneManager/SettingGroupManager,
 //                 populates native moz-card/moz-fieldset rows from
 //                 BaycatI18n, and installs a nav button in the rail.
 //                 See CHANGELOG.md for history and rationale.
