@@ -4106,6 +4106,14 @@ not a blank slate.
 
 ## workspace-keys.js (Baycat Workspace Keys)
 
+### v0.1.6 — Cache the parsed chord
+
+- External audit finding: chordTokens() re-parsed the pref string on every
+  keydown and every tooltip render. Now parsed once at boot into cachedChord,
+  re-parsed by a named MOD_PREF observer; both consumers (keydown,
+  shortcutLabel) read the cache. Observer removed at unload ({ once: true }).
+- OWNER-VERIFIED: works live (arrow cycle, digit jump, tooltips).
+
 ### v0.1.5 — Configurable chord + tooltip labels
 
 - ORIGIN: owner wanted number-key workspace jumping, then two refinements:

@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.5
+// @version        0.1.6
 // ==/UserScript==
 
 (() => {
@@ -33,6 +33,15 @@
         return raw.length ? raw : ["alt", "shift"];
     };
 
+    // Parsed once at boot; re-parsed only when the pref changes, so
+    // keydown never pays the string-split cost.
+    let cachedChord = chordTokens();
+    const onChordPrefChange = () => { cachedChord = chordTokens(); };
+    Services.prefs.addObserver(MOD_PREF, onChordPrefChange);
+    window.addEventListener("unload", () => {
+        Services.prefs.removeObserver(MOD_PREF, onChordPrefChange);
+    }, { once: true });
+
     const KEY_OF = { alt: "altKey", shift: "shiftKey", ctrl: "ctrlKey", cmd: "metaKey" };
     const MAC_GLYPH = { alt: "⌥", shift: "⇧", ctrl: "⌃", cmd: "⌘" };
     const TEXT_LABEL = { alt: "Alt+", shift: "Shift+", ctrl: "Ctrl+", cmd: "Cmd+" };
@@ -44,7 +53,7 @@
     const shortcutLabel = n =>
         // Display in Apple HIG order (⌃⌥⇧⌘) regardless of how the pref spells the chord.
         ["ctrl", "alt", "shift", "cmd"]
-        .filter(m => chordTokens().includes(m))
+        .filter(m => cachedChord.includes(m))
         .map(m => Services.appinfo.OS === "Darwin" ?
             MAC_GLYPH[m] : TEXT_LABEL[m])
         .join("") + " " + n;
@@ -75,7 +84,7 @@
 
     window.addEventListener("keydown", ev => {
         const need = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false };
-        for (const m of chordTokens()) need[KEY_OF[m]] = true;
+        for (const m of cachedChord) need[KEY_OF[m]] = true;
         if (ev.altKey !== need.altKey || ev.shiftKey !== need.shiftKey ||
             ev.ctrlKey !== need.ctrlKey || ev.metaKey !== need.metaKey) return;
         if (ev.key === "ArrowRight") { cycle(+1);
