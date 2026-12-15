@@ -1,0 +1,164 @@
+// ==UserScript==
+// @name           Baycat Keyboard Shortcuts
+// @description    Chord-driven panel and Quick Panel shortcuts. Reads
+//                 the workspace chord pref (baycat.workspaces.shortcutModifiers)
+//                 and adds per-key actions on top of it: stock panels,
+//                 Quick Panel open/toggle, and send-to-Quick-Panel.
+//                 Workspace chords themselves stay in workspace-keys.js
+//                 until the switchover. Gated by baycat.keys.enabled.
+// @author         Conor
+// @license        MPL-2.0
+// @include        main
+// @version        0.1.1
+// ==/UserScript==
+
+(() => {
+    "use strict";
+    if (window.__baycatKeyboardShortcuts) return;
+    window.__baycatKeyboardShortcuts = true;
+
+    const TAG = "[Baycat][Keys]";
+    const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
+
+    const ENABLED_PREF = "baycat.keys.enabled";
+    const CHORD_PREF = "baycat.workspaces.shortcutModifiers";
+    const QUICKPANEL_PREF = "baycat.sidePanel.quickPanel";
+    const SIDE_PANEL_PREF = "baycat.sidePanel.enabled";
+
+    // Key bindings - edit here, nowhere else. The Key* constants are the
+    // single source of truth for which physical key (KeyXxx = ev.code name)
+    // triggers each action.
+    const KEYS = {
+        quickPanelOpen: "KeyO",   // open/toggle the Quick Panel
+        quickPanelSend: "KeyQ",   // send current page to the Quick Panel
+        bookmarks:      "KeyB",
+        history:        "KeyH",
+        downloads:      "KeyD",
+        syncedTabs:     "KeyS",
+        openTabs:       "KeyT",
+    };
+
+    const keysEnabled = () =>
+        Services.prefs.getBoolPref(ENABLED_PREF, true);
+
+    const quickPanelEnabled = () =>
+        Services.prefs.getBoolPref(QUICKPANEL_PREF, true) &&
+        Services.prefs.getBoolPref(SIDE_PANEL_PREF, true);
+
+    // Same chord parsing + normalisation as workspace-keys.js, reading the
+    // same pref so both modules agree without new state. Parsed once at
+    // boot, re-parsed only when the pref changes (per keydown cost == 0).
+    const ALIASES = { opt: "alt", option: "alt", command: "cmd", control: "ctrl" };
+    const chordTokens = () => {
+        const raw = Services.prefs.getStringPref(CHORD_PREF, "opt+shift")
+            .toLowerCase().split("+").map(s => ALIASES[s.trim()] || s.trim())
+            .filter(m => ["alt", "shift", "ctrl", "cmd"].includes(m));
+        return raw.length ? raw : ["alt", "shift"];
+    };
+
+    let cachedChord = chordTokens();
+    const onChordPrefChange = () => { cachedChord = chordTokens(); };
+    Services.prefs.addObserver(CHORD_PREF, onChordPrefChange);
+    window.addEventListener("unload", () => {
+        Services.prefs.removeObserver(CHORD_PREF, onChordPrefChange);
+    }, { once: true });
+
+    const KEY_OF = { alt: "altKey", shift: "shiftKey", ctrl: "ctrlKey", cmd: "metaKey" };
+
+    // Panels API surface; every action routes through the public API -
+    // openPanelId / openPanel / closePanel / listStockPanels /
+    // sendToDynamicPanel - so this module adds no seams to the manager.
+    const panels = () => window.BaycatSidePanels;
+
+    const apiLive = () => {
+        const P = panels();
+        // Existence check only - never evaluate openPanelId here: it is a
+        // getter whose VALUE is null while no panel is open, and `!null`
+        // suppressed every keypress from a closed panel (v0.1.1).
+        if (!P || typeof P.openPanel !== "function" ||
+            typeof P.closePanel !== "function") {
+            log("side panel API unavailable - key actions suppressed.");
+            return false;
+        }
+        return true;
+    };
+
+    // Toggle semantics: pressing the key for the open panel closes it;
+    // any other key opens/swaps. Hidden stock panels are NEVER resurrected:
+    // the key is dead for them (debug log), honouring the user's surfacing
+    // choice.
+    const toggleStock = id => {
+        const P = panels();
+        const stock = P.listStockPanels?.().find(s => s.id === id);
+        if (!stock) {
+            log("stock panel", id, "hidden or unknown - key dead.");
+            return;
+        }
+        if (P.openPanelId === id) P.closePanel();
+        else P.openPanel(id);
+    };
+
+    const quickPanelId = () => "dynamic";
+
+    const toggleQuickPanel = () => {
+        if (!quickPanelEnabled()) {
+            log("quick panel disabled - key dead.");
+            return;
+        }
+        const P = panels();
+        const id = quickPanelId();
+        if (P.openPanelId === id) P.closePanel();
+        else P.openPanel(id);
+    };
+
+    // Sends the current page to the Quick Panel, mirroring quick-panel.js's
+    // urlbar action: same isWebURL gate, same sendToDynamicPanel call. The
+    // manager's own normaliseURL rejects bad URLs with a log, no throw.
+    const isWebURL = spec => /^https?:/.test(spec || "");
+
+    const currentSpec = () => {
+        try {
+            return window.gBrowser?.selectedTab?.linkedBrowser?.currentURI?.spec || "";
+        } catch (e) { return ""; }
+    };
+
+    const sendToQuickPanel = () => {
+        if (!quickPanelEnabled()) {
+            log("quick panel disabled - key dead.");
+            return;
+        }
+        const P = panels();
+        const spec = currentSpec();
+        if (!isWebURL(spec)) {
+            log("send ignored - not a web page.");
+            return;
+        }
+        P.sendToDynamicPanel(spec);
+        P.openPanel(quickPanelId());
+    };
+
+    // Single window-level capture listener: no per-family stacking, and
+    // capture phase wins races with page-level keydown handlers.
+    window.addEventListener("keydown", ev => {
+        if (ev.repeat || !keysEnabled()) return;
+        const need = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false };
+        for (const m of cachedChord) need[KEY_OF[m]] = true;
+        if (ev.altKey !== need.altKey || ev.shiftKey !== need.shiftKey ||
+            ev.ctrlKey !== need.ctrlKey || ev.metaKey !== need.metaKey) return;
+        if (!apiLive()) return;
+
+        switch (ev.code) {
+            case KEYS.quickPanelOpen: toggleQuickPanel(); break;
+            case KEYS.quickPanelSend: sendToQuickPanel(); break;
+            case KEYS.bookmarks:      toggleStock("bookmarks"); break;
+            case KEYS.history:        toggleStock("history"); break;
+            case KEYS.downloads:      toggleStock("downloads"); break;
+            case KEYS.syncedTabs:     toggleStock("syncedtabs"); break;
+            case KEYS.openTabs:       toggleStock("opentabs"); break;
+            default: return;
+        }
+        ev.preventDefault();
+    }, true);
+
+    log("Ready. Bindings:", Object.entries(KEYS).map(([k, v]) => k + "=" + v).join(" "));
+})();

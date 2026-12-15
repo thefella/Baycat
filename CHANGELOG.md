@@ -85,7 +85,49 @@ not measured runtime cost — nothing here was profiled.
 
 ---
 
+## keyboard-shortcuts.js (Baycat Keyboard Shortcuts)
+
+### v0.1.1 — apiLive guard no longer evaluates the openPanelId getter
+
+- Symptom: every chord keypress from a CLOSED panel logged "side panel API
+  unavailable - key actions suppressed" while the API was fully present.
+  Root cause: !P?.openPanelId does not test existence - it INVOKES the
+  getter and negates its VALUE, which is null while no panel is open, so
+  the liveness guard doubled as a state check and always failed closed.
+  Guard now checks typeof openPanel/closePanel only; openPanelId's value
+  is read at action time, where null-means-closed is the wanted semantic.
+- OWNER-VERIFIED: all keys work from a closed panel.
+
+### v0.1.0 — Keys foundation: chord + panel family
+
+- New module, LOAD_ORDER slot 16 (loader 0.2.16), after side-panel-manager.
+- Chord parsed once from the EXISTING baycat.workspaces.shortcutModifiers
+  pref (owner ruling: one chord across families; workspace-keys.js reads
+  the same pref, so both modules agree with zero new state); cached parse
+  behind a named pref observer + { once: true } unload removal (0.1.6
+  pattern from workspace-keys).
+- Bindings (KEYS const at top, ev.code physical-key matching): O opens/
+  toggles the Quick Panel; Q sends the current page to it (isWebURL-gated,
+  then openPanel); B/H/D/S/T toggle bookmarks/history/downloads/synced/
+  open tabs. Toggle = open-if-closed, close-if-currently-open, swap
+  otherwise, via the public API only (openPanelId/openPanel/closePanel).
+- Owner rulings baked in: hidden master pref baycat.keys.enabled (cfg
+  default, no settings row yet); per-family gates - Q/O respect the quick
+  panel composite gate, stock keys DEAD on hidden panels (never resurrect;
+  user surfacing choice wins), suppressed presses debug-logged.
+- Digit keys stay in workspace-keys.js by design (switchover deferred
+  until this module proves out).
+- OWNER-VERIFIED: works live after the v0.1.1 guard fix.
+
+---
+
 ## baycat-loader.uc.js (Baycat Suite Loader)
+
+### v0.2.16 — Slot 16: keyboard-shortcuts.js
+
+- LOAD_ORDER addition after quick-panel.js (depends on side-panel-manager,
+  public API only): "keyboard-shortcuts.js". Trailing comments renumbered.
+- OWNER-VERIFIED: suite loads 18 scripts; keys functional.
 
 ### v0.2.15 — Slot 17: font-whitelist.js (standalone)
 - One-line LOAD_ORDER addition after link-no-container.js (slot added
