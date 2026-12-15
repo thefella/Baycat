@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.4
+// @version        0.1.7
 // ==/UserScript==
 
 (() => {
@@ -60,14 +60,15 @@
         const ws = window.BaycatWorkspaces?.currentWorkspace || "default";
 
         // Pass 1: classification only. Own pins un-hidden, foreign pins hidden.
-        // (During drags, foreign pins are also given the native `hidden`
-        // attribute so Firefox's own drag code never fights the strip.)
+        // Foreign pins now use the NATIVE hidden attribute: the CSS-only
+        // hide collapsed the strip's drag geometry in pinned-only
+        // workspaces (drag dead until an unpinned tab appeared), and
+        // Gecko's own drag code already accounts for native-hidden tabs.
         for (const tab of gBrowser.tabs) {
             if (!tab.pinned) continue;
             const mine = workspaceOf(tab) === ws;
             tab.toggleAttribute(HIDDEN, !mine);
-            if (!mine && (duringDrag || manualDrag)) tab.setAttribute("hidden", "true");
-            else if (!mine) tab.removeAttribute("hidden");
+            tab.toggleAttribute("hidden", !mine);
         }
 
         // Pass 2: repair front-contiguity only when actually violated, and
@@ -101,11 +102,17 @@
     const startObservers = () => {
         const tabsList = document.getElementById("tabbrowser-arrowscrollbox");
         if (tabsList) {
-            new MutationObserver(() => repair(false)).observe(tabsList, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-            });
+            // Deferred (v0.12.4 pattern): the manager's visibility pass
+            // writes attributes synchronously during a workspace switch;
+            // an immediate repair races that burst and its writes can land
+            // before the manager's final ones. Deferring one tick puts
+            // repair past the whole notification cycle - last writer wins.
+            new MutationObserver(() => setTimeout(() => repair(false), 0))
+                .observe(tabsList, {
+                    attributes: true,
+                    childList: true,
+                    subtree: true,
+                });
         } else {
             log("#tabbrowser-arrowscrollbox not found - observers not attached.");
         }
@@ -118,6 +125,18 @@
         document.addEventListener("dragend", endManualDrag, true);
         document.addEventListener("drop", endManualDrag, true);
         document.addEventListener("mouseup", endManualDrag, true);
+
+        // Switch-triggered repair, deterministically: a workspace switch often
+        // produces NO observable strip mutation (unchanged toggleAttribute
+        // values don't fire the MutationObserver), so DOM-watching alone
+        // left stale native-hidden stamps on the entered workspace's own
+        // pins. Observe the ACTIVE pref, which the manager always writes on
+        // a switch; defer one tick past the manager's sync (0.12.4 rule).
+        const onWsChange = () => setTimeout(() => repair(false), 0);
+        Services.prefs.addObserver("baycat.workspaces.active", onWsChange);
+        window.addEventListener("unload", () => {
+            Services.prefs.removeObserver("baycat.workspaces.active", onWsChange);
+        }, { once: true });
 
         repair(false);
     };

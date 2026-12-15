@@ -4072,6 +4072,40 @@ not a blank slate.
 
 ## workspace-pins.js (Baycat Per-Workspace Pins)
 
+### v0.1.7 — Pref-triggered repair on workspace switch
+
+- Symptom (owner-reported, post-reinstall): switching into a workspace left
+  its OWN pinned tabs hidden until a new tab forced a re-run. Root cause:
+  a switch often produces NO observable strip mutation (unchanged
+  toggleAttribute values fire no MutationObserver record), so DOM-watching
+  never invoked repair after the switch; stale stamps from the previous
+  workspace persisted. v0.1.6's deferral didn't cause it - the trigger just
+  never fired.
+- Fix: observe baycat.workspaces.active (the manager always writes it on a
+  switch), handler deferred one tick past the manager's sync (0.12.4
+  ordering rule), named + { once: true } unload removal per the observer
+  sweep discipline.
+- OWNER-VERIFIED: switch now shows own pins immediately.
+
+### v0.1.6 — Mutation-triggered repair deferred one tick
+
+- MutationObserver callback wrapped in setTimeout(..., 0) so repair lands
+  past a switch's synchronous mutation burst (v0.12.4 pattern). Superseded
+  as the sole cure by v0.1.7's pref trigger (DOM mutations often don't fire
+  at all on switch); kept as harmless ordering hygiene for real bursts
+  (tab add, pin/unpin).
+
+### v0.1.5 — Foreign pins hidden via native `hidden`, not CSS-only
+
+- Symptom: in a pinned-only workspace, dragging a pinned tab never started
+  (no dragstart, nothing in console) until an unpinned tab was added.
+  Root cause: CSS display:none on foreign pins collapsed the strip's drag
+  geometry when no unpinned tabs existed. Pass 1 now toggles the NATIVE
+  hidden attribute (which Gecko's drag code accounts for); the CSS rule
+  stays as redundant belt-and-braces. Probes: store/active/current all
+  healthy; repair stamps correct; the hiding mechanism was the only fault.
+- OWNER-VERIFIED: pinned-only drag works; hiding unchanged.
+
 ### v0.1.4 — Off-switch guard extension
 - repair() gains the disabled check: BaycatWorkspaces absent, feature
   disabled, OR <=1 workspaces. The disabled condition is load-bearing - the
