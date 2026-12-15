@@ -2273,6 +2273,17 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.0 — writePlaceholderText retry loop gains the liveness guard
+
+- External audit finding (minor): writePlaceholderText was the only
+  panel-scoped retry loop without the browsers.get(panel.id) !== b check —
+  on panel removal it rode out its full ~10s of retries against a detached
+  browser (bounded, self-clearing, never touched live UI). Now opens with
+  the same guard as its siblings (applyUA, attachWebProgress), so all
+  three panel-scoped loops share one shape and pending timers stop with
+  the panel.
+- OWNER-VERIFIED: works live.
+
 ### v0.12.9 — Mobile UA applied before the boot load (load-ordering fix)
 
 - FOUND LIVE by owner after the v0.12.8 paste: a panel stored as mobile

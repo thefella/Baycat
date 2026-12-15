@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.12.9
+// @version        0.13.0
 // ==/UserScript==
 
 (() => {
@@ -418,6 +418,7 @@
     const writePlaceholderText = (panel, b) => {
         let tries = 0;
         const write = () => {
+            if (browsers.get(panel.id) !== b) return; // stop on panel removal/replacement
             try {
                 const d = b.browsingContext?.window?.document;
                 const el = d?.getElementById("msg");
