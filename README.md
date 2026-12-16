@@ -118,6 +118,7 @@ Baycat/
 └── css/
     ├── baycat.css                 # Entry-point stylesheet (@import hub)
     └── baycat/
+        ├── bookmarks.css          # Bookmarks layout
         ├── findbar.css            # Find bar layout
         ├── side-panel.css         # Side panels layout
         ├── tabs.css               # Tab-related styles
@@ -257,33 +258,34 @@ Notes:
 
 ## Preferences
 
-| Pref                                                   | Default                            | Function                                                     |
-| ------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------ |
-| *baycat.debug*                                         | false                              | Show debug info in the browser console                       |
-| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                                            |
-| *baycat.keys.enabled*                                  | true                               | Enable keyboard shortcuts for the side panels                |
-| *baycat.workspaces.shortcutModifiers*                  | shift+opt                          | Workspace shortcut modifier keys (shift, opt/alt, ctrl, cmd) |
-| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail                                     |
-| *baycat.sidePanel.side*                                | start                              | Side for panels                                              |
-| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels                                      |
-| *baycat.sidePanel.float*                               | false                              | Float side panels over the page                              |
-| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)                                |
-| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings                                |
-| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                                             |
-| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                                       |
-| *baycat.history.retention*                             | -1                                 | Length of time to keep history (days)                        |
-| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts                             |
-| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting                                 |
-| *baycat.findbar.top*                                   | false                              | Find bar position                                            |
-| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots                            |
-| *baycat.sidePanel.mobileAndroidVersion*                | 16                                 | Firefox Mobile Android Version *[HIDDEN PREF]*               |
-| *baycat.newContainerTabsStyle*                         | false                              | New style for focused container tab *[HIDDEN PREF]*          |
-| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)                                    |
-| *baycat.workspaces.active*                             | ""                                 | The active workspace                                         |
-| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                         |
-| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                                       |
-| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                                         |
-| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                                       |
+| Pref                                                   | Default                            | Function                                                                  |
+| ------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------- |
+| *baycat.debug*                                         | false                              | Show debug info in the browser console                                    |
+| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                                                         |
+| *baycat.keys.enabled*                                  | true                               | Enable keyboard shortcuts for the side panels                             |
+| *baycat.workspaces.shortcutModifiers*                  | shift+opt                          | Workspace shortcut modifier keys (shift, opt/alt, ctrl, cmd)              |
+| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail                                                  |
+| *baycat.sidePanel.side*                                | start                              | Side for panels                                                           |
+| *baycat.sidePanel.stockPanels*                         | bookmarks,history,downloads        | Visible built-in panels                                                   |
+| *baycat.sidePanel.float*                               | false                              | Float side panels over the page                                           |
+| *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)                                             |
+| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings                                             |
+| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                                                          |
+| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                                                    |
+| *baycat.history.retention*                             | -1                                 | Length of time to keep history (in days) (also 0 for session, -1 forever) |
+| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts                                          |
+| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting                                              |
+| *baycat.findbar.top*                                   | false                              | Find bar position                                                         |
+| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots                                         |
+| *baycat.sidePanel.mobileAndroidVersion*                | 16                                 | Firefox Mobile Android Version *[HIDDEN PREF]*                            |
+| *baycat.newContainerTabsStyle*                         | false                              | New style for focused container tab *[HIDDEN PREF]*                       |
+| *baycat.bookmarksSpacing*                              | ""                                 | Spacing for Bookmarks toolbar (xs,s,m,l,xl) *[HIDDEN PREF]*               |
+| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)                                                 |
+| *baycat.workspaces.active*                             | ""                                 | The active workspace                                                      |
+| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                                      |
+| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                                                    |
+| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                                                      |
+| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                                                    |
 
 ## Troubleshooting
 
@@ -303,4 +305,5 @@ Notes:
 - [Mozilla Firefox](https://www.mozilla.org/firefox/) — the browser that makes all of this possible.
 - [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) — the loader this repo installs.
 - [Arkenfox](https://github.com/arkenfox) and [Betterfox](https://github.com/yokoffing/Betterfox) — two great Firefox `user.js` hardening scripts.
-- [Tabler Icons](https://tabler.io/icons) — the fantastic icon set used
+- [Tabler Icons](https://tabler.io/icons) — the fantastic icon set used.
+- [Rick Bleakley](https://pocket54.com) — testing and ideas.
