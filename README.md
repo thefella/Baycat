@@ -97,6 +97,7 @@ Baycat/
 │       ├── history-expiry.js      # Auto-delete history
 │       ├── i18n.js                # Internationalisation
 │       ├── icon-pack.js           # Display icons for workspaces
+│       ├── keyboard-shortcuts.js  # Keyboard shortcuts
 │       ├── link-no-container.js   # Open links in new tabs without containers
 │       ├── quick-panel.js         # Add a quick panel to the side panels
 │       ├── search-engines.js      # Add privacy-focused search engines
@@ -228,12 +229,39 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 - **User.js** — remove the two `BEGIN/END Baycat` blocks from `user.js`(or the whole file if it's only ours), and separately reset the affected prefs in about:config.
 - Containers you created through the Containers card are ordinary Firefox ones — remove them via Firefox's own container management if you don't want them. Workspaces and their pinned tabs live entirely in the prefs above, so they go with the reset.
 
+
+## Keyboard shortcuts
+
+Keyboard shortcuts default to **⌥⇧** / **Opt/Alt+Shift**), but you can change this in `about:config` and every shortcut will change accordingly. (You can use combinations of *shift, opt/alt, ctrl, cmd*).
+
+| Shortcut  | Action                                       |
+| --------- | -------------------------------------------- |
+| ⌥⇧← / ⌥⇧→ | Previous / next workspace                    |
+| ⌥⇧1–9     | Jump to workspace 1–9                        |
+| ⌥⇧O       | **O**pen / toggle the Quick Panel            |
+| ⌥⇧Q       | Send the current page to the **Q**uick Panel |
+| ⌥⇧B       | Toggle **B**ookmarks panel                   |
+| ⌥⇧H       | Toggle **H**istory panel                     |
+| ⌥⇧D       | Toggle **D**ownloads panel                   |
+| ⌥⇧S       | Toggle **S**ynced Tabs panel                 |
+| ⌥⇧T       | Toggle Open **T**abs panel                   |
+
+Notes:
+
+- Pressing a panel's key while that panel is open, closes it; pressing another panel's key swaps to it.
+- A panel you've hidden from the rail has no active keyboard shortcut.
+- `⌥⇧Q` sends web pages only — it does nothing on `about:` pages and sidebars, matching the send-to-panel button's behaviour.
+- You can turn the keyboard shortcuts off using: `baycat.keys.enabled` (default true).
+- You can change the shortcut modifiers using: `baycat.workspaces.shortcutModifiers`.
+
+
 ## Preferences
 
 | Pref                                                   | Default                            | Function                                                     |
 | ------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------ |
 | *baycat.debug*                                         | false                              | Show debug info in the browser console                       |
 | *baycat.workspaces.enabled*                            | true                               | Enable workspaces                                            |
+| *baycat.keys.enabled*                                  | true                               | Enable keyboard shortcuts for the side panels                |
 | *baycat.workspaces.shortcutModifiers*                  | shift+opt                          | Workspace shortcut modifier keys (shift, opt/alt, ctrl, cmd) |
 | *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail                                     |
 | *baycat.sidePanel.side*                                | start                              | Side for panels                                              |
