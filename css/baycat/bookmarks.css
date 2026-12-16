@@ -1,0 +1,36 @@
+/* Baycat - Bookmarks */
+
+/* Extra Large */
+@media -moz-pref("baycat.bookmarksSpacing", "xl") {
+    #personal-bookmarks #PlacesToolbar #PlacesToolbarItems .bookmark-item {
+        margin-inline: 1em !important;
+    }
+}
+
+/* Large */
+@media -moz-pref("baycat.bookmarksSpacing", "l") {
+    #personal-bookmarks #PlacesToolbar #PlacesToolbarItems .bookmark-item {
+        margin-inline: .75em !important;
+    }
+}
+
+/* Medium */
+@media -moz-pref("baycat.bookmarksSpacing", "m") {
+    #personal-bookmarks #PlacesToolbar #PlacesToolbarItems .bookmark-item {
+        margin-inline: .5em !important;
+    }
+}
+
+/* Small */
+@media -moz-pref("baycat.bookmarksSpacing", "s") {
+    #personal-bookmarks #PlacesToolbar #PlacesToolbarItems .bookmark-item {
+        margin-inline: .25em !important;
+    }
+}
+
+/* Extra Small */
+@media -moz-pref("baycat.bookmarksSpacing", "s") {
+    #personal-bookmarks #PlacesToolbar #PlacesToolbarItems .bookmark-item {
+        margin-inline: .15em !important;
+    }
+}
