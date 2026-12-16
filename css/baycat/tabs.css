@@ -40,3 +40,16 @@
         opacity: 0;
     }
 }
+
+
+/* Workspaces - pinned tab drag fix */
+tab.baycat-drag-anchor {
+    flex: unset !important;
+    overflow: hidden !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+}
