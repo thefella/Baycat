@@ -45,6 +45,9 @@ Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thef
 > [!TIP]
 > You can check out a list of my [recommended extensions](/docs/extensions.md) once you have your Baycat installation up and running!
 
+> [!IMPORTANT]
+> There is a known bug where you might not be able to rearrange pinned tabs by dragging if no unpinned tabs are in that particular workspace. If this happens, just open a blank tab and try again.
+
 |              |                                                                         |
 | ------------ | ----------------------------------------------------------------------- |
 | **Platform** | macOS, Linux, Windows (installer auto-detects)                          |
