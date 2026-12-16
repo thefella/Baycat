@@ -4114,6 +4114,75 @@ not a blank slate.
 
 ## workspace-pins.js (Baycat Per-Workspace Pins)
 
+### v0.1.11 — addTab-scoped pinnedTabCount override (new-tab insertion)
+
+- Symptom (owner-reported): right-click "open link in new tab" always
+  appended far right instead of next to the current tab. Prefs verified
+  healthy (insertAfterCurrent/insertRelatedAfterCurrent both true), so the
+  injury was ours: #insertTabAtIndex clamps the insertion index at
+  gBrowser.pinnedTabCount against dragAndDropElements (the VISIBLE-only
+  list); count 26 against a ~13-element list pushed every index past the
+  end. Same desync as v0.1.8, but at tab-open time - outside any drag -
+  so the drag-scoped arm never covered it.
+- Fix: gBrowser.addTab wrapped to arm/disarm the visible-pin count
+  override for the duration of the call only. this.tabs-coordinate
+  consumers (moveTabTo, moveTabBefore/After, adoptTab) never run under
+  the shadow because they are not reached from addTab. Nested addTab
+  calls re-arm harmlessly via the flag.
+- OWNER-VERIFIED: insertion behaves natively again; drag regression
+  matrix re-run clean.
+
+### v0.1.10 — text-node drag targets: isTabElement climbs to element
+
+- Probes (p4) proved the "some tabs some of the time" fork: grabbing a
+  tab by its LABEL yields a #text dragstart target (#text > label > vbox
+  > hbox > stack), which the ELEMENT_NODE gate rejected - the arm never
+  fired, count stayed 26, drop crashed at handle_drop. Grabbing the tab
+  chrome (stack > hbox > stack > tab) armed correctly and worked.
+- Fix: isTabElement climbs text nodes to their element ancestor before
+  the closest("tab") test.
+- OWNER-VERIFIED: all grabs (favicon, chrome, label, edge) drag, animate
+  and drop correctly.
+
+### v0.1.9 — end-of-drag disarm deferred one tick
+
+- Probe evidence: DROP-ENTER count=26, dde=12 - the override was gone
+  when the native drop handler sliced. Cause: capture-phase document
+  drop/mouseup listeners run BEFORE the strip's own drop handler, so an
+  immediate disarm (v0.1.8) pulled the count out from under the native
+  drop path, whose slice at pinnedTabCount came back empty (TypeError,
+  tabs[length-1].currentIndex at drag-and-drop.mjs line 364).
+- Fix: dragend/drop/mouseup disarm deferred via setTimeout(..., 0);
+  native handlers finish against the armed count, then cleanup.
+
+### v0.1.8 — drag-scoped pinnedTabCount override
+
+- ORIGIN: unpinned tabs became undraggable (tab lifts, gap stays,
+  neighbours never part) after v0.1.5's native hiding of foreign pins.
+  Probes and in-tree reads (drag-and-drop.mjs, tabs.mjs, tab.mjs) pinned
+  the mechanism: _animateTabMove and handle_drop slice
+  dragAndDropElements (which filters tab.visible, and visible is
+  !hidden) at gBrowser.pinnedTabCount = 26 real pins; with foreign pins
+  native-hidden the list holds only 2, so the unpinned slice was EMPTY -
+  no overlapped element, no animation; the drop path crashed on
+  tabs[length-1].currentIndex. Pinned drags survived because
+  slice(0, 26) on a shorter list returns the whole list.
+- Pre-0.1.5 contrast (why both halves matter): CSS-only hiding kept all
+  26 pins IN the list with zero-width rects (collapsed pinned-drag
+  geometry, the v0.1.4 bug); native hiding removes them from the list
+  (breaks the unpinned slice). Firefox's drag math assumes the list's
+  pinned-segment length equals pinnedTabCount AND contains no invisible
+  items - workspace filtering violates both; no hiding mechanism
+  satisfies both. Hence an override instead of a hiding change.
+- Fix: during tab drags, gBrowser.pinnedTabCount is shadowed by an
+  instance property (Object.defineProperty, configurable) counting only
+  VISIBLE pins; delete (not set back) restores the prototype accessor
+  exactly. Armed on dragstart (capture), disarmed in endManualDrag.
+  Non-drag consumers unaffected: the override lives only during drags.
+- Known boundary from the start: arm gating on isTabElement and drop
+  ordering produced two follow-up defects (0.1.9, 0.1.10), recorded
+  separately above.
+
 ### v0.1.7 — Pref-triggered repair on workspace switch
 
 - Symptom (owner-reported, post-reinstall): switching into a workspace left
