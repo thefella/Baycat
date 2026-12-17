@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.0
+// @version        0.13.1
 // ==/UserScript==
 
 (() => {
@@ -1065,6 +1065,34 @@
         return "data:" + (mime || "image/png") + ";base64," + btoa(bin);
     };
 
+    // v0.13.1: setFaviconForPage's backend (FetchPageInfo in
+    // FaviconHelpers.cpp) bails NS_ERROR_NOT_AVAILABLE when the page has
+    // no Places row - remote panel browsers never create one (docshell
+    // global-history exclusion), so never-visited panels failed. Seed a
+    // real TRANSITION_LINK visit for each key first: the panel load is a
+    // genuine visit, this only records it.
+    const ensurePlacesRow = async (PU, specs) => {
+        for (const key of [...new Set(specs)]) {
+            try {
+                if (await PU.history.fetch(key)) continue;
+            } catch (e) {
+                log("favicon seed: fetch failed for", key, e);
+                continue;
+            }
+            try {
+                await PU.history.insert({
+                    url: key,
+                    visits: [{
+                        transition: Ci.nsINavHistoryService.TRANSITION_LINK
+                    }]
+                });
+                log("favicon seed: visit inserted for", key);
+            } catch (e) {
+                log("favicon seed: insert failed for", key, e);
+            }
+        }
+    };
+
     const registerPanelFavicon = async (panelId, pageSpec) => {
 
         if (panelId === DYNAMIC_ID) return false; // v0.9.8: fixed glyph - no fetch, no register
@@ -1091,6 +1119,11 @@
             if (!PU?.favicons?.setFaviconForPage) {
                 log("favicon register: setFaviconForPage unavailable");
                 return false;
+            }
+            if (!PU.history?.fetch || !PU.history?.insert) {
+                log("favicon register: history API unavailable");
+            } else {
+                await ensurePlacesRow(PU, [pageSpec, loc.finalURL]);
             }
             // Register under BOTH keys: the stored homeURL (what the rail
             // button's build-time page-icon: lookup uses) and the final

@@ -2315,6 +2315,44 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.1 — Never-visited web panels now register favicons (Places row seeding)
+
+- Owner symptom: "favicon register failed ... NS_ERROR_NOT_AVAILABLE"
+  on adding a panel to a never-visited site; the v0.9.0 register flow
+  worked only for sites that already had a Places row - hence "works
+  sometimes".
+- ROOT CAUSE, traced end to end: setFaviconForPage's backend
+  (FetchPageInfo in FaviconHelpers.cpp) bails NS_ERROR_NOT_AVAILABLE
+  when the target page has no moz_places row. Panel loads never create
+  one: browser-custom-element.mjs enables useGlobalHistory only for
+  non-remote browsers, and web panels are remote:true by design, so the
+  docshell never records visits (nsDocShell.cpp AddHistory returns
+  early). Deeper version of the v0.8.3 lesson - panel loads skip not
+  just the favicon pipeline but the entire history system.
+- DESIGN DECISION (owner ruling): seed the visit rather than persist a
+  data: URL. The panel load is a genuine visit to the site, so a
+  TRANSITION_LINK insert records reality (owner: "you ARE actually
+  going to the site"); it also keeps the icon on native page-icon:
+  keying - Places expiry/refresh and future main-tab visits update it
+  for free, avoiding a bespoke staleness problem. Floorp comparison
+  performed first: their instant favicons come from a Google s2
+  favicons CDN fallback (third-party disclosure per panel), declined
+  in favour of the local-seed design.
+- MECHANICS: ensurePlacesRow(PU, specs) probes each target key with
+  PU.history.fetch (null = no row) and inserts a TRANSITION_LINK visit
+  via PU.history.insert for missing rows, called in registerPanelFavicon
+  before the two-key setFaviconForPage loop. Both keys seeded (the gate
+  is per-row; pageSpec alone would leave the finalURL write failing).
+  history-API absence degrades truthfully (skip seed, register
+  proceeds for sites with rows). API semantics verified from
+  History.sys.mjs source before composition (fetch resolves null when
+  not found; insert accepts {url, visits:[{transition}]}, transition
+  defaults to LINK anyway).
+- BOUNDARY: the seeded visit is indistinguishable from a tab visit in
+  history UI and autocomplete, by accepted design.
+- OWNER-VERIFIED: panel added to a never-visited site registers and
+  paints the favicon immediately; visits appear in history as designed.
+
 ### v0.13.0 — writePlaceholderText retry loop gains the liveness guard
 
 - External audit finding (minor): writePlaceholderText was the only
