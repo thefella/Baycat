@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.4
+// @version        0.13.6
 // ==/UserScript==
 
 (() => {
@@ -394,6 +394,19 @@
     // location, homeURL otherwise. Built at build time from the store.
     const tooltipFor = p =>
         labelFor(p) + " - " + (p.currentURL || p.homeURL);
+
+    // Shortcut suffix for tooltip surfaces, workspace-style. Empty when
+    // keyboard-shortcuts.js is absent or keys are disabled.
+    const keySuffix = code => {
+        const K = window.BaycatPanelKeys;
+        if (!K || !code) return "";
+        try {
+            const label = K.shortcutLabel(code);
+            return label ? ` (${label})` : "";
+        } catch (e) {
+            return "";
+        }
+    };
 
     // ---------------- dynamic (Quick) panel placeholder ----------------
 
@@ -1634,11 +1647,18 @@
         const now = Date.now();
 
         for (const stock of visibleStock()) {
+            const STOCK_KEYS = {
+                bookmarks: "KeyB",
+                history: "KeyH",
+                downloads: "KeyD",
+                syncedtabs: "KeyS",
+                opentabs: "KeyT",
+            };
             const btn = el("toolbarbutton", {
                 class: "baycat-rail-button",
                 label: msg(stock.labelKey),
                 image: stock.icon,
-                tooltiptext: msg(stock.labelKey),
+                tooltiptext: msg(stock.labelKey) + keySuffix(STOCK_KEYS[stock.id]),
                 "data-baycat-panel": stock.id,
                 "data-baycat-stock": "true",
             });
@@ -1686,7 +1706,7 @@
                 class: "baycat-rail-button",
                 label: msg("dynamicPanelTitle"),
                 image: DYNAMIC_ICON,
-                tooltiptext: msg("dynamicPanelTitle"),
+                tooltiptext: msg("dynamicPanelTitle") + keySuffix("KeyO") + "/" + keySuffix("KeyQ"),
                 "data-baycat-panel": DYNAMIC_ID,
             });
             dynBtn.addEventListener("command", () => {
@@ -2316,7 +2336,10 @@
             const next = visible ?
                 [...new Set([...base, id])] :
                 base.filter(x => x !== id);
-            Services.prefs.setStringPref(STOCK_PREF, next.join(","));
+            // Empty set can't write an empty CSV (reads as defaults);
+            // sentinel id, filtered out as unknown by visibleStock.
+            Services.prefs.setStringPref(
+                STOCK_PREF, next.length ? next.join(",") : "__none__");
             log("Stock panel", id, visible ? "shown" : "hidden");
             return true;
         },

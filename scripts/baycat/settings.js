@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.10
+// @version        0.6.11
 // ==/UserScript==
 
 (() => {
@@ -324,10 +324,14 @@
         const next = STOCK_IDS.map(s => s.id).filter(id => ids.includes(id));
         const defaults = STOCK_IDS.map(s => s.id)
             .filter(id => STOCK_DEFAULTS.includes(id));
-        Services.prefs.setStringPref(
-            STOCK_PREF,
-            JSON.stringify(next) === JSON.stringify(defaults) ? "" : next.join(",")
-        );
+        // Empty visible set can't be an empty CSV - readers interpret
+        // that as "defaults". Sentinel id instead (filtered out as
+        // unknown by both readers).
+        const value = next.length ?
+            (JSON.stringify(next) === JSON.stringify(defaults) ?
+                "" : next.join(",")) :
+            "__none__";
+        Services.prefs.setStringPref(STOCK_PREF, value);
         log(STOCK_PREF, "->", next.join(",") || "(defaults)");
     };
 

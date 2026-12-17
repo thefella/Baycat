@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {
@@ -64,6 +64,21 @@
     }, { once: true });
 
     const KEY_OF = { alt: "altKey", shift: "shiftKey", ctrl: "ctrlKey", cmd: "metaKey" };
+
+    // Tooltip surface for side-panel-manager's rail buttons. Mirror of
+    // workspace-keys.js shortcutLabel - same rendering, two ends of one
+    // interface (no shared module, per the private-API adjudication).
+    const MAC_GLYPH = { alt: "⌥", shift: "⇧", ctrl: "⌃", cmd: "⌘" };
+    const TEXT_LABEL = { alt: "Alt+", shift: "Shift+", ctrl: "Ctrl+", cmd: "Cmd+" };
+    const shortcutLabel = code => {
+        if (!keysEnabled()) return "";
+        return ["ctrl", "alt", "shift", "cmd"]
+            .filter(m => cachedChord.includes(m))
+            .map(m => Services.appinfo.OS === "Darwin" ?
+                MAC_GLYPH[m] : TEXT_LABEL[m])
+            .join("") + " " + code.replace(/^Key/, "");
+    };
+    window.BaycatPanelKeys = { shortcutLabel };
 
     // Panels API surface; every action routes through the public API -
     // openPanelId / openPanel / closePanel / listStockPanels /

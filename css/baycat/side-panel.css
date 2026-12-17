@@ -323,7 +323,8 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon>.toolbarbutton-icon {
     display: none;
 }
 
-#baycat-rail-panels .baycat-rail-button+menuseparator {
+#baycat-rail-panels .baycat-rail-button + menuseparator,
+#baycat-rail-panels .baycat-rail-button-wrap + menuseparator {
     display: initial;
     width: 60%;
 }

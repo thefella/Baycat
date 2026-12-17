@@ -87,6 +87,26 @@ not measured runtime cost — nothing here was profiled.
 
 ## keyboard-shortcuts.js (Baycat Keyboard Shortcuts)
 
+### v0.1.2 — shortcutLabel exposed for rail tooltip surfaces
+
+- Owner request: stock-panel and Quick Panel rail tooltips should end
+  with the shortcut (matching the workspace rail buttons' existing
+  (chord+n) treatment). The bindings live here (KEYS + chord pref) but
+  exposed no label function.
+- ADDS window.BaycatPanelKeys.shortcutLabel(code): Mac glyphs in Apple
+  HIG order, text elsewhere; empty string when keys disabled (so the
+  suffix vanishes entirely rather than showing a bare chord). Mirror of
+  workspace-keys.js shortcutLabel by deliberate adjudication - two ends
+  of one interface, no shared module.
+- Codes spell Key* names at both ends (KEYS here, STOCK_KEYS in the
+  manager's stock loop) - one interface deliberately spelled at each
+  end; change together when a binding changes.
+- Owner declined a chord-pref observer repaint: suffixes bake at rail
+  build time, matching the workspace tooltips' accepted trade.
+- OWNER-VERIFIED: hints render on stock and Quick Panel tooltips after
+  the v0.13.6 key-spelling fix (this module's codes were never wrong;
+  see the side-panel-manager v0.13.6 entry).
+
 ### v0.1.1 — apiLive guard no longer evaluates the openPanelId getter
 
 - Symptom: every chord keypress from a CLOSED panel logged "side panel API
@@ -2439,6 +2459,69 @@ not a blank slate.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.13.5 — Shortcut hints on stock-panel and Quick Panel tooltips
+
+- Owner request: "(modifier) (key)" appended to stock-panel and Quick
+  Panel rail tooltips, matching the workspace rail buttons' existing
+  (chord+n) treatment; Quick Panel shows BOTH its shortcuts slashed
+  (owner ruling: format (a), (chord O)/(chord Q)).
+- MECHANICS: keyboard-shortcuts.js v0.1.2 exposes
+  window.BaycatPanelKeys.shortcutLabel (empty when keys disabled);
+  side-panel-manager gains keySuffix(code) (bare when the module is
+  absent) and appends it at build time: stock loop via the STOCK_KEYS
+  map (codes spelled at both ends deliberately, one interface, change
+  together), Quick Panel tooltiptext via two keySuffix calls joined
+  with "/". Labels (non-tooltip) unchanged.
+- Build-time bake accepted (owner): a mid-session chord-pref change
+  repaints on the next rail rebuild, matching the workspace tooltips'
+  existing trade. Disabled keys -> stock tooltips drop the suffix
+  entirely; Quick Panel tooltip ends ".../" (bare slash fallback,
+  accepted).
+- CORRECTED RECORD: this entry was originally written BEFORE live
+  testing (cardinal ledger failure, owner caught it; the session's
+  second such lapse). Testing then exposed the v0.13.6 crash and the
+  divider regression below - both fixes are part of this arc landing.
+- OWNER-VERIFIED: hints render on stock and Quick Panel tooltips after
+  the v0.13.6 key-spelling fix.
+
+### v0.13.6 — STOCK_KEYS id-spelling crash (syncedtabs/opentabs) + keySuffix hardening
+
+- Owner symptom: toggling syncedtabs/opentabs made ALL stock panels
+  vanish from the rail; pref and listStockPanels stayed correct - the
+  loss was in paint. Layered probe (listStockPanels / raw pref / rail
+  buttons) showed buildPanelSection dying between the stock loop and
+  the divider: uncaught TypeError in shortcutLabel, code is undefined.
+- ROOT CAUSE: STOCK_KEYS used the keyboard-shortcuts KEYS spelling
+  (syncedTabs/openTabs, camelCase) while stock ids are syncedtabs/
+  opentabs (lowercase) - a lookup miss on exactly those two panels,
+  undefined into shortcutLabel, throw mid-build, rail frozen at the
+  pre-throw partial paint (and the manager's own exception handler
+  never surfaces - pref observers swallow).
+- FIX: map keys corrected to the stock ids; keySuffix hardened
+  (!code guard + try/catch -> a future binding-table mismatch degrades
+  to a missing hint, never a dead rail). LESSON: the two-ends-one-
+  interface discipline applies to KEYS ACROSS MODULES - spelled-at-
+  both-ends also means MISSABLE-at-one-end; consumers must degrade.
+- OWNER-VERIFIED: all stock toggles rebuild the rail, hints on hover,
+  no console throws.
+
+### v0.13.5-cs — Divider CSS regenerated for wrapped rail buttons
+
+- Owner symptom: section divider missing (elements present in DOM,
+  display:none). ROOT CAUSE: the v0.13.2 button wrapping (baycat-rail-
+  button-wrap hboxes) broke side-panel.css's adjacency selector
+  (.baycat-rail-button+menuseparator) - the separator's previous
+  sibling is now the wrap. CSS-only fix: rule extended to also match
+  .baycat-rail-button-wrap+menuseparator; no JS change, no script
+  version (side-panel.css is unversioned; entry numbered for
+  adjacency in this section's sequence).
+- LESSON (generalises): structural wrapping broke an ADJACENCY
+  selector silently - sibling-position styling is fragile against
+  container introduction; prefer class/child positioning for
+  section markers the suite itself manages.
+- OWNER-VERIFIED: divider paints between stock section and web
+  section; absent (not invisible) when no stocks are visible.
 
 ### v0.13.4 — Rail tooltips "Page Title - url"; title persistence hardened
 
