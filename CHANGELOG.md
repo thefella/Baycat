@@ -2440,6 +2440,47 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.2 — Download progress bar on the rail's downloads button
+
+- Origin: owner wanted the downloads rail button to show aggregate
+  download progress, styled identically to the auto-reload countdown
+  bars - "the buttons should look and behave identically, just get
+  their progress bar info from different sources."
+- MECHANISM: a view registered on the native indicator-data provider
+  (DownloadsCommon.getIndicatorData(window).addView). The provider
+  notifies views by PLAIN PROPERTY ASSIGNMENT (verified in-tree:
+  _updateView writes aView.percentComplete), so a setter is the hook -
+  the same technique the native toolbar indicator uses (indicator.js
+  set percentComplete). percentComplete >= 0 -> fill width; -1 (idle)
+  -> 0. IDLE HIDES THE TRACK (owner ruling "nothing visible"): native
+  hidden attribute set at 0%, removed above it - the track's own
+  background/shadow would otherwise show always.
+- STRUCTURE REUSE, NOT IMITATION: the downloads button gets the same
+  .baycat-rail-button-wrap + .baycat-reload-track + .baycat-reload-fill
+  anatomy as the auto-reload buttons, so the paint is identical by
+  construction - zero new CSS. Non-download stock buttons gain the wrap
+  for shared geometry (no track). paintReloadBars skips foreign panel
+  ids (verified before composition).
+- LIFECYCLE: init is idempotent (guarded by dlProgress.view) because
+  buildPanelSection calls it on EVERY rebuild - the first draft wired
+  init into what the grep said was a boot-time call site; the region
+  read showed syncReloadSchedules() is rebuild-called, which would
+  have stacked a view per rebuild. Caught before paste. Cleanup joins
+  the strong-ref unload block (unloadDlProgress -> removeView).
+- DELIVERY LESSON (import seam): the first implementation imported
+  DownloadsCommon from resource:///modules/... - wrong URL, import
+  threw, the catch swallowed it, and the feature was silently absent.
+  Native consumers use moz-src:///browser/components/downloads/
+  DownloadsCommon.sys.mjs (browser.js lazy getter). Rule reinforced:
+  verify the import path an in-tree consumer actually uses before
+  composing, not just the API surface.
+- DIRECTION RULING: fill INCREASES with progress (native semantics);
+  owner considered matching the reload bars' drain-toward-event
+  metaphor and declined for now. Bar left increasing; revisit on
+  owner preference.
+- OWNER-VERIFIED: register log line confirms the view; downloads move
+  the fill; idle shows nothing.
+
 ### v0.13.1 — Never-visited web panels now register favicons (Places row seeding)
 
 - Owner symptom: "favicon register failed ... NS_ERROR_NOT_AVAILABLE"

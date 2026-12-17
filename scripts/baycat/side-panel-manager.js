@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.1
+// @version        0.13.2
 // ==/UserScript==
 
 (() => {
@@ -1183,6 +1183,68 @@
         registerPanelFavicon(panelId, spec);
     };
 
+    // ---------------- download progress adornment (v0.13.2) ----------------
+    // Self-contained block (extraction candidate if the manager is ever
+    // sub-modularised): registers a view on the native indicator-data
+    // provider and paints the aggregate percentComplete onto the
+    // downloads rail button's reload-class fill. The provider notifies
+    // by plain property assignment, so a setter is the hook - the same
+    // technique as the native toolbar indicator. Idle (percent -1)
+    // paints 0%: the track's empty fill shows nothing visible.
+    // buildPanelSection calls initDlProgress on every rebuild; the guard
+    // keeps exactly one view registered for the window's lifetime.
+    const dlProgress = { view: null, last: 0 };
+
+    const paintDlFill = pct => {
+        for (const track of panelSection.querySelectorAll(
+            '.baycat-reload-track[data-baycat-panel="downloads"]')) {
+            // Native hidden discipline: attribute on at 0%, off above it.
+            if (pct) track.removeAttribute("hidden");
+            else track.setAttribute("hidden", "true");
+        }
+        for (const fill of panelSection.querySelectorAll(
+            '.baycat-reload-fill[data-baycat-panel="downloads"]')) {
+            fill.style.width = pct + "%";
+        }
+    };
+
+    const initDlProgress = () => {
+        if (dlProgress.view) return;
+        try {
+            const { DownloadsCommon } = ChromeUtils.importESModule(
+                "moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs");
+            log("download progress view registered.");
+            dlProgress.view = {
+                onDownloadAdded() {},
+                onDownloadChanged() {},
+                onDownloadRemoved() {},
+                get percentComplete() { return dlProgress.last; },
+                set percentComplete(v) {
+                    const pct = v >= 0 ? v : 0;
+                    if (pct === dlProgress.last) return;
+                    dlProgress.last = pct;
+                    paintDlFill(pct);
+                },
+                set attention(v) {},
+                set hasDownloads(v) {},
+            };
+            DownloadsCommon.getIndicatorData(window).addView(dlProgress.view);
+        } catch (e) {
+            log("download progress view unavailable:", e);
+        }
+    };
+
+    const unloadDlProgress = () => {
+        if (!dlProgress.view) return;
+        try {
+            const { DownloadsCommon } = ChromeUtils.importESModule(
+            "moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs");
+            DownloadsCommon.getIndicatorData(window)
+                .removeView(dlProgress.view);
+        } catch (e) { /* provider already gone */ }
+        dlProgress.view = null;
+    };
+
     // ---------------- auto-reload engine (v0.11.4) ----------------
 
     // Schedule state, keyed on panel id: epoch ms of the last fire and
@@ -1551,7 +1613,29 @@
                 if (activeId() === stock.id) hidePanel();
                 else if (panel) showPanel(panel);
             });
-            panelSection.appendChild(btn);
+            // Same wrap/track/fill anatomy as the auto-reload buttons;
+            // the downloads fill is driven by the progress view (below).
+            // Reusing the reload classes means the paint is identical
+            // by construction.
+            const wrap = el("hbox", { class: "baycat-rail-button-wrap" });
+            wrap.appendChild(btn);
+            if (stock.id === "downloads") {
+                const track = el("hbox", {
+                    class: "baycat-reload-track",
+                    "data-baycat-panel": stock.id,
+                });
+                const fill = el("hbox", {
+                    class: "baycat-reload-fill",
+                    "data-baycat-panel": stock.id,
+                });
+                fill.style.width = dlProgress.last + "%";
+                // Idle (0%): the empty track still paints its background,
+                // so hide it natively until there is progress to show.
+                if (!dlProgress.last) track.setAttribute("hidden", "true");
+                track.appendChild(fill);
+                wrap.appendChild(track);
+            }
+            panelSection.appendChild(wrap);
         }
 
         if (visibleStock().length &&
@@ -1661,6 +1745,7 @@
         panelSection.appendChild(addBtn);
 
         syncReloadSchedules();
+        initDlProgress();
         syncReloadTicker();
 
         pruneBrowsers(new Set(allPanels().map(p => p.id)));
@@ -2081,6 +2166,7 @@
         for (const [name, fn] of prefObservers) {
             try { Services.prefs.removeObserver(name, fn); } catch (e) {}
         }
+        unloadDlProgress();
         // Restore the shimmed getter IF ours is still the live one: a
         // newer window may have installed over ours (its unload will
         // handle restoration), and Firefox's own code may have redefined
