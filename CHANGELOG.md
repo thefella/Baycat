@@ -2440,6 +2440,45 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.4 — Rail tooltips "Page Title - url"; title persistence hardened
+
+- Owner request: tooltips showed only the domain; wanted
+  "Page Title - url". tooltipFor built at build time from the store:
+  labelFor (name/title/domain chain) + " - " + (currentURL || homeURL).
+  Only the web-panel rail button uses it; label and remove-dialog
+  unchanged.
+- THE WHITELIST MISS (owner caught the symptom, root cause from read):
+  persistTitle wrote titles faithfully but normalise - the store's
+  field whitelist - did not carry title, so the NEXT parsePanels
+  stripped every stored title. Visible damage pattern: raw pref held
+  exactly one surviving title (whichever entry was last written
+  pre-stripping), the rest erased - misread initially as a loop bug.
+  v0.13.4 adds the one whitelist line. Store hygiene identical to the
+  v0.9.8 favicon whitelist lesson, sibling field.
+- STALE-TIME-TOOLTIP FIX: rail tooltip strings are baked at
+  buildPanelSection time, so titles landing later (panel opened,
+  persistTitle writes) never repainted the button - tooltips froze at
+  build-time knowledge. persistTitle now live-stamps the affected
+  button's label and tooltiptext via querySelector + setAttribute;
+  no rebuild, hover state preserved.
+- Snapshot semantics: stored title is a rolling snapshot refreshed on
+  every panel open (no-change writes skipped); restart shows the last
+  known title for any panel opened at least once post-fix.
+
+### v0.13.3 — Page titles persisted into panel entries
+
+- Owner symptom: after restart all panel headers showed the URL-domain
+  fallback until each panel was opened once. Root cause: browsers are
+  born unloaded after restart, contentTitle exists only post-load, and
+  updateTitleFromBrowser paints only the ACTIVE panel - header labels
+  self-healed per open, tooltips never held titles at all.
+- MECHANICS: persistTitle (Quick Panel excluded, URL-like titles
+  rejected, no-change skip) stores the real title on the panel entry
+  when the browser reports one; updateTitleFromBrowser calls it on
+  every title event. labelFor chain becomes name > title > domain.
+- OWNER-VERIFIED: headers and tooltips carry titles after restart for
+  all panels opened once.
+
 ### v0.13.2 — Download progress bar on the rail's downloads button
 
 - Origin: owner wanted the downloads rail button to show aggregate

@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.2
+// @version        0.13.4
 // ==/UserScript==
 
 (() => {
@@ -354,6 +354,7 @@
             currentURL: typeof p.currentURL === "string" ? p.currentURL : home,
         };
         if (typeof p.name === "string") entry.name = p.name;
+        if (typeof p.title === "string") entry.title = p.title;
         if (Number.isFinite(p.width)) entry.width = p.width;
         if (typeof p.favicon === "string" && /^(https?|data):/.test(p.favicon)) {
             entry.favicon = p.favicon;
@@ -385,7 +386,14 @@
         try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; }
     };
 
-    const labelFor = p => (p.name && p.name.trim()) || domainOf(p.homeURL);
+    const labelFor = p =>
+        (p.name && p.name.trim()) || p.title || domainOf(p.homeURL);
+
+    // v0.13.4: rail tooltips show "Page Title - url" (owner request).
+    // Title via the label chain; url prefers the panel's current
+    // location, homeURL otherwise. Built at build time from the store.
+    const tooltipFor = p =>
+        labelFor(p) + " - " + (p.currentURL || p.homeURL);
 
     // ---------------- dynamic (Quick) panel placeholder ----------------
 
@@ -695,11 +703,37 @@
         refreshDim();
     };
 
+    // v0.13.3: real page titles are persisted into the panel entry the
+    // moment a panel browser reports one, so headers and rail tooltips
+    // survive restart without opening each panel (browsers are born
+    // unloaded after restart; contentTitle only exists post-load).
+    // Same store hygiene as persistFavicon: Quick Panel excluded,
+    // junk entries guarded, no write when unchanged.
+    const persistTitle = (panelId, title) => {
+        if (panelId === DYNAMIC_ID) return;
+        if (!title || /^https?:\/\//.test(title)) return;
+        const panels = parsePanels();
+        const p = panels.find(x => x.id === panelId);
+        if (!p || p.title === title) return;
+        p.title = title;
+        writePanels(panels);
+        const btn = panelSection.querySelector(
+            `[data-baycat-panel="${panelId}"]`);
+        if (btn) {
+            btn.setAttribute("label", labelFor(p));
+            btn.setAttribute("tooltiptext", tooltipFor(p));
+        }
+    };
+
     const updateTitleFromBrowser = b => {
         if (b.hidden) return;
         let title = null;
         try { title = b.contentTitle; } catch (e) {}
-        if (title && !/^https?:\/\//.test(title)) { setTitle(title); return; }
+        if (title && !/^https?:\/\//.test(title)) {
+            setTitle(title);
+            persistTitle(activeId(), title);
+            return;
+        }
         const panel = allPanels().find(p => p.id === activeId());
         setTitle(panel ? labelFor(panel) : (title || ""));
     };
@@ -1668,7 +1702,7 @@
                 class: "baycat-rail-button",
                 label: labelFor(panel),
                 image: panel.favicon || "page-icon:" + panel.homeURL,
-                tooltiptext: labelFor(panel),
+                tooltiptext: tooltipFor(panel),
                 "data-baycat-panel": panel.id,
                 context: "baycat-webpanel-context",
             });
