@@ -702,6 +702,24 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.10 — Backup-card restore handlers aligned with replace semantics
+
+- Workspace restore handler now reads the replace-era summary fields
+  (workspacesTotal/rePinned/closed) instead of the merge-era
+  workspacesAdded/skipped the new doRestore stopped returning
+  (would-have-shown "undefined"); decline returns early on
+  reason:"cancelled", status line silent. restoreStatusDone copy
+  reworded by owner on disk during the session (recorded, not
+  re-authored here).
+- Panel restore handler: caller-side confirmEx REMOVED (the gate moved
+  into backup.js doPanelRestore v0.3.3 for caller parity); decline
+  silent on reason:"cancelled".
+
+### v0.6.9 — (folded into the v0.3.2 gate delivery) workspace restore handler fix
+
+- Shipped together with backup.js v0.3.2; separated here only by
+  header bump sequencing. See the v0.6.10 entry for the substance.
+
 ### v0.6.8 — buildStockRows handler clarified
 
 - External audit finding (style, not behaviour): stock-panel checkbox
@@ -1672,6 +1690,83 @@ not a blank slate.
 
 ## backup.js (Baycat Backup)
 
+### v0.3.3 — Panel restore gate moved into doPanelRestore (parity with workspaces)
+
+- Owner ruling: "we have to do things correctly" - the workspace gate
+  (v0.3.2) protects every caller; the panel gate protected only the
+  settings button (the in-function comment claimed caller-gating, and
+  the caller did gate - but a bare console panelRestore() wiped panels
+  silently). Gate moved into doPanelRestore using the existing
+  panelRestoreConfirmTitle/Msg keys; settings caller's confirmEx
+  REMOVED (would double-prompt) and its decline handling switched to
+  the cancelled-reason shape the workspace handler uses. DECLINES ARE
+  STATUS-SILENT in both cards.
+- Verification note: readPanelBackupMeta survives (still feeds the
+  card's last-backup status line) - flagged as possibly-dead during
+  composition, disproven by whole-region read before any removal.
+
+### v0.3.2 — Destructive-replace gate on workspace restore
+
+- Native confirmEx inside doRestore (protects console callers too),
+  STD_YES_NO_BUTTONS, same shape as the containers import dialog. New
+  i18n keys restoreConfirmTitle/restoreConfirmMsg; the message names
+  the pin count and warns every other open tab will be closed.
+- CAUGHT BY OWNER pre-ship: the first gate passed {count: ...} but the
+  message reads {{pins}} - a mismatched var name that would have
+  rendered unresolved. Recorded here as the correction; the shipped
+  gate passes {pins: ...}.
+- Paired settings.js fix (v0.6.9-0.6.10): the restore handler still
+  read merge-era summary fields (workspacesAdded/skipped) that the
+  replace-semantics doRestore no longer returns - the status line
+  would have shown "undefined". Now reads workspacesTotal/rePinned/
+  closed, and stays silent on decline.
+
+### v0.3.1 — Container-aware restore (backup format v2, pins carry containers)
+
+- Owner symptom: after restore, every pin that lived in a container
+  came back in the DEFAULT container, showing the native
+  "open in assigned container" interstitial, and (observed once,
+  mechanism unconfirmed) some surfaced as unpinned tabs. Root cause of
+  the container part: doRestore's addTab passed no userContextId and
+  the artefact recorded none. The unpinned part: hypothesised as the
+  native site-assignment feature correcting a wrongly-containered pin;
+  greps in the checkout for the assignment/swap machinery were
+  inconclusive (budget spent), so the mechanism is UNPROVEN in this
+  ledger. What is proven: correct-container creation removes the
+  trigger - no interstitial, no swap, pins stay pinned. Confirmed by
+  owner's live test.
+- FORMAT: v: 2. Pin entries gain container: <NAME> (resolved at
+  capture via ContextualIdentityService.getPublicIdentityFromId; tabs
+  in the default container carry no field). Restore maps name -> live
+  userContextId via getPublicIdentities(); unknown name falls back to
+  the default container and is COUNTED (containerFallback in the
+  summary), not fatal. Ruling: NAMES not numeric ids - this pref
+  syncs across machines and userContextIds are per-machine
+  auto-increments. v1 artefacts still restore (no container field =
+  default container).
+- Summary gains containerFallback; closed/rePinned/reassigned counts
+  unchanged in meaning.
+
+### v0.3.0 — Replace-semantics workspace restore (close-all recreate)
+
+- Owner rulings (2026-12-17 session): ONE restore button, REPLACE
+  semantics ("recreate all workspaces, clearing all existing stuff"),
+  close ALL pre-existing tabs (pinned and not), default name AND icon
+  restored. The backup IS the workspace set.
+- MECHANICS: doRestore captures the pre-restore tab set, installs the
+  registry via BW.replaceWorkspaces, recreates the backup's pins
+  (workspace-id validated; invalid ids reassigned to the new default,
+  counted), then sweeps ALL captured tabs with removeTabs. Order is
+  load-bearing: new pins exist BEFORE the sweep so the window never
+  passes through zero tabs (deleteWorkspace fallback-tab lesson,
+  inverted). Selection lands on the first recreated pin.
+- The in-function comment asserting the OLD merge semantics ("restore
+  is ONE PASS ... importWorkspaces") was FALSE when relied on: the
+  function had re-pinned since v0.2.1. Lesson re-earned: comments are
+  not evidence; read the body.
+- Owner first live restore: 26 re-pinned, 34 closed, 0 failed,
+  registry/default restored exactly.
+
 ### v0.2.1 — Web panel backup + restore (unified backup card, second section)
 - FEATURE (owner-directed design, all rulings banked in discussion):
   manual backup and restore of web panels alongside workspace
@@ -1810,6 +1905,36 @@ not a blank slate.
 
 
 ## workspace-manager.js (Baycat Workspaces)
+
+### v0.2.5 — replaceWorkspaces: replace-semantics registry install
+
+- Origin: owner diagnosed the old restore as "it all ended up a mess"
+  (2026-12-17 session): additive merge (importWorkspaces) preserved
+  stale local entries over the backup's, and the backup's re-pin pass
+  re-opened pins without touching open tabs, colliding with live
+  session state. Owner ruling: TRUE REPLACE - close everything,
+  recreate from backup; default workspace name and icon restored too.
+- NEW API replaceWorkspaces(incoming, defaultID): validates incoming
+  entries, replaces the workspaces list and defaultID wholesale
+  (falls back to the first incoming id when the stated default is
+  absent from the validated list), re-points `current` when the old
+  current no longer exists, and touches NO tabs - the caller owns tab
+  state (backup.js orchestrates). importWorkspaces/reorderWorkspaces
+  retained; no other callers exist yet (backup restore no longer uses
+  them) - dead-code removal awaits the next audit, not suspected-use
+  cleanup.
+- CORRECTED RECORD (owner-realised during this arc): the default
+  workspace has NEVER had a stored icon - it predates the v0.1.5
+  creation path that assigns pack icons - so no historical backup ever
+  carried one, and no restore could have "lost" it. What old restores
+  mangled was the default's NAME (merge-kept stale entry). Owner then
+  assigned it a real icon via setWorkspaceIcon; backups now carry it.
+- Boundary: replaceWorkspaces accepts icons AS-IS (no pack validation)
+  by design - the pack may load after the manager; an unknown pack id
+  degrades to the fallback glyph.
+- OWNER-VERIFIED: backup → junk tabs scattered → restore → registry
+  exactly the backup's four workspaces, "Browsing" default with icon,
+  26 pins recreated, 34 tabs closed, zero failures (summary line).
 
 ### v0.2.4 — Review fixes: dead branch, import cap, store sanitisation
 

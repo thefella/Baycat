@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name           Baycat Backup
-// @description    Manual backup and restore of the workspace registry
-//                 and pinned tabs via baycat.workspaceBackup. Console
-//                 entry points for now; pane buttons arrive with the
-//                 settings UI.
+// @description    Manual backup and replace-semantics restore of the
+//                 workspace registry and pinned tabs via
+//                 baycat.workspaceBackup. Console entry points for now;
+//                 pane buttons arrive with the settings UI.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.2
+// @version        0.3.3
 // ==/UserScript==
 
 (() => {
@@ -73,6 +73,34 @@
         return null;
     };
 
+    // Container name for a tab's userContextId; null when the tab is in
+    // the default container (0 / unset) or the identity is unresolvable.
+    const containerNameOf = tab => {
+        const uc = tab.userContextId;
+        if (!uc) return null;
+        try {
+            return window.ContextualIdentityService
+                .getPublicIdentityFromId(uc)?.name || null;
+        } catch (e) {
+            log("container resolve failed for id", uc, e);
+            return null;
+        }
+    };
+
+    // Map of current container names -> live userContextIds.
+    const containerMap = () => {
+        const map = new Map();
+        try {
+            for (const identity of
+                window.ContextualIdentityService.getPublicIdentities()) {
+                map.set(identity.name, identity.userContextId);
+            }
+        } catch (e) {
+            log("container enumeration failed:", e);
+        }
+        return map;
+    };
+
     // ---------------- backup ----------------
 
     const doBackup = async () => {
@@ -94,14 +122,17 @@
                     unreadable++;
                     continue;
                 }
-                pins.push({
+                const pin = {
                     url,
                     ws: tab.getAttribute(BW.ATTR) || BW.defaultWorkspace,
-                });
+                };
+                const container = containerNameOf(tab);
+                if (container) pin.container = container;
+                pins.push(pin);
             }
 
             const backup = {
-                v: 1,
+                v: 2,
                 ts: new Date().toISOString(),
                 device: Services.prefs.getStringPref(
                     "identity.fxaccounts.account.device.name", ""),
@@ -131,14 +162,27 @@
 
     // ---------------- restore ----------------
 
-    // Baycat owns its manager: importWorkspaces() merges the registry
-    // live, so restore is ONE PASS - create pins with direct SS_KEY
-    // stamps, done.
+    // Replace semantics (owner ruling): the backup IS the workspace set.
+    // Registry installed wholesale via replaceWorkspaces (default name and
+    // icon restored too); then ALL pre-existing tabs - pinned and not -
+    // are closed and the backup's pins are recreated. Order is load-
+    // bearing: new pins are created BEFORE the old tabs close, so the
+    // window never passes through a zero-tab state (the deleteWorkspace
+    // fallback-tab lesson, applied in reverse).
+    // v0.3.1: pins carry their container (by name). Correct-container
+    // creation means the native site-assignment feature has nothing to
+    // correct on first load - no interstitial, no swap, pins stay pinned.
+    // Format v2 accepted; v1 (no container field) restores as default
+    // container, same as before.
     const doRestore = async () => {
         const BW = window.BaycatWorkspaces;
         if (!BW) {
             log("BaycatWorkspaces absent - restore unavailable.");
             return { ok: false, reason: "no-manager" };
+        }
+        if (typeof BW.replaceWorkspaces !== "function") {
+            log("Manager lacks replaceWorkspaces - restore unavailable.");
+            return { ok: false, reason: "no-replace-api" };
         }
 
         const backup = readJson(BACKUP_PREF, null);
@@ -147,43 +191,52 @@
             return { ok: false, reason: "no-backup" };
         }
 
+        // Destructive-replace gate: protects every caller (settings pane,
+        // console). Native confirmEx, same shape as the containers import.
+        const pressed = Services.prompt.confirmEx(
+            window,
+            msg("restoreConfirmTitle"),
+            msg("restoreConfirmMsg", { pins: backup.pins?.length || 0 }),
+            Services.prompt.STD_YES_NO_BUTTONS,
+            null, null, null, null, {}
+        );
+        if (pressed !== 0) return { ok: false, reason: "cancelled" };
+
         try {
-            // 1) Merge the registry through the manager (live, no restart).
-            //    importWorkspaces returns [addedIds, skippedIds].
-            const [added] = BW.importWorkspaces(backup.store.workspaces);
+            // 1) Capture the pre-restore tab set BEFORE creating anything.
+            const oldTabs = gBrowser.tabs.filter(t => !t.closing);
 
-            // 1b) Restore the backup's ORDER: the backup's workspaces array is
-            //    the authoritative sequence; reorderWorkspaces arranges the live
-            //    registry to match, so a restored workspace returns to its
-            //    original position rather than the tail.
-            BW.reorderWorkspaces(backup.store.workspaces.map(w => w.id));
-
-            const wsCount = BW.listWorkspaces().length;
-
-            // 2) Re-pin, skipping URLs already pinned anywhere.
-            const pinnedUrls = new Set();
-            for (const tab of gBrowser.tabs) {
-                if (!tab.pinned) continue;
-                const url = tabUrl(tab);
-                if (url) pinnedUrls.add(url.toLowerCase());
+            // 2) Install the registry wholesale (default name/icon included).
+            const def = BW.replaceWorkspaces(
+                backup.store.workspaces, backup.store.defaultID);
+            if (!def) {
+                return { ok: false, reason: "backup-empty-registry" };
             }
+            const validWs = new Set(BW.listWorkspaces().map(w => w.id));
 
-            let rePinned = 0,
-                skipped = 0,
-                failed = 0;
+            // 3) Recreate the backup's pins. A pin targeting a workspace
+            //    that did not survive validation falls back to the new
+            //    default - counted, not dropped. Same policy for unknown
+            //    container names (containers differ per machine).
+            const containers = containerMap();
+            let rePinned = 0, failed = 0, reassigned = 0, containerFallback = 0;
+            const newPins = [];
             for (const pin of backup.pins || []) {
-                const urlKey = String(pin.url).toLowerCase();
-                if (pinnedUrls.has(urlKey)) { skipped++; continue; }
+                const wsId = validWs.has(pin.ws) ? pin.ws : def;
+                if (wsId !== pin.ws) reassigned++;
+                const uc = pin.container ? containers.get(pin.container) : null;
+                if (pin.container && !uc) containerFallback++;
                 try {
                     const tab = gBrowser.addTab(pin.url, {
                         inBackground: true,
+                        userContextId: uc || 0,
                         triggeringPrincipal: Services.scriptSecurityManager
                             .createContentPrincipalFromOrigin(
                                 Services.io.newURI(pin.url).spec),
                     });
                     gBrowser.pinTab(tab);
-                    BW.moveTabToWorkspace(tab, pin.ws);
-                    pinnedUrls.add(urlKey);
+                    BW.moveTabToWorkspace(tab, wsId);
+                    newPins.push(tab);
                     rePinned++;
                 } catch (e) {
                     log("Re-pin failed:", pin.url, e);
@@ -191,14 +244,26 @@
                 }
             }
 
+            // 4) Close EVERYTHING from before the restore. Bulk removal
+            //    flows unimpeded by design (intentional closes).
+            try {
+                gBrowser.removeTabs(oldTabs, { animate: false });
+            } catch (e) {
+                log("Old-tab sweep failed:", e);
+            }
+
+            if (newPins.length) gBrowser.selectedTab = newPins[0];
+
             BW.updateVisibility();
 
             const summary = {
                 ok: true,
-                workspacesAdded: added.length,
-                workspacesTotal: wsCount,
+                workspacesTotal: validWs.size,
+                defaultWorkspace: def,
                 rePinned,
-                skipped,
+                reassigned,
+                containerFallback,
+                closed: oldTabs.length,
                 failed,
                 ts: fmtTs(backup.ts),
             };
@@ -277,6 +342,18 @@
             log("No valid panel backup in", PANEL_BACKUP_PREF);
             return { ok: false, reason: "no-backup" };
         }
+
+        // Destructive-replace gate: protects every caller (settings pane,
+        // console). Native confirmEx, same shape as the workspace gate -
+        // and the settings caller no longer prompts (moved here v0.3.3).
+        const pressed = Services.prompt.confirmEx(
+            window,
+            msg("panelRestoreConfirmTitle"),
+            msg("panelRestoreConfirmMsg", { count: backup.panels.length }),
+            Services.prompt.STD_YES_NO_BUTTONS,
+            null, null, null, null, {}
+        );
+        if (pressed !== 0) return { ok: false, reason: "cancelled" };
 
         try {
             const panels = [];

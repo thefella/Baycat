@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.8
+// @version        0.6.10
 // ==/UserScript==
 
 (() => {
@@ -504,11 +504,12 @@
                 return;
             }
             const res = await api.restore();
+            if (res?.reason === "cancelled") return;
             if (res?.ok) {
                 wsStatus.textContent = msg("restoreStatusDone", {
-                    workspaces: res.workspacesAdded,
+                    workspaces: res.workspacesTotal,
                     pins: res.rePinned,
-                    skipped: res.skipped
+                    closed: res.closed
                 });
             } else {
                 wsStatus.textContent = msg("restoreStatusFailed", {
@@ -589,17 +590,8 @@
                 });
                 return;
             }
-            const pMeta2 = readPanelBackupMeta();
-            const count = Array.isArray(pMeta2?.panels) ?
-                pMeta2.panels.length : 0;
-            const pressed = Services.prompt.confirmEx(
-                win,
-                msg("panelRestoreConfirmTitle"),
-                msg("panelRestoreConfirmMsg", { count }),
-                Services.prompt.STD_YES_NO_BUTTONS,
-                null, null, null, null, {});
-            if (pressed !== 0) return;
             const res = await api.panelRestore();
+            if (res?.reason === "cancelled") return;
             pStatus.textContent = res?.ok ?
                 msg("restorePanelsDone", { panels: res.panels }) :
                 msg("restoreStatusFailed", { reason: res?.reason || "?" });

@@ -506,8 +506,40 @@
                 save();
                 updateVisibility();
             }
-            log(`Imported ${addedIds.length} workspace(s), skipped ${skippedIds.length}.`);
+        log(`Imported ${addedIds.length} workspace(s), skipped ${skippedIds.length}.`);
             return [addedIds, skippedIds];
+        },
+
+        /**
+        * Replace-semantics registry install (backup.js restore): the
+        * incoming list IS the registry. Validates, replaces the list
+        * and defaultID (falling back to the first incoming id when the
+        * stated default is absent), and re-points the current
+        * workspace if it no longer exists. Touches NO tabs - the
+        * caller orchestrates tab state.
+        * @param {Array<{id: string, name: string, icon?: string}>} incoming
+        * @param {string} [defaultID]
+        * @returns {?string} the effective default id, null on refusal
+        */
+        replaceWorkspaces(incoming, defaultID) {
+            if (!Array.isArray(incoming)) return null;
+            const clean = [];
+            for (const ws of incoming) {
+                if (!ws?.id || !ws.name) continue;
+                const c = { id: ws.id, name: String(ws.name) };
+                if (ws.icon) c.icon = String(ws.icon);
+                clean.push(c);
+            }
+            if (!clean.length) return null;
+            const def = clean.some(w => w.id === defaultID) ?
+                defaultID : clean[0].id;
+            store.workspaces = clean;
+            store.defaultID = def;
+            save();
+            if (!byId(current)) setCurrent(def);
+            updateVisibility();
+            log(`Replaced registry (${clean.length} workspace(s), default ${def}).`);
+            return def;
         },
 
         /**
