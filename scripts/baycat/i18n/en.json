@@ -52,6 +52,7 @@
     "quickPanelDesc": "An impermanent side panel that you can send the current page to using the URL Bar button, right clicking, or the keyboard shortcut. Updates with each new page you send.",
     "quickPanelPlaceholderMsg": "Welcome to the Quick Panel! Right-click a tab and then 'Send to Quick Panel', or use the address bar icon to send pages here.",
     "quickNotesTitle": "Quick Notes",
+    "quickNotesDesc": "A text notepad in the side panel, saved as you type, with markdown preview and export.",
     "quickNotesPreview": "Toggle markdown preview",
     "quickNotesExport": "Export notes",
     "quickNotesClear": "Clear notes",

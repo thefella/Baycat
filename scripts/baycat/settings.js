@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.13
+// @version        0.6.14
 // ==/UserScript==
 
 (() => {
@@ -90,6 +90,14 @@
             def: true,
             labelKey: "quickPanelLabel",
             descKey: "quickPanelDesc"
+        },
+        {
+            section: "sidePanel",
+            kind: "bool",
+            pref: "baycat.sidePanel.quickNotes",
+            def: true,
+            labelKey: "quickNotesTitle",
+            descKey: "quickNotesDesc"
         },
         {
             section: "workspaces",

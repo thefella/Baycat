@@ -728,6 +728,13 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.14 — Quick Notes pref row
+
+- sidePanel section: bool row for baycat.sidePanel.quickNotes, def true
+  (matches the manager's flipped default), labelKey quickNotesTitle,
+  descKey quickNotesDesc. Sits after the Quick Panel row.
+- OWNER-VERIFIED: checkbox toggles the panel's rail entry live.
+
 ### v0.6.13 — Backup-card subsection headings moved into nested labelled fieldsets
 
 - Workspaces and Web panels subsection heads converted from
@@ -2503,6 +2510,11 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.8 — Quick Notes default on
+
+- quickNotesEnabled() fallback flipped false -> true, matching the
+  prefs/baycat.cfg default and the settings checkbox default.
+
 ### v0.13.7 — Quick Notes panel; registerPanelActions seam; actions before Close
 
 - Quick Notes chrome panel: QUICK_NOTES_ID "quick-notes", chrome-typed
@@ -4091,6 +4103,12 @@ not a blank slate.
 
 ## prefs/ (baycat.cfg + user.js — Hardening)
 
+### 2026-12-18 — baycat.sidePanel.quickNotes default on
+- defaultPref("baycat.sidePanel.quickNotes", true) added after the
+  quickPanel line. README preferences table row added; feature bullet
+  and repo-structure entries (quick-notes.js, panels/quick-notes.html,
+  panels/fonts/) updated alongside.
+
 ### 2026-12-09 — browser.sessionstore.max_tabs_undo 12
 - First browser.sessionstore.* pref in the shipped user.js. Bounds the
   Ctrl+Shift+T closed-tab stack from the default 25 down to 12. The
@@ -4691,6 +4709,9 @@ not a blank slate.
   added to en.json for the Quick Notes panel (quick-notes.js 0.1.3).
   No i18n.js code change; file version unreleased-bumped only if the
   header moves. OWNER-VERIFIED: strings render in the panel UI.
+- quickNotesDesc added with the settings row (settings.js 0.6.14):
+  "A text notepad in the side panel, saved as you type, with markdown
+  preview and export." (owner-edited wording).
 
 ### v0.1.3 — Dead overlay removed; prototype-safe t()
 

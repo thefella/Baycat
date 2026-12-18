@@ -27,6 +27,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
   left or right, with an optional float-over-page mode.
 - The web panels also have optional auto-reloading, from 1-90 mins (even when hidden), and a per-panel request desktop/mobile option.
 - Quick Panel: a web panel that you can send the current page to.
+- Quick Notes: a side panel for quick notes and Markdown preview (and export).
 - Backup and restore for workspaces, pinned tabs, and web panels, optionally copied
   between machines via Firefox Sync.
 - Container tabs pre-populated from a curated catalogue of common
@@ -99,7 +100,8 @@ Baycat/
 │       ├── icon-pack.js           # Display icons for workspaces
 │       ├── keyboard-shortcuts.js  # Keyboard shortcuts
 │       ├── link-no-container.js   # Open links in new tabs without containers
-│       ├── quick-panel.js         # Add a quick panel to the side panels
+│       ├── quick-notes.js         # Add Quick Notes to the side panels
+│       ├── quick-panel.js         # Add Quick Panel to the side panels
 │       ├── search-engines.js      # Add privacy-focused search engines
 │       ├── settings.js            # Settings pane in preferences
 │       ├── side-panel-manager.js  # Side panel organisation
@@ -110,6 +112,10 @@ Baycat/
 │       ├── workspace-pins.js      # Per-workspace pinned-tab ordering
 │       ├── workspace-ui.js        # User interface of workspaces
 │       ├── panels/
+│       │   ├── fonts/
+│       │   │   ├── OFL.txt        # Red Hat Mono font licence
+│       │   │   └── RedHatMono...  # Quick Notes editor font
+│       │   ├── quick-notes.html   # Quick Notes page
 │       │   └── quick-panel.html   # Quick Panel placeholder
 │       ├── fonts/
 │       │   └── fonts.json         # Fonts whitelist
@@ -271,6 +277,7 @@ Notes:
 | *baycat.sidePanel.floatWidth*                          | 340                                | Width of floating panels (px)                                             |
 | *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings                                             |
 | *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                                                          |
+| *baycat.sidePanel.quickNotes*                          | true                               | Show Quick Notes                                                          |
 | *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                                                    |
 | *baycat.history.retention*                             | -1                                 | Length of time to keep history (in days) (also 0 for session, -1 forever) |
 | *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts                                          |

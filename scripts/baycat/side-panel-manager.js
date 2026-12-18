@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.7
+// @version        0.13.8
 // ==/UserScript==
 
 (() => {
@@ -1632,7 +1632,7 @@
     };
 
     const quickNotesEnabled = () =>
-        Services.prefs.getBoolPref(QN_PREF, false);
+        Services.prefs.getBoolPref(QN_PREF, true);
 
     // Chrome-typed browser per the v0.7.2 lesson: no type="content".
     const quickNotesPanel = () => ({
