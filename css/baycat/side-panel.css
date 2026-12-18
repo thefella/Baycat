@@ -155,6 +155,12 @@ toolbarbutton.baycat-header-button[baycat-dim="true"]>.toolbarbutton-icon {
     opacity: var(--toolbarbutton-opacity-disabled, 0.4);
 }
 
+toolbarbutton.baycat-header-button[baycat-active="true"]>.toolbarbutton-icon {
+    fill: var(--color-accent-primary, currentColor) !important;
+    color: var(--color-accent-primary, currentColor) !important;
+    /* background-color: var(--toolbarbutton-background-color-active) !important; */
+}
+
 toolbarbutton.baycat-rail-button[disabled],
 toolbarbutton.baycat-header-button[disabled] {
     opacity: var(--toolbarbutton-opacity-disabled, 0.4) !important;

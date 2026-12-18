@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Quick Notes</title>
+    <link rel="stylesheet" href="chrome://global/skin/in-content/common.css" />
+    <style>
+        :root {
+            --font-stack: 'Baycat Red Hat Mono', 'Cascadia Code', 'Source Code Pro', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
+        }
+
+        @font-face {
+            font-family: "Baycat Red Hat Mono";
+            src: url("fonts/RedHatMono-VariableFont_wght.ttf") format("truetype");
+            font-weight: 100 900;
+        }
+
+        html, body {
+            box-sizing: border-box;
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .notes-editor-wrap {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            gap: var(--space-xsmall);
+        }
+
+        #notes, #notes-preview {
+            padding: var(--space-small) var(--space-medium) var(--space-medium);
+        }
+
+        #notes {
+            background-color: transparent;
+            border: none;
+            color: var(--text-color);
+            flex: 1 1 auto;
+            font-family: var(--font-stack);
+            font-size: var(--font-size-root);
+            line-height: 1.5;
+            margin: 0;
+            outline: none;
+            overflow-y: auto;
+            resize: none;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+        }
+
+        #notes-preview {
+            color: var(--text-color);
+            flex: 1 1 auto;
+            font-family: var(--font-stack);
+            line-height: 1.5;
+            overflow-y: auto;
+            display: none;
+        }
+
+        body[data-preview="true"] #notes {
+            display: none;
+        }
+
+        body[data-preview="true"] #notes-preview {
+            display: block;
+        }
+
+        #notes-preview h1, #notes-preview h2, #notes-preview h3 {
+            margin: 0.6em 0 0.25em;
+        }
+
+        #notes-preview code {
+            background-color: var(--background-color-canvas);
+            border-radius: 3px;
+            padding: 0 0.2em;
+        }
+
+        #notes-preview ul {
+            margin: 0.25em 0;
+            padding-inline-start: 1.4em;
+        }
+
+        #notes-count {
+            color: var(--text-color-deemphasized);
+            font-size: var(--font-size-small);
+            text-align: end;
+            padding: 0 var(--space-medium) var(--space-small);
+        }
+    </style>
+</head>
+<body>
+    <div class="notes-editor-wrap">
+        <textarea id="notes" spellcheck="false"></textarea>
+        <div id="notes-preview"></div>
+        <div id="notes-count"></div>
+    </div>
+</body>
+</html>

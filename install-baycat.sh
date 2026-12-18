@@ -6,8 +6,9 @@
 #   2. Baycat (thefella/Baycat, fetched from GitHub:
 #        scripts/baycat-loader.uc.js   -> <profile>/chrome/JS/
 #        scripts/baycat/               -> <profile>/chrome/JS/baycat/
-#                                        (wholesale, incl. i18n/, panels/
-#                                        and fonts/ subfolders)
+#                                        (wholesale: i18n/ string packs,
+#                                        panels/ with their fonts/ assets,
+#                                        fonts/fonts.json whitelist data)
 #        css/baycat.css                -> <profile>/chrome/CSS/
 #        css/baycat/*.css              -> <profile>/chrome/CSS/baycat/
 #        img/icons/*.svg               -> <profile>/chrome/resources/baycat/icons/

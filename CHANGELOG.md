@@ -143,6 +143,12 @@ not measured runtime cost — nothing here was profiled.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.17 — Slot 16: quick-notes.js
+
+- LOAD_ORDER addition after quick-panel.js (depends on side-panel-manager):
+  "quick-notes.js", numbered 16; trailing comments renumbered 17-19.
+- OWNER-VERIFIED: suite loads; Quick Notes functions.
+
 ### v0.2.16 — Slot 16: keyboard-shortcuts.js
 
 - LOAD_ORDER addition after quick-panel.js (depends on side-panel-manager,
@@ -2497,6 +2503,23 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.7 — Quick Notes panel; registerPanelActions seam; actions before Close
+
+- Quick Notes chrome panel: QUICK_NOTES_ID "quick-notes", chrome-typed
+  browser (v0.7.2 lesson — no type="content"), QUICK_NOTES_URL points
+  at panels/quick-notes.html. Gated on baycat.sidePanel.quickNotes
+  (default false), observers wired (onQuickNotesPrefChange: hide when
+  off and active, rebuild, checks). Rail entry renders below the Quick
+  Panel button.
+- registerPanelActions(panelId, defs) public API: module-owned header
+  action buttons with the stock-extras visibility contract (built at
+  registration, hidden until their panel is active). Buttons insert
+  before Close so Close stays rightmost; def.onCommand wired through.
+- btnReload hidden for chrome panels (alongside back/forward/home).
+- New public getter openPanelElement: contentDocument of the active
+  panel's browser (Option A routing for module handlers).
+- OWNER-VERIFIED: Quick Notes rail entry, header actions, on/off pref.
+
 ### v0.13.5 — Shortcut hints on stock-panel and Quick Panel tooltips
 
 - Owner request: "(modifier) (key)" appended to stock-panel and Quick
@@ -4037,6 +4060,35 @@ not a blank slate.
 
 ---
 
+## quick-notes.js (Baycat Quick Notes)
+
+### v0.1.3 — Quick Notes panel: textarea editor, markdown preview, export, clear
+
+- Roadmap #5, spec frozen and owner-approved. Own module, slot 16.
+  Chrome page (panels/quick-notes.html) with author-owned styles in
+  the doc head; Red Hat Mono bundled via @font-face at
+  panels/fonts/RedHatMono-VariableFont_wght.ttf (OFL.txt ships
+  alongside; the panels folder is the web root for panel pages, so
+  the font sits beside the page it serves).
+- State: baycat.quickNotes char pref only (localStorage rejected —
+  all state in prefs). Debounced autosave (400ms), 4KB typing stop
+  via beforeinput gate (deletions always allowed), count line.
+- v0.1.2 text model fix: contenteditable textContent flattened
+  Enter into no newline, so the line-based renderer saw one line and
+  only inline markdown worked; switched to a plain textarea (value
+  is the source of truth, Enter is a literal newline).
+- Preview: read-only render from the stored text (headings, ul,
+  code spans, bold/italic, links); toggled by body[data-preview];
+  header button shows baycat-active (accent fill).
+- Export: nsIFilePicker + IOUtils.writeUTF8 (anchor-download does
+  not route through the download manager in a chrome page).
+- Clear: confirmEx gate; export flushes the pending debounce first.
+- Header actions registered via BaycatSidePanels.registerPanelActions;
+  handlers reached through openPanelElement.defaultView (Option A).
+- Not per-workspace (roadmap #3 stays decoupled). No Sync; export is
+  the portability story.
+- OWNER-VERIFIED: working end to end after owner edits.
+
 ## prefs/ (baycat.cfg + user.js — Hardening)
 
 ### 2026-12-09 — browser.sessionstore.max_tabs_undo 12
@@ -4632,6 +4684,13 @@ not a blank slate.
   repair contiguity exactly as before.
 
 ## i18n.js (Baycat I18n)
+
+### Quick Notes keys (same release as v0.1.3)
+
+- quickNotesTitle, quickNotesPreview, quickNotesExport, quickNotesClear
+  added to en.json for the Quick Notes panel (quick-notes.js 0.1.3).
+  No i18n.js code change; file version unreleased-bumped only if the
+  header moves. OWNER-VERIFIED: strings render in the panel UI.
 
 ### v0.1.3 — Dead overlay removed; prototype-safe t()
 

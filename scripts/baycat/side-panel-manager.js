@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.6
+// @version        0.13.7
 // ==/UserScript==
 
 (() => {
@@ -39,9 +39,13 @@
     const FLOAT_PREF = "baycat.sidePanel.float";
     const FWIDTH_PREF = "baycat.sidePanel.floatWidth";
     const DYN_PREF = "baycat.sidePanel.quickPanel";
+    const QN_PREF = "baycat.sidePanel.quickNotes";
+    const QUICK_NOTES_ID = "quick-notes";
+    const QUICK_NOTES_ICON = "chrome://userChrome/content/baycat/icons/file-text-bolt.svg";
     const DYNAMIC_ID = "dynamic";
     const DYNAMIC_ICON = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
     const DYNAMIC_PLACEHOLDER_BASE = "chrome://userscripts/content/baycat/panels/quick-panel.html";
+    const QUICK_NOTES_URL = "chrome://userscripts/content/baycat/panels/quick-notes.html";
     const CLEAR_ICON = "chrome://browser/skin/forget.svg";
 
     const ID_RE = /^[a-z0-9-]{1,32}$/;
@@ -610,6 +614,29 @@
             const b = stockExtraButtons[stock.id];
             if (b) b.hidden = id !== stock.id;
         }
+        for (const [panelId, buttons] of panelActions) {
+            for (const b of buttons) b.hidden = id !== panelId;
+        }
+    };
+
+    // Registered per-panel header actions (module-owned), same visibility
+    // contract as the stock extras: built at registration, hidden until
+    // their panel is the active one.
+    const panelActions = new Map();
+    const registerPanelActions = (panelId, defs) => {
+        if (panelActions.has(panelId)) return;
+        const buttons = [];
+        for (const def of defs) {
+            const b = navButton("baycat-act-" + panelId + "-" + def.id,
+                () => def.onCommand?.());
+            b.setAttribute("image", def.icon);
+            b.setAttribute("tooltiptext", msg(def.tooltipKey));
+            b.setAttribute("hidden", "true");
+            header.insertBefore(b, closeBtn);
+            buttons.push(b);
+        }
+        panelActions.set(panelId, buttons);
+        return buttons;
     };
 
     const syncUAButton = panel => {
@@ -647,6 +674,9 @@
         if (panel) setPanelUA(id, !wantsDesktop(panel));
     });
     const btnClose = navButton("baycat-nav-close", () => hidePanel());
+    // Panel action buttons (registered later by modules) are inserted
+    // before Close so Close always stays the rightmost header button.
+    const closeBtn = btnClose;
 
     // ---------------- navigation ----------------
 
@@ -1526,6 +1556,7 @@
         btnBack.hidden = isChrome;
         btnForward.hidden = isChrome;
         btnHome.hidden = isChrome;
+        btnReload.hidden = isChrome;
         btnUA.hidden = !isUAHost;
 
         // Active-panel state first: updateTitleFromBrowser's fallback
@@ -1598,6 +1629,22 @@
     const showDynamicPanel = () => {
         const entry = dynamicEntry();
         showPanel(dynamicBlank(entry) ? placeholderPanel() : entry);
+    };
+
+    const quickNotesEnabled = () =>
+        Services.prefs.getBoolPref(QN_PREF, false);
+
+    // Chrome-typed browser per the v0.7.2 lesson: no type="content".
+    const quickNotesPanel = () => ({
+        id: QUICK_NOTES_ID,
+        kind: "chrome",
+        name: msg("quickNotesTitle"),
+        homeURL: QUICK_NOTES_URL,
+        currentURL: QUICK_NOTES_URL,
+    });
+
+    const showQuickNotesPanel = () => {
+        showPanel(quickNotesPanel());
     };
 
     const syncClearButton = () => {
@@ -1714,6 +1761,23 @@
                 else showDynamicPanel();
             });
             panelSection.appendChild(dynBtn);
+        }
+
+        // Quick Notes rail entry: module-owned chrome panel, built by the
+        // manager like the other chrome panels, gated on its own pref.
+        if (quickNotesEnabled()) {
+            const qnBtn = el("toolbarbutton", {
+                class: "baycat-rail-button",
+                label: msg("quickNotesTitle"),
+                image: QUICK_NOTES_ICON,
+                tooltiptext: msg("quickNotesTitle"),
+                "data-baycat-panel": QUICK_NOTES_ID,
+            });
+            qnBtn.addEventListener("command", () => {
+                if (activeId() === QUICK_NOTES_ID) hidePanel();
+                else showQuickNotesPanel();
+            });
+            panelSection.appendChild(qnBtn);
         }
 
         for (const panel of parsePanels()) {
@@ -2175,6 +2239,13 @@
         updatePanelChecks();
     };
 
+    const onQuickNotesPrefChange = () => {
+        const on = quickNotesEnabled();
+        if (!on && activeId() === QUICK_NOTES_ID) hidePanel();
+        buildPanelSection();
+        updatePanelChecks();
+    };
+
     const onSideChange = () => applyFloat();
     const onFloatChange = () => applyFloat();
 
@@ -2185,6 +2256,7 @@
         [STOCK_PREF, onStockPrefChange],
         [FLOAT_PREF, onFloatChange],
         [DYN_PREF, onDynamicPrefChange],
+        [QN_PREF, onQuickNotesPrefChange],
     ];
 
     if (BW) {
@@ -2349,6 +2421,18 @@
             if (panel) showPanel(panel);
         },
         closePanel() { hidePanel(); },
+        registerPanelActions(panelId, defs) {
+            const buttons = registerPanelActions(panelId, defs);
+            if (buttons && activeId() === panelId) {
+                for (const b of buttons) b.hidden = false;
+            }
+            return buttons;
+        },
+        get openPanelElement() {
+            const id = activeId();
+            const b = id ? browsers.get(id) : null;
+            try { return b?.contentDocument || null; } catch (e) { return null; }
+        },
     };
     window.BaycatSidePanels = api;
 

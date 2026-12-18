@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.16
+// @version        0.2.17
 // ==/UserScript==
 
 (() => {
@@ -38,9 +38,10 @@
         "third-party-signin.js",    // 13. cancels third-party sign-in prompt requests (standalone)
         "search-engines.js",        // 14. native OpenSearch engine installs (standalone)
         "quick-panel.js",           // 15. depends on side-panel-manager
-        "keyboard-shortcuts.js",    // 16. depends on side-panel-manager (reads public API only)
-        "link-no-container.js",     // 17. add new tab link to container tabs context menu
-        "font-whitelist.js",        // 18. prevent font fingerprinting
+        "quick-notes.js",           // 16. depends on side-panel-manager (registers rail entry + header actions)
+        "keyboard-shortcuts.js",    // 17. depends on side-panel-manager (reads public API only)
+        "link-no-container.js",     // 18. add new tab link to container tabs context menu
+        "font-whitelist.js",        // 19. prevent font fingerprinting
     ];
 
     try {
