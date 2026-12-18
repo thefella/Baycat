@@ -2524,6 +2524,24 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.13.10 — Panels vanish on narrow windows: native splitter auto-collapse
+
+- Symptom (owner): web panels disappear when the window gets narrower
+  than a certain width. Probe showed the panel box carrying a
+  collapsed attribute.
+- Root cause: the splitter's collapse="before" — nsSplitterFrame
+  (layout/xul/nsSplitterFrame.cpp) sets state="collapsed" on the
+  splitter and collapsed="true" on the sibling (the panel box) when
+  the splitter's position crosses its boundary (pastBegin);
+  nothing in the suite resets the attribute, so the box collapses to
+  zero width.
+- Fix: collapse attribute removed from the splitter (no collapse
+  direction -> resize only; width already clamped to MIN_WIDTH by
+  applyWidth), plus a defensive removeAttribute("collapsed") on the
+  panel box in showPanel.
+- OWNER-VERIFIED: dragging to the narrowest stop keeps the panel
+  visible at the 200px clamp.
+
 ### v0.13.9 — Quick Notes in allPanels(); rail tooltip shortcut hint
 
 - allPanels() includes the Quick Notes panel when quickNotesEnabled(),

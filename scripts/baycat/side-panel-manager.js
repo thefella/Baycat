@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.9
+// @version        0.13.10
 // ==/UserScript==
 
 (() => {
@@ -501,7 +501,6 @@
         id: "baycat-sidepanel-splitter",
         resizebefore: "sibling",
         resizeafter: "none",
-        collapse: "before",
         hidden: "true",
     });
 
@@ -1562,6 +1561,7 @@
         // Active-panel state first: updateTitleFromBrowser's fallback
         // resolves the panel via activeId(), which reads this attribute.
         panelBox.hidden = false;
+        panelBox.removeAttribute("collapsed");
         splitter.hidden = floatMode();
         panelBox.setAttribute("data-active-panel", panel.id);
         syncStockExtraButtons(panel.id);
