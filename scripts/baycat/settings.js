@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.11
+// @version        0.6.13
 // ==/UserScript==
 
 (() => {
@@ -445,10 +445,10 @@
         const BWB = getBackupApi(win);
 
         const card = doc.createElementNS(HTML_NS, "moz-card");
-        card.heading = msg("settingsSectionBackup");
-        card.headingLevel = 3;
-        card.iconSrc = CARD_ICONS.backup;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+        fieldset.label = msg("settingsSectionBackup");
+        fieldset.headingLevel = 3;
+        fieldset.iconSrc = CARD_ICONS.backup;
 
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
@@ -457,10 +457,10 @@
         fieldset.appendChild(intro);
 
         // Workspaces section. ------------------------------
-        const wsHead = doc.createElementNS(HTML_NS, "h4");
-        wsHead.className = "subsection-heading";
-        wsHead.textContent = msg("backupWorkspacesSection");
-        fieldset.appendChild(wsHead);
+        const wsFieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+        wsFieldset.label = msg("backupWorkspacesSection");
+        wsFieldset.headingLevel = 4;
+        fieldset.appendChild(wsFieldset);
 
         const wsStatus = doc.createElementNS(HTML_NS, "div");
         wsStatus.id = "baycat-backup-status";
@@ -469,7 +469,7 @@
         wsStatus.textContent = meta?.ts ?
             msg("backupStatusLast", { time: fmtBackupTs(meta.ts) }) :
             msg("backupStatusNone");
-        fieldset.appendChild(wsStatus);
+        wsFieldset.appendChild(wsStatus);
 
         const wsRow = doc.createElementNS(HTML_NS, "div");
 
@@ -522,7 +522,7 @@
             }
         });
         wsRow.appendChild(restoreBtn);
-        fieldset.appendChild(wsRow);
+        wsFieldset.appendChild(wsRow);
 
         const syncSc = doc.createElementNS(HTML_NS, "setting-control");
         const syncCb = doc.createElementNS(HTML_NS, "moz-checkbox");
@@ -544,13 +544,13 @@
         syncCb.addEventListener("command", onSyncToggle);
 
         syncSc.appendChild(syncCb);
-        fieldset.appendChild(syncSc);
+        wsFieldset.appendChild(syncSc);
 
         // Web panels section. ------------------------------
-        const pHead = doc.createElementNS(HTML_NS, "h4");
-        pHead.className = "subsection-heading";
-        pHead.textContent = msg("backupPanelsSection");
-        fieldset.appendChild(pHead);
+        const pFieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+        pFieldset.label = msg("backupPanelsSection");
+        pFieldset.headingLevel = 4;
+        fieldset.appendChild(pFieldset);
 
         const pStatus = doc.createElementNS(HTML_NS, "div");
         pStatus.id = "baycat-panelbackup-status";
@@ -559,7 +559,7 @@
         pStatus.textContent = pMeta?.ts ?
             msg("backupStatusLast", { time: fmtBackupTs(pMeta.ts) }) :
             msg("backupStatusNone");
-        fieldset.appendChild(pStatus);
+        pFieldset.appendChild(pStatus);
 
         const pRow = doc.createElementNS(HTML_NS, "div");
 
@@ -601,7 +601,7 @@
                 msg("restoreStatusFailed", { reason: res?.reason || "?" });
         });
         pRow.appendChild(pRestoreBtn);
-        fieldset.appendChild(pRow);
+        pFieldset.appendChild(pRow);
 
         const pSyncSc = doc.createElementNS(HTML_NS, "setting-control");
         const pSyncCb = doc.createElementNS(HTML_NS, "moz-checkbox");
@@ -623,7 +623,7 @@
         pSyncCb.addEventListener("command", onPSyncToggle);
 
         pSyncSc.appendChild(pSyncCb);
-        fieldset.appendChild(pSyncSc);
+        pFieldset.appendChild(pSyncSc);
 
         card.appendChild(fieldset);
         return card;
@@ -637,10 +637,10 @@
         const BC = window.BaycatContainers || null;
 
         const card = doc.createElementNS(HTML_NS, "moz-card");
-        card.heading = msg("containersSection");
-        card.headingLevel = 3;
-        card.iconSrc = CARD_ICONS.containers;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+        fieldset.label = msg("containersSection");
+        fieldset.headingLevel = 3;
+        fieldset.iconSrc = CARD_ICONS.containers;
 
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
@@ -786,10 +786,10 @@
 
     const buildContainersTransferCard = (doc, win, msg) => {
         const card = doc.createElementNS(HTML_NS, "moz-card");
-        card.heading = msg("containersTransferSection");
-        card.headingLevel = 3;
-        card.iconSrc = CARD_ICONS.containersTransfer;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+        fieldset.label = msg("containersTransferSection");
+        fieldset.headingLevel = 3;
+        fieldset.iconSrc = CARD_ICONS.containersTransfer;
 
         // Static intro description - never overwritten.
         const intro = doc.createElementNS(HTML_NS, "div");
@@ -871,10 +871,10 @@
         const BSE = window.BaycatSearchEngines || null;
 
         const card = doc.createElementNS(HTML_NS, "moz-card");
-        card.heading = msg("searchEnginesSection");
-        card.headingLevel = 3;
-        card.iconSrc = CARD_ICONS.searchEngines;
         const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+        fieldset.label = msg("searchEnginesSection");
+        fieldset.headingLevel = 3;
+        fieldset.iconSrc = CARD_ICONS.searchEngines;
 
         const intro = doc.createElementNS(HTML_NS, "div");
         intro.className = "description-deemphasized";
@@ -955,10 +955,10 @@
                 if (!items.length) continue;
 
                 const card = doc.createElementNS(HTML_NS, "moz-card");
-                card.heading = msg(group.labelKey);
-                card.headingLevel = 3;
-                card.iconSrc = CARD_ICONS[group.id];
                 const fieldset = doc.createElementNS(HTML_NS, "moz-fieldset");
+                fieldset.label = msg(group.labelKey);
+                fieldset.headingLevel = 3;
+                fieldset.iconSrc = CARD_ICONS[group.id];
 
                 for (const item of items) {
                     try {

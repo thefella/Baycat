@@ -722,6 +722,43 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.13 — Backup-card subsection headings moved into nested labelled fieldsets
+
+- Workspaces and Web panels subsection heads converted from
+  h4.subsection-heading divs to nested moz-fieldsets at
+  headinglevel 4 (plain h4 legend, per the native level-4
+  template — no text-box-trim); hasheading reflects
+  automatically from label/headingLevel properties, no
+  manual attribute.
+- Subsection content (status lines, button rows, sync
+  toggles) re-parented into their respective fieldsets,
+  picking up the native #inputs gap layout instead of loose
+  siblings.
+- Matches the stock-panels fieldset precedent already
+  in-suite; subsection weight visually unchanged.
+- OWNER-VERIFIED: confirmed live on 2026-12-18 session.
+
+### v0.6.12 — Section card headings moved to inner fieldset legends (native idiom)
+
+- Per owner ruling (Option A: adopt native, don't fight it):
+  all five card heading sites (backup, containers,
+  containers-transfer, search engines, SECTIONS loop)
+  restructured from moz-card heading properties to inner
+  moz-fieldset legends — label/headingLevel/iconSrc set as
+  Lit properties; level 3 renders h3.text-box-trim-start
+  with the native heading-medium icon, identical to native
+  pane composition.
+- card.heading/headingLevel/iconSrc dropped entirely (not
+  emptied) so moz-card's headingTemplate() emits no
+  #heading-wrapper at all, avoiding the empty-wrapper and
+  icon-asymmetry problems that killed the earlier shadow-
+  stamping attempt (trimCardHeading, tested and reverted —
+  not revived).
+- Legend icon size keyed to heading-medium (--icon-size-
+  medium), matching the former card icon slot on paper;
+  verified visually by owner.
+- OWNER-VERIFIED: confirmed live on 2026-12-18 session.
+
 ### v0.6.10 — Backup-card restore handlers aligned with replace semantics
 
 - Workspace restore handler now reads the replace-era summary fields
