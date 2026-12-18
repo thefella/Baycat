@@ -87,6 +87,20 @@ not measured runtime cost — nothing here was profiled.
 
 ## keyboard-shortcuts.js (Baycat Keyboard Shortcuts)
 
+### v0.1.3 — Quick Notes shortcut (KeyN)
+
+- quickNotesOpen: "KeyN" on the shared workspace chord (Alt/Option+Shift
+  by default); toggle semantics like the Quick Panel: same panel open
+  closes, otherwise openPanel("quick-notes"). Gated on
+  baycat.sidePanel.quickNotes and baycat.sidePanel.enabled (key dead
+  when either is off).
+- Requires side-panel-manager 0.13.9: allPanels() now includes the
+  Quick Notes panel, so openPanel("quick-notes") resolves (was not in
+  the list — the shortcut would have been a silent no-op).
+- Rail tooltip hint: keySuffix("KeyN") appended to quickNotesTitle.
+- README shortcuts table row added (⌥⇧N).
+- OWNER-VERIFIED: shortcut toggles the panel live.
+
 ### v0.1.2 — shortcutLabel exposed for rail tooltip surfaces
 
 - Owner request: stock-panel and Quick Panel rail tooltips should end
@@ -2509,6 +2523,16 @@ not a blank slate.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.13.9 — Quick Notes in allPanels(); rail tooltip shortcut hint
+
+- allPanels() includes the Quick Notes panel when quickNotesEnabled(),
+  so openPanel("quick-notes") resolves (it only worked via the rail
+  button's showQuickNotesPanel path before; the shortcut's openPanel
+  call was a silent no-op).
+- Rail tooltip: quickNotesTitle + keySuffix("KeyN") (matches the Quick
+  Panel tooltip treatment; hint vanishes when keys are disabled).
+- OWNER-VERIFIED: shortcut toggles the panel live.
 
 ### v0.13.8 — Quick Notes default on
 

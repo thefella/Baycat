@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -23,6 +23,7 @@
     const ENABLED_PREF = "baycat.keys.enabled";
     const CHORD_PREF = "baycat.workspaces.shortcutModifiers";
     const QUICKPANEL_PREF = "baycat.sidePanel.quickPanel";
+    const QUICKNOTES_PREF = "baycat.sidePanel.quickNotes";
     const SIDE_PANEL_PREF = "baycat.sidePanel.enabled";
 
     // Key bindings - edit here, nowhere else. The Key* constants are the
@@ -31,6 +32,7 @@
     const KEYS = {
         quickPanelOpen: "KeyO",   // open/toggle the Quick Panel
         quickPanelSend: "KeyQ",   // send current page to the Quick Panel
+        quickNotesOpen: "KeyN",   // open/toggle the Quick Notes panel
         bookmarks:      "KeyB",
         history:        "KeyH",
         downloads:      "KeyD",
@@ -43,6 +45,10 @@
 
     const quickPanelEnabled = () =>
         Services.prefs.getBoolPref(QUICKPANEL_PREF, true) &&
+        Services.prefs.getBoolPref(SIDE_PANEL_PREF, true);
+
+    const quickNotesEnabled = () =>
+        Services.prefs.getBoolPref(QUICKNOTES_PREF, true) &&
         Services.prefs.getBoolPref(SIDE_PANEL_PREF, true);
 
     // Same chord parsing + normalisation as workspace-keys.js, reading the
@@ -126,6 +132,19 @@
         else P.openPanel(id);
     };
 
+    const quickNotesId = () => "quick-notes";
+
+    const toggleQuickNotes = () => {
+        if (!quickNotesEnabled()) {
+            log("quick notes disabled - key dead.");
+            return;
+        }
+        const P = panels();
+        const id = quickNotesId();
+        if (P.openPanelId === id) P.closePanel();
+        else P.openPanel(id);
+    };
+
     // Sends the current page to the Quick Panel, mirroring quick-panel.js's
     // urlbar action: same isWebURL gate, same sendToDynamicPanel call. The
     // manager's own normaliseURL rejects bad URLs with a log, no throw.
@@ -165,6 +184,7 @@
         switch (ev.code) {
             case KEYS.quickPanelOpen: toggleQuickPanel(); break;
             case KEYS.quickPanelSend: sendToQuickPanel(); break;
+            case KEYS.quickNotesOpen: toggleQuickNotes(); break;
             case KEYS.bookmarks:      toggleStock("bookmarks"); break;
             case KEYS.history:        toggleStock("history"); break;
             case KEYS.downloads:      toggleStock("downloads"); break;

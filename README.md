@@ -246,6 +246,7 @@ Keyboard shortcuts default to **⌥⇧** / **Opt/Alt+Shift**), but you can chang
 | ⌥⇧← / ⌥⇧→ | Previous / next workspace                    |
 | ⌥⇧1–9     | Jump to workspace 1–9                        |
 | ⌥⇧O       | **O**pen / toggle the Quick Panel            |
+| ⌥⇧N       | Toggle the Quick **N**otes                   |
 | ⌥⇧Q       | Send the current page to the **Q**uick Panel |
 | ⌥⇧B       | Toggle **B**ookmarks panel                   |
 | ⌥⇧H       | Toggle **H**istory panel                     |

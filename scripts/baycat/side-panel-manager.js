@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.8
+// @version        0.13.9
 // ==/UserScript==
 
 (() => {
@@ -1686,6 +1686,9 @@
         if (dynamicEnabled() && !web.some(p => p.id === DYNAMIC_ID)) {
             panels.push(placeholderPanel());
         }
+        if (quickNotesEnabled() && !panels.some(p => p.id === QUICK_NOTES_ID)) {
+            panels.push(quickNotesPanel());
+        }
         return panels;
     };
 
@@ -1770,7 +1773,7 @@
                 class: "baycat-rail-button",
                 label: msg("quickNotesTitle"),
                 image: QUICK_NOTES_ICON,
-                tooltiptext: msg("quickNotesTitle"),
+                tooltiptext: msg("quickNotesTitle") + keySuffix("KeyN"),
                 "data-baycat-panel": QUICK_NOTES_ID,
             });
             qnBtn.addEventListener("command", () => {
