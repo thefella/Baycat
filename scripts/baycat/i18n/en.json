@@ -37,6 +37,7 @@
     "sidePanelRenameWorkspace": "Rename Workspace",
     "sidePanelMoveUp": "Move Up",
     "sidePanelMoveDown": "Move Down",
+    "sidePanelResetWidth": "Reset Width",
     "sidePanelCopyURL": "Copy URL",
     "sidePanelOpenInMain": "Open in New Tab",
     "sidePanelUpdateURL": "Update URL",

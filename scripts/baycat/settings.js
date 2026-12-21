@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.14
+// @version        0.6.15
 // ==/UserScript==
 
 (() => {
@@ -320,27 +320,40 @@
     // as an absent/empty pref (defaults semantics stay with the pref
     // reader in side-panel-manager.js).
     const stockList = () => {
-        let raw = [];
-        try {
-            raw = Services.prefs.getStringPref(STOCK_PREF, "")
-                .split(",").map(s => s.trim()).filter(Boolean);
-        } catch (e) {}
-        return raw.length ? raw : [...STOCK_DEFAULTS];
+        let raw = "";
+        try { raw = Services.prefs.getStringPref(STOCK_PREF, ""); }
+        catch (e) { return [...STOCK_DEFAULTS]; }
+        const s = raw.trim();
+        if (!s) return [...STOCK_DEFAULTS];
+        if (s.startsWith("[")) {
+            try {
+                const arr = JSON.parse(s);
+                if (!Array.isArray(arr)) return [...STOCK_DEFAULTS];
+                return arr.filter(o => o && typeof o.id === "string" &&
+                    o.visible !== false).map(o => o.id);
+            } catch (e) { return [...STOCK_DEFAULTS]; }
+        }
+        const ids = s.split(",").map(x => x.trim()).filter(Boolean);
+        if (ids.includes("__none__")) return [];
+        return ids;
     };
 
     const writeStockList = ids => {
         const next = STOCK_IDS.map(s => s.id).filter(id => ids.includes(id));
-        const defaults = STOCK_IDS.map(s => s.id)
-            .filter(id => STOCK_DEFAULTS.includes(id));
-        // Empty visible set can't be an empty CSV - readers interpret
-        // that as "defaults". Sentinel id instead (filtered out as
-        // unknown by both readers).
-        const value = next.length ?
-            (JSON.stringify(next) === JSON.stringify(defaults) ?
-                "" : next.join(",")) :
-            "__none__";
-        Services.prefs.setStringPref(STOCK_PREF, value);
-        log(STOCK_PREF, "->", next.join(",") || "(defaults)");
+        let existing = [];
+        try {
+            const raw = Services.prefs.getStringPref(STOCK_PREF, "").trim();
+            if (raw.startsWith("[")) existing = JSON.parse(raw);
+        } catch (e) {}
+        if (!Array.isArray(existing)) existing = [];
+        const merged = STOCK_IDS.map(e => {
+            const old = existing.find(x => x && x.id === e.id);
+            const o = { id: e.id, visible: next.includes(e.id) };
+            if (old && Number.isFinite(old.width)) o.width = old.width;
+            return o;
+        });
+        Services.prefs.setStringPref(STOCK_PREF, JSON.stringify(merged));
+        log(STOCK_PREF, "->", next.join(",") || "(none)");
     };
 
     // ---------------- row builders ----------------

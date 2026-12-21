@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.13.10
+// @version        0.14.0
 // ==/UserScript==
 
 (() => {
@@ -37,7 +37,8 @@
     const WS_ACTIVE_PREF = "baycat.workspaces.active";
     const WS_ENABLED_PREF = "baycat.workspaces.enabled";
     const FLOAT_PREF = "baycat.sidePanel.float";
-    const FWIDTH_PREF = "baycat.sidePanel.floatWidth";
+    const DWIDTH_PREF = "baycat.sidePanel.defaultWidth";
+    const QWIDTHS_PREF = "baycat.sidePanel.quickWidths";
     const DYN_PREF = "baycat.sidePanel.quickPanel";
     const QN_PREF = "baycat.sidePanel.quickNotes";
     const QUICK_NOTES_ID = "quick-notes";
@@ -52,6 +53,9 @@
     const DEFAULT_WIDTH = 340;
     const MIN_WIDTH = 200;
     const MAX_WIDTH = 800;
+    const clampWidth = w => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, w));
+    const defaultWidth = () =>
+        clampWidth(Services.prefs.getIntPref(DWIDTH_PREF, DEFAULT_WIDTH));
     const DIM_POLL_MS = 300;
     const PICKER_COLS = 5;
     const SHIM_RETRIES = 30; // ~30s of 1s-interval retries
@@ -154,16 +158,62 @@
 
     const stockById = id => STOCK_PANELS.find(s => s.id === id) || null;
 
-    const visibleStock = () => {
-        let raw = [];
+    // Stock pref: JSON array of {id, visible?, width?}. Empty string =
+    // registry defaults; [] = all hidden. Legacy CSV still parses.
+    const parseStock = () => {
+        let raw = "";
+        try { raw = Services.prefs.getStringPref(STOCK_PREF, ""); }
+        catch (e) { return []; }
+        const s = raw.trim();
+        if (!s) return [];
+        if (s.startsWith("[")) {
+            try {
+                const arr = JSON.parse(s);
+                return Array.isArray(arr) ? arr.filter(o => o &&
+                    typeof o.id === "string" && stockById(o.id)) : [];
+            } catch (e) { return []; }
+        }
+        const ids = s.split(",").map(x => x.trim()).filter(Boolean);
+        if (ids.includes("__none__")) return [];
+        return ids.filter(id => stockById(id)).map(id => ({ id }));
+    };
+    const writeStock = list =>
+        Services.prefs.setStringPref(STOCK_PREF, JSON.stringify(list));
+    const stockIsExplicit = () => {
         try {
-            raw = Services.prefs.getStringPref(STOCK_PREF, "")
-                .split(",").map(s => s.trim()).filter(Boolean);
-        } catch (e) {}
-        const ids = raw.length ?
-            raw.filter(id => stockById(id)) :
+            return Services.prefs.getStringPref(STOCK_PREF, "").trim() !== "";
+        } catch (e) { return false; }
+    };
+    const stockVisible = id => {
+        const o = parseStock().find(x => x.id === id);
+        if (o && typeof o.visible === "boolean") return o.visible;
+        const r = stockById(id);
+        return r ? r.visibleByDefault : false;
+    };
+    const visibleStock = () => {
+        const ids = stockIsExplicit() ?
+            parseStock().filter(o => stockVisible(o.id)).map(o => o.id) :
             STOCK_PANELS.filter(s => s.visibleByDefault).map(s => s.id);
         return STOCK_PANELS.filter(s => ids.includes(s.id) && s.gate());
+    };
+    const stockWidth = id => {
+        const o = parseStock().find(x => x.id === id);
+        return o && Number.isFinite(o.width) ? o.width : null;
+    };
+    // The list a write should mutate: an implicit "registry defaults" pref
+    // must be materialised first, or a partial write drops the rest.
+    const stockListForWrite = () => {
+        if (stockIsExplicit()) return parseStock();
+        return STOCK_PANELS.filter(s => s.visibleByDefault)
+            .map(s => ({ id: s.id }));
+    };
+    const writeStockWidth = (id, w) => {
+        const list = stockListForWrite();
+        let o = list.find(x => x.id === id);
+        if (!o) { o = { id }; list.push(o); }
+        if (w === null) delete o.width;
+        else o.width = clampWidth(Math.round(w));
+        writeStock(list);
     };
 
     // ---------------- SidebarController shim ----------------
@@ -1026,12 +1076,52 @@
         }
     };
 
+    const quickWidths = () => {
+        try {
+            const o = JSON.parse(
+                Services.prefs.getStringPref(QWIDTHS_PREF, "{}"));
+            return o && typeof o === "object" ? o : {};
+        } catch (e) { return {}; }
+    };
+    const setQuickWidth = (id, w) => {
+        const o = quickWidths();
+        if (w === null) delete o[id];
+        else o[id] = clampWidth(Math.round(w));
+        Services.prefs.setStringPref(QWIDTHS_PREF, JSON.stringify(o));
+    };
+    // One width rule for every panel kind: recorded width, else default.
+    const recordedWidthFor = panel => {
+        if (panel.id === DYNAMIC_ID || panel.id === QUICK_NOTES_ID) {
+            const w = quickWidths()[panel.id];
+            return Number.isFinite(w) ? clampWidth(w) : null;
+        }
+        if (stockById(panel.id)) return stockWidth(panel.id);
+        return Number.isFinite(panel.width) ? panel.width : null;
+    };
+    const widthFor = panel => {
+        const w = recordedWidthFor(panel);
+        return w === null ? defaultWidth() : clampWidth(w);
+    };
+    const recordWidth = (id, w) => {
+        if (id === DYNAMIC_ID || id === QUICK_NOTES_ID) setQuickWidth(id, w);
+        else if (stockById(id)) writeStockWidth(id, w);
+        else {
+            const panels = parsePanels();
+            const p = panels.find(x => x.id === id);
+            if (p) { p.width = clampWidth(Math.round(w)); writePanels(panels); }
+        }
+    };
+    const clearWidth = id => {
+        if (id === DYNAMIC_ID || id === QUICK_NOTES_ID) setQuickWidth(id, null);
+        else if (stockById(id)) writeStockWidth(id, null);
+        else {
+            const panels = parsePanels();
+            const p = panels.find(x => x.id === id);
+            if (p) { delete p.width; writePanels(panels); }
+        }
+    };
     const applyWidth = panel => {
-        const width = floatMode() ?
-            Math.min(MAX_WIDTH, Math.max(MIN_WIDTH,
-                Services.prefs.getIntPref(FWIDTH_PREF, DEFAULT_WIDTH))) :
-            Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, panel.width || DEFAULT_WIDTH));
-        panelBox.style.width = width + "px";
+        panelBox.style.width = widthFor(panel) + "px";
     };
 
     const loadInto = (b, panel, url) => {
@@ -1711,6 +1801,7 @@
                 tooltiptext: msg(stock.labelKey) + keySuffix(STOCK_KEYS[stock.id]),
                 "data-baycat-panel": stock.id,
                 "data-baycat-stock": "true",
+                context: "baycat-webpanel-context",
             });
             btn.addEventListener("command", () => {
                 const panel = allPanels().find(p => p.id === stock.id);
@@ -1758,6 +1849,7 @@
                 image: DYNAMIC_ICON,
                 tooltiptext: msg("dynamicPanelTitle") + keySuffix("KeyO") + "/" + keySuffix("KeyQ"),
                 "data-baycat-panel": DYNAMIC_ID,
+                context: "baycat-webpanel-context",
             });
             dynBtn.addEventListener("command", () => {
                 if (activeId() === DYNAMIC_ID) hidePanel();
@@ -1775,6 +1867,7 @@
                 image: QUICK_NOTES_ICON,
                 tooltiptext: msg("quickNotesTitle") + keySuffix("KeyN"),
                 "data-baycat-panel": QUICK_NOTES_ID,
+                context: "baycat-webpanel-context",
             });
             qnBtn.addEventListener("command", () => {
                 if (activeId() === QUICK_NOTES_ID) hidePanel();
@@ -2001,6 +2094,7 @@
     ctxReload.appendChild(ctxReloadPopup);
 
     const ctxSep2 = el("menuseparator");
+    const ctxResetWidth = el("menuitem");
     const ctxRemove = el("menuitem");
     panelMenu.appendChild(ctxMoveUp);
     panelMenu.appendChild(ctxMoveDown);
@@ -2010,6 +2104,7 @@
     panelMenu.appendChild(ctxUpdateURL);
     panelMenu.appendChild(ctxReload);
     panelMenu.appendChild(ctxSep2);
+    panelMenu.appendChild(ctxResetWidth);
     panelMenu.appendChild(ctxRemove);
     rail.appendChild(panelMenu);
 
@@ -2074,6 +2169,14 @@
             ctxReloadAllOff.setAttribute("disabled", "true");
         }
 
+        ctxResetWidth.setAttribute("label", msg("sidePanelResetWidth"));
+        const target = allPanels().find(p => p.id === ctxTargetId) || null;
+        if (target && recordedWidthFor(target) !== null) {
+            ctxResetWidth.removeAttribute("disabled");
+        } else {
+            ctxResetWidth.setAttribute("disabled", "true");
+        }
+
         ctxRemove.setAttribute("label", msg("sidePanelRemoveTitle"));
         if (webOnly) ctxRemove.removeAttribute("disabled");
         else ctxRemove.setAttribute("disabled", "true");
@@ -2132,6 +2235,14 @@
             log("Panel", ctxTargetId, "URL updated ->", url);
         }
     });
+    ctxResetWidth.addEventListener("command", () => {
+        if (!ctxTargetId) return;
+        if (!allPanels().find(p => p.id === ctxTargetId)) return;
+        clearWidth(ctxTargetId);
+        const panel = allPanels().find(p => p.id === ctxTargetId);
+        if (panel && activeId() === ctxTargetId) applyWidth(panel);
+        log("Width reset for", ctxTargetId);
+    });
     ctxRemove.addEventListener("command", () => {
         if (!ctxTargetId) return;
         if (stockById(ctxTargetId)) return;
@@ -2154,12 +2265,7 @@
             const id = activeId();
             if (!id) return;
             const w = Math.round(panelBox.getBoundingClientRect().width);
-            const panels = parsePanels();
-            const p = panels.find(x => x.id === id);
-            if (p && w >= MIN_WIDTH && w <= MAX_WIDTH) {
-                p.width = w;
-                writePanels(panels);
-            }
+            if (w >= MIN_WIDTH && w <= MAX_WIDTH) recordWidth(id, w);
         }, 250);
     });
 
@@ -2194,8 +2300,8 @@
             docEl.style.removeProperty("user-select");
             if (frameId !== null) { cancelAnimationFrame(frameId);
                 applyFrame(); }
-            Services.prefs.setIntPref(FWIDTH_PREF,
-                Math.round(panelBox.getBoundingClientRect().width));
+            const w = Math.round(panelBox.getBoundingClientRect().width);
+            if (w >= MIN_WIDTH && w <= MAX_WIDTH) recordWidth(activeId(), w);
         };
         doc.addEventListener("mousemove", move);
         doc.addEventListener("mouseup", up);
@@ -2398,24 +2504,26 @@
         listWebPanels() { return parsePanels().map(p => ({ ...p })); },
         listStockPanels() { return visibleStock().map(s => ({ ...s })); },
         setStockVisible(id, visible) {
-            const stock = stockById(id);
-            if (!stock) return false;
-            let current;
-            try {
-                current = Services.prefs.getStringPref(STOCK_PREF, "")
-                    .split(",").map(s => s.trim()).filter(Boolean);
-            } catch (e) { current = []; }
-            const defaults = STOCK_PANELS.filter(s => s.visibleByDefault)
-                .map(s => s.id);
-            const base = current.length ? current : defaults;
-            const next = visible ?
-                [...new Set([...base, id])] :
-                base.filter(x => x !== id);
-            // Empty set can't write an empty CSV (reads as defaults);
-            // sentinel id, filtered out as unknown by visibleStock.
-            Services.prefs.setStringPref(
-                STOCK_PREF, next.length ? next.join(",") : "__none__");
+            if (!stockById(id)) return false;
+            const list = stockListForWrite();
+            let o = list.find(x => x.id === id);
+            if (!o) { o = { id }; list.push(o); }
+            o.visible = !!visible;
+            writeStock(list);
             log("Stock panel", id, visible ? "shown" : "hidden");
+            return true;
+        },
+        isStockVisible(id) { return stockVisible(id); },
+        getStockWidth(id) {
+            const p = allPanels().find(x => x.id === id);
+            return p ? recordedWidthFor(p) : null;
+        },
+        setStockWidth(id, w) { recordWidth(id, w); return true; },
+        resetWidth(id) {
+            const p = allPanels().find(x => x.id === id);
+            if (!p) return false;
+            clearWidth(id);
+            if (activeId() === id) applyWidth(p);
             return true;
         },
         get openPanelId() { return activeId(); },

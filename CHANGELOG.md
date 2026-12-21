@@ -742,6 +742,14 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.6.15 — Stock-panel list reads/writes the JSON store
+
+- stockList()/writeStockList() follow the baycat.sidePanel.stockPanels
+  JSON format (side-panel-manager 0.14.0): the reader accepts the JSON
+  array, the legacy CSV and the __none__ sentinel; the writer merges
+  (keeps recorded widths, sets visible per id) instead of rebuilding.
+- OWNER-VERIFIED: stock checkboxes toggle the rail entries live.
+
 ### v0.6.14 — Quick Notes pref row
 
 - sidePanel section: bool row for baycat.sidePanel.quickNotes, def true
@@ -2524,6 +2532,46 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.14.0 — One default panel width; per-panel widths for every panel kind; stock-panel store to JSON
+
+- ORIGIN: owner request — the default panel width moves to a pref, and
+  a right-click Reset Width lands on the panel context menu. The
+  stock-panel store became JSON in the same arc: the CSV sentinel dance
+  went away, and the Quick pair needed a width home.
+- baycat.sidePanel.defaultWidth (int, def 340) replaces
+  baycat.sidePanel.floatWidth (deleted from the cfg and the code). One
+  width rule for every panel kind: recorded width, else the default,
+  clamped 200-800 (clampWidth). floatMode() no longer branches the
+  width lookup.
+- baycat.sidePanel.stockPanels becomes a JSON array of
+  {id, visible?, width?} — deviation only: absent pref / empty string
+  = registry defaults (visibleByDefault), [] = all hidden. The legacy
+  CSV and its __none__ sentinel still parse on read.
+- Per-panel widths for the Quick pair via baycat.sidePanel.quickWidths
+  (JSON {dynamic?, quick-notes?}); their visibility stays the
+  quickPanel/quickNotes booleans (not folded into the stock JSON).
+- Context menu: Reset Width item on the rail context menu for every
+  panel kind; enabled only when the panel has a recorded width to
+  clear; clears the stored width so the panel re-follows the default.
+  The stock and Quick rail buttons gained
+  context="baycat-webpanel-context" so the menu opens on them at all.
+- NEW API: isStockVisible(id), getStockWidth(id), setStockWidth(id, w),
+  resetWidth(id).
+- BUG (caught by owner live): a width write on one stock panel
+  collapsed the visible set to that panel alone — the write pushed a
+  partial list into an empty pref, and the reader then treated it as an
+  explicit list. Fixed with stockListForWrite() (an implicit-default
+  pref is materialised to the full default list before patching).
+- BUG (caught by owner live): Reset Width worked instantly for every
+  panel but a web panel, which needed a re-show — the handler read the
+  panel object before clearing, and the web branch of recordedWidthFor
+  reads panel.width off that object. Fixed by re-fetching the panel
+  after clearWidth.
+- Settings pane stock list (settings.js 0.6.15) reads/writes the JSON
+  form.
+- OWNER-VERIFIED: resize, reset and per-panel widths behave for stock,
+  Quick and web panels.
+
 ### v0.13.10 — Panels vanish on narrow windows: native splitter auto-collapse
 
 - Symptom (owner): web panels disappear when the window gets narrower
@@ -4145,6 +4193,15 @@ not a blank slate.
 
 ## prefs/ (baycat.cfg + user.js — Hardening)
 
+### 2026-12-21 — defaultWidth + quickWidths; floatWidth removed; stockPanels JSON default
+
+- defaultPref("baycat.sidePanel.defaultWidth", 340) added;
+  defaultPref("baycat.sidePanel.floatWidth", 340) removed (one default
+  width for all panels, side-panel-manager 0.14.0);
+  defaultPref("baycat.sidePanel.quickWidths", "{}") added for the Quick
+  pair's per-panel widths; stockPanels default changed from the CSV
+  "bookmarks,history,downloads" to "" (empty = registry defaults).
+
 ### 2026-12-18 — baycat.sidePanel.quickNotes default on
 - defaultPref("baycat.sidePanel.quickNotes", true) added after the
   quickPanel line. README preferences table row added; feature bullet
@@ -4744,6 +4801,11 @@ not a blank slate.
   repair contiguity exactly as before.
 
 ## i18n.js (Baycat I18n)
+
+### sidePanelResetWidth (side-panel-manager 0.14.0)
+
+- sidePanelResetWidth: "Reset Width" added to en.json for the panel
+  context menu's reset item. No i18n.js code change.
 
 ### Quick Notes keys (same release as v0.1.3)
 
