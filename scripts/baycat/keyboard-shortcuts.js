@@ -1,15 +1,14 @@
 // ==UserScript==
 // @name           Baycat Keyboard Shortcuts
-// @description    Chord-driven panel and Quick Panel shortcuts. Reads
-//                 the workspace chord pref (baycat.workspaces.shortcutModifiers)
-//                 and adds per-key actions on top of it: stock panels,
-//                 Quick Panel open/toggle, and send-to-Quick-Panel.
-//                 Workspace chords themselves stay in workspace-keys.js
-//                 until the switchover. Gated by baycat.keys.enabled.
+// @description    Chord-driven shortcuts for the whole suite: panel and
+//                 Quick Panel actions, plus workspace switching (cycle,
+//                 jump 1-9). One chord pref (baycat.workspaces.
+//                 shortcutModifiers) for every binding. Gated by
+//                 baycat.keys.enabled. Absorbed workspace-keys.js.
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.2.0
 // ==/UserScript==
 
 (() => {
@@ -51,9 +50,9 @@
         Services.prefs.getBoolPref(QUICKNOTES_PREF, true) &&
         Services.prefs.getBoolPref(SIDE_PANEL_PREF, true);
 
-    // Same chord parsing + normalisation as workspace-keys.js, reading the
-    // same pref so both modules agree without new state. Parsed once at
-    // boot, re-parsed only when the pref changes (per keydown cost == 0).
+    // Same chord parsing + normalisation as the retired workspace-keys.js,
+    // reading the same pref. Parsed once at boot, re-parsed only when the
+    // pref changes (per keydown cost == 0).
     const ALIASES = { opt: "alt", option: "alt", command: "cmd", control: "ctrl" };
     const chordTokens = () => {
         const raw = Services.prefs.getStringPref(CHORD_PREF, "opt+shift")
@@ -71,20 +70,21 @@
 
     const KEY_OF = { alt: "altKey", shift: "shiftKey", ctrl: "ctrlKey", cmd: "metaKey" };
 
-    // Tooltip surface for side-panel-manager's rail buttons. Mirror of
-    // workspace-keys.js shortcutLabel - same rendering, two ends of one
-    // interface (no shared module, per the private-API adjudication).
+    // Tooltip surface for side-panel-manager's rail buttons: one label
+    // function for panels (key code) and workspaces (1-based position).
     const MAC_GLYPH = { alt: "⌥", shift: "⇧", ctrl: "⌃", cmd: "⌘" };
     const TEXT_LABEL = { alt: "Alt+", shift: "Shift+", ctrl: "Ctrl+", cmd: "Cmd+" };
-    const shortcutLabel = code => {
+    const shortcutLabel = x => {
         if (!keysEnabled()) return "";
-        return ["ctrl", "alt", "shift", "cmd"]
+        const glyphs = ["ctrl", "alt", "shift", "cmd"]
             .filter(m => cachedChord.includes(m))
             .map(m => Services.appinfo.OS === "Darwin" ?
                 MAC_GLYPH[m] : TEXT_LABEL[m])
-            .join("") + " " + code.replace(/^Key/, "");
+            .join("");
+        if (typeof x === "number") return glyphs + " " + x;
+        return glyphs + " " + String(x).replace(/^Key/, "");
     };
-    window.BaycatPanelKeys = { shortcutLabel };
+    window.BaycatShortcutKeys = { shortcutLabel };
 
     // Panels API surface; every action routes through the public API -
     // openPanelId / openPanel / closePanel / listStockPanels /
@@ -171,6 +171,31 @@
         P.openPanel(quickPanelId());
     };
 
+    // ---------------- workspace actions (absorbed from workspace-keys.js) ----------------
+
+    const cycle = dir => {
+        const BW = window.BaycatWorkspaces;
+        if (!BW) return;
+        const list = BW.listWorkspaces();
+        if (list.length < 2) return;
+        const idx = list.findIndex(w => w.id === BW.currentWorkspace);
+        const next = list[(idx + dir + list.length) % list.length];
+        BW.switchWorkspace(next.id);
+    };
+
+    // 1 = first registry entry (Default unless reordered). Nine keys is
+    // the keyboard's ceiling, not the registry's. Matching uses ev.code
+    // (physical key), not ev.key: with modifiers held, ev.key is the
+    // layout's mapped character (e.g. Alt+Shift+1 -> "¡" on Mac layouts),
+    // so it never matches a digit.
+    const jump = n => {
+        const BW = window.BaycatWorkspaces;
+        if (!BW) return;
+        const list = BW.listWorkspaces();
+        if (n >= list.length) return;
+        BW.switchWorkspace(list[n].id);
+    };
+
     // Single window-level capture listener: no per-family stacking, and
     // capture phase wins races with page-level keydown handlers.
     window.addEventListener("keydown", ev => {
@@ -179,6 +204,14 @@
         for (const m of cachedChord) need[KEY_OF[m]] = true;
         if (ev.altKey !== need.altKey || ev.shiftKey !== need.shiftKey ||
             ev.ctrlKey !== need.ctrlKey || ev.metaKey !== need.metaKey) return;
+
+        if (ev.key === "ArrowRight") { cycle(+1); ev.preventDefault(); return; }
+        if (ev.key === "ArrowLeft") { cycle(-1); ev.preventDefault(); return; }
+
+        const n = /^Digit([1-9])$/.exec(ev.code)?.[1] ??
+                  /^Numpad([1-9])$/.exec(ev.code)?.[1];
+        if (n) { jump(Number(n) - 1); ev.preventDefault(); return; }
+
         if (!apiLive()) return;
 
         switch (ev.code) {

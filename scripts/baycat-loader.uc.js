@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.17
+// @version        0.2.18
 // ==/UserScript==
 
 (() => {
@@ -25,7 +25,7 @@
     const LOAD_ORDER = [
         "workspace-manager.js",     // 1. defines window.BaycatWorkspaces
         "workspace-pins.js",        // 2. depends on workspace-manager
-        "workspace-keys.js",        // 3. depends on workspace-manager
+                                    // 3. retired into keyboard-shortcuts.js
         "i18n.js",                  // 4. defines window.BaycatI18n (async fetch)
         "icon-pack.js",             // 5. defines icons
         "workspace-ui.js",          // 6. depends on the workspace-manager + i18n

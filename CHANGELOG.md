@@ -87,6 +87,23 @@ not measured runtime cost — nothing here was profiled.
 
 ## keyboard-shortcuts.js (Baycat Keyboard Shortcuts)
 
+### v0.2.0 — Workspace keys absorbed from workspace-keys.js; one shortcutLabel
+
+- workspace-keys.js retired: arrow cycle and Digit1-9/Numpad1-9 jump
+  move here verbatim (ev.code matching, physical key, layout-safe).
+  All bindings now share one window keydown listener and one gate,
+  baycat.keys.enabled — baycat.workspaces.enabled is no longer
+  consulted by the keys module.
+- One label function: window.BaycatShortcutKeys.shortcutLabel(x) takes
+  a key code ("KeyB" -> "⌥⇧ B") or a 1-based workspace position
+  (1 -> "⌥⇧ 1"), and returns "" when keys are disabled. Replaces both
+  BaycatPanelKeys and BaycatWorkspaceKeys.
+- side-panel-manager 0.14.1: the two label call sites read the new
+  global; workspace-keys.js deleted, loader 0.2.18 drops slot 3.
+- CHORD_PREF stays baycat.workspaces.shortcutModifiers (name kept).
+- OWNER-VERIFIED: panel keys, workspace cycle/jump and tooltips work
+  live.
+
 ### v0.1.3 — Quick Notes shortcut (KeyN)
 
 - quickNotesOpen: "KeyN" on the shared workspace chord (Alt/Option+Shift
@@ -156,6 +173,12 @@ not measured runtime cost — nothing here was profiled.
 ---
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
+
+### v0.2.18 — Slot 3 retired: workspace-keys.js folded into keyboard-shortcuts.js
+
+- LOAD_ORDER entry "workspace-keys.js" removed (slot 3 left as a
+  comment recording the retirement); the bindings live in
+  keyboard-shortcuts.js 0.2.0.
 
 ### v0.2.17 — Slot 16: quick-notes.js
 
@@ -2532,6 +2555,13 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.14.1 — Label call sites follow the merged shortcut module
+
+- keySuffix() and the workspace-button tooltip read
+  window.BaycatShortcutKeys (keyboard-shortcuts.js 0.2.0) instead of
+  BaycatPanelKeys / BaycatWorkspaceKeys; both label formats now one
+  function. Gated by baycat.keys.enabled via the module.
+
 ### v0.14.0 — One default panel width; per-panel widths for every panel kind; stock-panel store to JSON
 
 - ORIGIN: owner request — the default panel width moves to a pref, and
@@ -4881,7 +4911,7 @@ not a blank slate.
 
 ---
 
-## workspace-keys.js (Baycat Workspace Keys)
+## workspace-keys.js (Baycat Workspace Keys) — RETIRED (folded into keyboard-shortcuts.js 0.2.0)
 
 ### v0.1.6 — Cache the parsed chord
 

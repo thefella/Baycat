@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.14.0
+// @version        0.14.1
 // ==/UserScript==
 
 (() => {
@@ -452,8 +452,8 @@
     // Shortcut suffix for tooltip surfaces, workspace-style. Empty when
     // keyboard-shortcuts.js is absent or keys are disabled.
     const keySuffix = code => {
-        const K = window.BaycatPanelKeys;
-        if (!K || !code) return "";
+            const K = window.BaycatShortcutKeys;
+            if (!K || !code) return "";
         try {
             const label = K.shortcutLabel(code);
             return label ? ` (${label})` : "";
@@ -862,7 +862,7 @@
                 class: "baycat-rail-button",
                 label: ws.name,
                 image: wsIconURL(ws),
-                tooltiptext: ws.name + (idx < 9 && window.BaycatWorkspaceKeys ? ` (${window.BaycatWorkspaceKeys.shortcutLabel(idx + 1)})` : ""),
+                tooltiptext: ws.name + (idx < 9 && window.BaycatShortcutKeys ? ` (${window.BaycatShortcutKeys.shortcutLabel(idx + 1)})` : ""),
                 "data-baycat-ws": ws.id,
                 context: "baycat-ws-context",
             });
