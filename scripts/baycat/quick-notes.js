@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.1.4
 // ==/UserScript==
 
 (() => {
@@ -62,29 +62,92 @@
             .replace(/\*([^*]+)\*/g, "<em>$1</em>")
             .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "<a href=\"$2\">$1</a>");
 
-    // Minimal read-only renderer: headings, unordered list, code spans,
-    // bold/italic, links. Text is never rewritten; preview only reads it.
+    // Read-only line-based renderer: headings h1-h6, ul/ol with
+    // indent-based nesting (2 spaces per level), blockquote, fenced
+    // code, hr, inline code, bold/italic, https links. No images.
     const renderMarkdown = text => {
         if (!text) return "";
         const out = [];
-        let inList = false;
+        const stack = []; // { type, indent } per open list level
+        let inCode = false;
+        let inQuote = false;
+
+        const closeTo = depth => {
+            while (stack.length > depth) {
+                out.push(`</${stack.pop().type}>`);
+            }
+        };
+        const closeQuote = () => {
+            if (inQuote) { out.push("</blockquote>"); inQuote = false; }
+        };
+        const indentOf = s => {
+            let n = 0;
+            for (const ch of s) {
+                if (ch === " ") n += 1;
+                else if (ch === "\t") n += 2;
+                else break;
+            }
+            return Math.floor(n / 2);
+        };
+
         for (const line of text.split("\n")) {
-            const h = /^(#{1,3})\s+(.*)$/.exec(line);
+            if (/^\s*```/.test(line)) {
+                if (inCode) { out.push("</code></pre>"); inCode = false; }
+                else {
+                    closeTo(0); closeQuote();
+                    out.push("<pre><code>"); inCode = true;
+                }
+                continue;
+            }
+            if (inCode) {
+                out.push(escapeHtml(line) + "\n");
+                continue;
+            }
+
+            const hr = /^\s*(---+|\*\*\*+|___+)\s*$/.exec(line);
+            if (hr) { closeTo(0); closeQuote(); out.push("<hr>"); continue; }
+
+            const h = /^\s*(#{1,6})\s+(.*)$/.exec(line);
             if (h) {
-                if (inList) { out.push("</ul>"); inList = false; }
+                closeTo(0); closeQuote();
                 out.push(`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`);
                 continue;
             }
-            const li = /^[-*]\s+(.*)$/.exec(line);
-            if (li) {
-                if (!inList) { out.push("<ul>"); inList = true; }
-                out.push(`<li>${inlineMd(li[1])}</li>`);
+
+            const q = /^\s*>\s?(.*)$/.exec(line);
+            if (q) {
+                closeTo(0);
+                if (!inQuote) { out.push("<blockquote>"); inQuote = true; }
+                out.push(`<div>${inlineMd(q[1]) || "<br>"}</div>`);
                 continue;
             }
-            if (inList) { out.push("</ul>"); inList = false; }
+
+            const li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
+            if (li) {
+                closeQuote();
+                const depth = indentOf(li[1]);
+                const type = /\d/.test(li[2]) ? "ol" : "ul";
+                while (stack.length && stack[stack.length - 1].indent > depth) {
+                    out.push(`</${stack.pop().type}>`);
+                }
+                if (!stack.length || stack[stack.length - 1].indent < depth) {
+                    out.push(`<${type}>`);
+                    stack.push({ type, indent: depth });
+                } else if (stack[stack.length - 1].type !== type) {
+                    out.push(`</${stack.pop().type}>`);
+                    out.push(`<${type}>`);
+                    stack.push({ type, indent: depth });
+                }
+                out.push(`<li>${inlineMd(li[3])}</li>`);
+                continue;
+            }
+
+            closeTo(0); closeQuote();
             out.push(inlineMd(line) ? `<div>${inlineMd(line)}</div>` : "<div><br></div>");
         }
-        if (inList) out.push("</ul>");
+        closeTo(0);
+        closeQuote();
+        if (inCode) out.push("</code></pre>");
         return out.join("");
     };
 
@@ -112,6 +175,20 @@
             if (e.inputType === "deleteContentBackward" ||
                 e.inputType === "deleteContentForward") return;
             if (notes.value.length >= MAX_CHARS) e.preventDefault();
+        });
+
+        // Tab inserts two spaces (indent for the nested-list renderer)
+        // instead of moving focus out of the textarea.
+        notes.addEventListener("keydown", e => {
+            if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
+            e.preventDefault();
+            const s = notes.selectionStart;
+            const t = notes.selectionEnd;
+            if (notes.value.length + 2 > MAX_CHARS) return;
+            notes.value = notes.value.slice(0, s) + "  " + notes.value.slice(t);
+            notes.selectionStart = notes.selectionEnd = s + 2;
+            scheduleSave(notes.value);
+            updateCount();
         });
 
         notes.addEventListener("input", () => {

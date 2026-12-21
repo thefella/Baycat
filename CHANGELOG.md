@@ -4164,6 +4164,26 @@ not a blank slate.
 
 ## quick-notes.js (Baycat Quick Notes)
 
+### v0.1.4 — Markdown preview: nested lists, ordered lists, blockquotes, fenced code, hr, h4-h6; Tab indents
+
+- ORIGIN: owner picked up the handoff's watch-item — the preview
+  renderer was minimal (h1-h3, ul, code spans, bold/italic, links).
+- renderMarkdown rewritten in the same line-loop shape: ordered lists
+  (ul/ol per item, a type change at one depth closes and reopens),
+  indent-based nesting (2 spaces per level, a stack of open list
+  levels), blockquotes (> line, single level), fenced code blocks
+  (``` toggles; content escaped, no inline parsing), hr (--- / *** /
+  ___), headings h1-h6.
+- No images: ![alt](url) still parses as a link with a leading "!" —
+  left as-is by decision (not a this-pass feature).
+- Tab now inserts two spaces at the caret (keydown handler in attach,
+  replacing the textarea's default focus-out); modifier combos still
+  pass through; the 4KB ceiling is respected. Shift+Tab also inserts
+  (no outdent) — kept minimal by decision.
+- panels/quick-notes.html: matching CSS for ol, blockquote, pre/pre
+  code, hr, h4-h6, links.
+- OWNER-VERIFIED: all preview constructs and Tab indent work live.
+
 ### v0.1.3 — Quick Notes panel: textarea editor, markdown preview, export, clear
 
 - Roadmap #5, spec frozen and owner-approved. Own module, slot 16.
