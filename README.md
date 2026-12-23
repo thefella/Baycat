@@ -112,8 +112,10 @@ Baycat/
 │       ├── workspace-ui.js        # User interface of workspaces
 │       ├── panels/
 │       │   ├── fonts/
-│       │   │   ├── OFL.txt        # Red Hat Mono font licence
-│       │   │   └── RedHatMono...  # Quick Notes editor font
+│       │   │   ├── 0xP-OFL.txt    # 0xProto font licence
+│       │   │   ├── 0xProto...     # Quick Notes alternate font
+│       │   │   ├── RedHatMono...  # Quick Notes editor font
+│       │   │   └── RHM-OFL.txt    # Red Hat Mono font licence
 │       │   ├── quick-notes.html   # Quick Notes page
 │       │   └── quick-panel.html   # Quick Panel placeholder
 │       ├── fonts/
@@ -288,6 +290,7 @@ Notes:
 | *baycat.sidePanel.mobileAndroidVersion*                | 16                                 | Firefox Mobile Android Version *[HIDDEN PREF]*                              |
 | *baycat.newContainerTabsStyle*                         | false                              | New style for focused container tab *[HIDDEN PREF]*                         |
 | *baycat.bookmarksSpacing*                              | ""                                 | Spacing for Bookmarks toolbar (xs,s,m,l,xl) *[HIDDEN PREF]*                 |
+| *baycat.QuickNotes.font*                               | ""                                 | Change Quick Notes font (0xProto) [*HIDDEN PREF*]                           |
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)                                                   |
 | *baycat.workspaces.active*                             | ""                                 | The active workspace                                                        |
 | *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                                        |
@@ -314,4 +317,6 @@ Notes:
 - [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) — the loader this repo installs.
 - [Arkenfox](https://github.com/arkenfox) and [Betterfox](https://github.com/yokoffing/Betterfox) — two great Firefox `user.js` hardening scripts.
 - [Tabler Icons](https://tabler.io/icons) — the fantastic icon set used.
+- [Red Hat Mono](https://github.com/RedHatOfficial/RedHatFont)— Quick Notes font
+- [0xProto](https://github.com/0xType/0xProto)— Quick Notes alternative font
 - [Rick Bleakley](https://pocket54.com) — testing and ideas.

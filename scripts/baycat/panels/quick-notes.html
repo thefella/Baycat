@@ -8,12 +8,22 @@
     <style>
         :root {
             --font-stack: 'Baycat Red Hat Mono', 'Cascadia Code', 'Source Code Pro', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
+
+            @media -moz-pref("baycat.quickNotes.font", "0xProto") {
+                --font-stack: '0xProto', 'Cascadia Code', 'Source Code Pro', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
+            }
         }
 
         @font-face {
             font-family: "Baycat Red Hat Mono";
             src: url("fonts/RedHatMono-VariableFont_wght.ttf") format("truetype");
             font-weight: 100 900;
+        }
+
+        @media -moz-pref("baycat.quickNotes.font", "0xProto") {
+            font-family: "0xProto";
+            src: url("fonts/0xProto-Regular.ttf") format("truetype");
+            font-weight: 400;
         }
 
         html, body {
