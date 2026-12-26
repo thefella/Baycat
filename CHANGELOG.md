@@ -765,6 +765,37 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.7.0 — Keyboard Shortcuts card: keys.enabled checkbox + chord select
+
+- New section keyboardShortcuts in SECTIONS, between sidePanel and tabs,
+  card icon chrome://browser/skin/preferences/category-accessibility.svg
+  (the same icon the native keyboard-shortcuts group uses).
+- Two PREFS items: baycat.keys.enabled (bool, def true) and
+  baycat.workspaces.shortcutModifiers (new kind "chord").
+- buildChordSelect: moz-select of common combinations, values are the
+  canonical sorted token keys; labels are joined in code from
+  per-platform modifier words (Opt on macOS, Alt elsewhere; Cmd and the
+  Mac-only singles hidden off macOS). Suggestion order: alt+shift first
+  (the default), then ctrl+alt, ctrl+shift, cmd+shift, alt, ctrl.
+- A stored chord outside the list (hand-edited or platform-hidden) is
+  shown as a temporary first option rather than snapping to a neighbour.
+- The select is gated on the checkbox: disabled while baycat.keys.enabled
+  is off, and the checkbox handler re-enables it live; refreshStamped
+  reasserts both the gate and the chord value on each open.
+- refreshStamped's generic [data-baycat-pref] loop skips kind "chord" —
+  it owns its own value, and the generic value-write would have reset it
+  to the raw pref string.
+- i18n: settingsSectionKeyboardShortcuts, keysEnabledLabel/Desc,
+  shortcutModifiersLabel/Desc, chordModAltMac/AltOther, chordModCtrl,
+  chordModShift, chordModCmd.
+- Diagnosis note: a stored ctrl+alt chord reappearing as Opt+Shift was
+  traced to profile state, not the select's display path: custom_prefs.js
+  was writing the old chord into user.js, which re-imposed it at every
+  boot; the line had to be removed from both files. The deferred value
+  assignment added in the same arc proved unnecessary but is harmless.
+- OWNER-VERIFIED: checkbox enables/disables the select both ways; a
+  selection sticks after restart.
+
 ### v0.6.15 — Stock-panel list reads/writes the JSON store
 
 - stockList()/writeStockList() follow the baycat.sidePanel.stockPanels

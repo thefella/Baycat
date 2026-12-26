@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.6.15
+// @version        0.7.0
 // ==/UserScript==
 
 (() => {
@@ -38,6 +38,8 @@
     const DYNAMIC_PREF = "baycat.sidePanel.quickPanel";
     const FINDBAR_PREF = "baycat.findbar.top";
     const HIDE_ATTENTION_PREF = "baycat.hideTabAttention";
+    const KEYS_PREF = "baycat.keys.enabled";
+    const CHORD_PREF = "baycat.workspaces.shortcutModifiers";
 
     const STOCK_IDS = [
         { id: "bookmarks", labelKey: "stockPanelBookmarks" },
@@ -51,6 +53,7 @@
     const SECTIONS = [
         { id: "workspaces", labelKey: "settingsSectionWorkspaces" },
         { id: "sidePanel", labelKey: "settingsSectionSidePanel" },
+        { id: "keyboardShortcuts", labelKey: "settingsSectionKeyboardShortcuts" },
         { id: "tabs", labelKey: "settingsSectionTabs" },
         { id: "privacy", labelKey: "settingsSectionPrivacy" },
         { id: "appearance", labelKey: "settingsSectionAppearance" },
@@ -98,6 +101,22 @@
             def: true,
             labelKey: "quickNotesTitle",
             descKey: "quickNotesDesc"
+        },
+        {
+            section: "keyboardShortcuts",
+            kind: "bool",
+            pref: KEYS_PREF,
+            def: true,
+            labelKey: "keysEnabledLabel",
+            descKey: "keysEnabledDesc"
+        },
+        {
+            section: "keyboardShortcuts",
+            kind: "chord",
+            pref: CHORD_PREF,
+            def: "alt+shift",
+            labelKey: "shortcutModifiersLabel",
+            descKey: "shortcutModifiersDesc"
         },
         {
             section: "workspaces",
@@ -265,6 +284,7 @@
     // verified), riding chrome:// URLs so they theme like stock icons.
     const CARD_ICONS = {
         sidePanel: "chrome://browser/skin/sidebar-expanded.svg",
+        keyboardShortcuts: "chrome://browser/skin/preferences/category-accessibility.svg",
         tabs: "chrome://browser/skin/tabs.svg",
         privacy: "chrome://browser/skin/preferences/category-privacy-security.svg",
         appearance: "chrome://global/skin/icons/eye.svg",
@@ -356,6 +376,56 @@
         log(STOCK_PREF, "->", next.join(",") || "(none)");
     };
 
+    // ---------------- shortcut chord ----------------
+
+    const IS_MAC = Services.appinfo.OS === "Darwin";
+
+    const CHORD_ALIASES = { opt: "alt", option: "alt", command: "cmd", control: "ctrl" };
+    const CHORD_TOKENS = ["alt", "shift", "ctrl", "cmd"];
+    const CHORD_ORDER = ["ctrl", "alt", "shift", "cmd"];
+
+    const chordNormalise = raw => {
+        const toks = String(raw || "").toLowerCase().split("+")
+            .map(s => CHORD_ALIASES[s.trim()] || s.trim())
+            .filter(m => CHORD_TOKENS.includes(m));
+        return toks.length ? toks : ["alt", "shift"];
+    };
+
+    const chordRead = () => chordNormalise(
+        Services.prefs.getStringPref(CHORD_PREF, "alt+shift"));
+
+    const chordWrite = tokens => {
+        const ordered = CHORD_ORDER.filter(m => tokens.includes(m));
+        Services.prefs.setStringPref(CHORD_PREF, ordered.join("+"));
+        log(CHORD_PREF, "->", ordered.join("+"));
+    };
+
+    // Values are canonical token lists; labels are joined here from the
+    // per-platform modifier words so the pack only carries the words.
+    const CHORD_OPTIONS = [
+        { value: "alt+shift" },
+        { value: "ctrl+alt" },
+        { value: "ctrl+shift" },
+        { value: "cmd+shift", macOnly: true },
+        { value: "alt", macOnly: true },
+        { value: "ctrl", macOnly: true },
+    ];
+
+    const chordKey = value => String(value || "").toLowerCase().split("+")
+        .map(s => CHORD_ALIASES[s.trim()] || s.trim())
+        .filter(m => CHORD_TOKENS.includes(m)).sort().join("+");
+
+    const chordModName = (m, msg) => {
+        if (m === "alt") return msg(IS_MAC ? "chordModAltMac" : "chordModAltOther");
+        if (m === "cmd") return msg("chordModCmd");
+        if (m === "ctrl") return msg("chordModCtrl");
+        return msg("chordModShift");
+    };
+
+    const chordLabel = (value, msg) =>
+        CHORD_ORDER.filter(m => value.split("+").includes(m))
+            .map(m => chordModName(m, msg)).join(" + ");
+
     // ---------------- row builders ----------------
 
     const buildCheckboxRow = (doc, item, msg) => {
@@ -376,7 +446,13 @@
 
         // moz-controls may deliver both change and command; the duplicate
         // write is the same value, so it's harmless.
-        const onToggle = () => setVal(item.pref, cb.checked, item.kind);
+        const onToggle = () => {
+            setVal(item.pref, cb.checked, item.kind);
+            if (item.pref === KEYS_PREF) {
+                const sel = doc.querySelector("[data-baycat-chord]");
+                if (sel) sel.disabled = !cb.checked;
+            }
+        };
         cb.addEventListener("change", onToggle);
         cb.addEventListener("command", onToggle);
 
@@ -425,10 +501,60 @@
         return sel;
     };
 
-    const buildRow = (doc, item, msg) =>
-        (item.kind === "int" || item.kind === "select-string") ?
-        buildSelectRow(doc, item, msg) :
-        buildCheckboxRow(doc, item, msg);
+    const buildChordSelect = (doc, item, msg) => {
+        const sel = doc.createElementNS(HTML_NS, "moz-select");
+        sel.setAttribute("data-baycat-pref", item.pref);
+        sel.setAttribute("data-baycat-chord", "true");
+        sel.setAttribute("label", msg(item.labelKey));
+
+        for (const opt of CHORD_OPTIONS) {
+            if (opt.macOnly && !IS_MAC) continue;
+            const o = doc.createElementNS(HTML_NS, "moz-option");
+            o.setAttribute("label", chordLabel(opt.value, msg));
+            o.value = chordKey(opt.value);
+            sel.appendChild(o);
+        }
+
+        const stored = chordRead();
+        const key = chordKey(stored.join("+"));
+        const listed = CHORD_OPTIONS.some(o => (!o.macOnly || IS_MAC) &&
+            chordKey(o.value) === key);
+        // Stored chord outside the list (hand-edited or platform-hidden):
+        // show it as-is rather than snapping the select to a neighbour.
+        if (!listed) {
+            const o = doc.createElementNS(HTML_NS, "moz-option");
+            o.setAttribute("label", chordLabel(stored.join("+"), msg));
+            o.value = key;
+            sel.insertBefore(o, sel.firstChild);
+        }
+        // Assign after the element has upgraded and read its option nodes;
+        // a pre-upgrade value is not matched by moz-select's willUpdate.
+        sel.updateComplete?.then(() => { sel.value = key; });
+        Promise.resolve().then(() => { sel.value = key; });
+
+        if (item.descKey) {
+            const d = doc.createElementNS(HTML_NS, "div");
+            d.slot = "description";
+            d.className = "description text-deemphasized";
+            d.textContent = msg(item.descKey);
+            sel.appendChild(d);
+        }
+
+        sel.addEventListener("change", () => {
+            const next = chordKey(sel.value);
+            if (!next || next === chordKey(chordRead().join("+"))) return; // no-op write guard
+            chordWrite(next.split("+"));
+        });
+
+        return sel;
+    };
+
+    const buildRow = (doc, item, msg) => {
+        if (item.kind === "chord") return buildChordSelect(doc, item, msg);
+        return (item.kind === "int" || item.kind === "select-string") ?
+            buildSelectRow(doc, item, msg) :
+            buildCheckboxRow(doc, item, msg);
+    };
 
     const buildStockRows = (doc, msg) => {
         const frag = doc.createDocumentFragment();
@@ -1057,6 +1183,7 @@
             const pref = el.getAttribute("data-baycat-pref");
             const item = PREFS.find(p => p.pref === pref);
             if (!item) continue;
+            if (item.kind === "chord") continue; // owns its own value
             if (item.kind === "bool") {
                 el.checked = getVal(item.pref, item.def, item.kind);
             } else {
@@ -1064,6 +1191,15 @@
             }
             el.disabled = pref !== "baycat.sidePanel.enabled" &&
                 pref.startsWith("baycat.sidePanel.") && !spOn;
+        }
+        // Keyboard-shortcuts card: the chord select is live only while the
+        // checkbox is ticked, and its value is reasserted here because a
+        // pre-upgrade assignment is not matched by moz-select's willUpdate.
+        const keysOn = getVal(KEYS_PREF, true, "bool");
+        const chordNow = chordKey(chordRead().join("+"));
+        for (const el of doc.querySelectorAll("[data-baycat-chord]")) {
+            el.disabled = !keysOn;
+            el.value = chordNow;
         }
         const current = stockList();
         for (const el of doc.querySelectorAll("[data-baycat-stock]")) {
