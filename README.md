@@ -21,7 +21,7 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 
 - Hardened Firefox configuration — telemetry is blocked and locked, and you have the option to install a hardened `user.js` file (and merge your own custom preferences).
 - Workspaces, with per-workspace pinned tabs, a custom icon picker and
-  keyboard cycling (`Alt/Option+Shift+←/→`).
+  keyboard shortctus/cycling.
 - A side panel: Firefox's built-in panels (bookmarks, history,
   downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
@@ -78,17 +78,20 @@ The installer handles the plumbing: it fetches and installs both halves of [fx-a
 
 ```
 Baycat/
+├── CHANGELOG.md                   # Changelog 
 ├── install-baycat.sh              # One-shot installer (macOS / Linux / Windows)
 ├── containers/
 │   └── containers.json            # Lists of pre-populated containers
 ├── docs/
-│   └── extensions.md              # List of recommended extensions
+│   ├── extensions.md              # List of recommended extensions
+│   ├── roadmap.md                 # Ideas for future features
+│   └── search-engines.md          # Useful search engine URLs
 ├── prefs/
 │   ├── baycat.cfg                 # Baycat and locked preferences
 │   ├── custom_prefs.js            # Example custom preferences
 │   └── user.js                    # Default user preferences
 ├── img/
-│   └── icons                      # Icons for workspaces
+│   └── icons/                     # Icons for workspaces
 ├── scripts/
 │   ├── baycat-loader.uc.js        # The only auto-loaded script
 │   └── baycat/
@@ -237,10 +240,9 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 - **User.js** — remove the two `BEGIN/END Baycat` blocks from `user.js`(or the whole file if it's only ours), and separately reset the affected prefs in about:config.
 - Containers you created through the Containers card are ordinary Firefox ones — remove them via Firefox's own container management if you don't want them. Workspaces and their pinned tabs live entirely in the prefs above, so they go with the reset.
 
-
 ## Keyboard shortcuts
 
-Keyboard shortcuts default to **⌥⇧** / **Opt/Alt+Shift**), but you can change this in `about:config` and every shortcut will change accordingly. (You can use combinations of *shift, opt/alt, ctrl, cmd*).
+Keyboard shortcuts default to **⌥⇧** (**Opt/Alt + Shift**), but you can change this in `about:preferences#baycat` and every shortcut will change accordingly. (You can use combinations of *shift, opt/alt, ctrl, cmd*).
 
 | Shortcut  | Action                                       |
 | --------- | -------------------------------------------- |
@@ -260,9 +262,7 @@ Notes:
 - Pressing a panel's key while that panel is open, closes it; pressing another panel's key swaps to it.
 - A panel you've hidden from the rail has no active keyboard shortcut.
 - `⌥⇧Q` sends web pages only — it does nothing on `about:` pages and sidebars, matching the send-to-panel button's behaviour.
-- You can turn the keyboard shortcuts off using: `baycat.keys.enabled` (default true).
-- You can change the shortcut modifiers using: `baycat.workspaces.shortcutModifiers`.
-
+- You can turn the keyboard shortcuts completely off in the settings.
 
 ## Preferences
 
@@ -308,8 +308,7 @@ Notes:
 | Installer ran but nothing appeared   | Re-run the install once more; if it persists, capture `bash -x` output.                                                                                                 |
 
 > [!IMPORTANT]
->To see any error messages in the Browser Console, you must change `baycat.debug` to `true` in the `about:config`. Feel free to change it back again once you've diagnosed the problem.
-
+> To see any error messages in the Browser Console, you must change `baycat.debug` to `true` in the `about:config`. Feel free to change it back again once you've diagnosed the problem.
 
 ## Acknowledgements
 
@@ -317,6 +316,6 @@ Notes:
 - [MrOtherGuy/fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) — the loader this repo installs.
 - [Arkenfox](https://github.com/arkenfox) and [Betterfox](https://github.com/yokoffing/Betterfox) — two great Firefox `user.js` hardening scripts.
 - [Tabler Icons](https://tabler.io/icons) — the fantastic icon set used.
-- [Red Hat Mono](https://github.com/RedHatOfficial/RedHatFont)— Quick Notes font
-- [0xProto](https://github.com/0xType/0xProto)— Quick Notes alternative font
+- [Red Hat Mono](https://github.com/RedHatOfficial/RedHatFont) — Quick Notes font ([OFL licence](scripts/baycat/panels/fonts/RHM-OFL.txt))
+- [0xProto](https://github.com/0xType/0xProto) — Quick Notes alternative font ([OFL licence](scripts/baycat/panels/fonts/0xP-OFL.txt))
 - [Rick Bleakley](https://pocket54.com) — testing and ideas.
