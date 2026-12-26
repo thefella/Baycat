@@ -765,6 +765,27 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.7.1 — Default panel width field (number input)
+
+- ORIGIN: owner request — surface baycat.sidePanel.defaultWidth in the
+  pane, tying it to the pref added in side-panel-manager 0.14.0.
+- New kind "number" in PREFS: sidePanel section, placed after the side
+  select and before float. getVal/setVal take "number" alongside "int"
+  (getIntPref/setIntPref). buildNumberRow builds a moz-input-number in a
+  setting-control, same data-baycat-pref treatment as the other rows
+  (so refreshStamped's side-panel gate disables it when the rail is off).
+- Write-side clamp 200-800 on change (matching side-panel-manager's
+  MIN_WIDTH/MAX_WIDTH), transparent rather than deferred to the manager's
+  read-time clamp; the description states the range.
+- Width capped to the select width through the widget's own seam:
+  --input-text-max-width on the element set to var(--select-max-width)
+  (moz-select.css reads --select-max-width, moz-input-text.css reads
+  --input-text-max-width; the input's own token is the one that lands).
+- i18n: sidePanelDefaultWidthLabel ("Default panel width"),
+  sidePanelDefaultWidthDesc.
+- OWNER-VERIFIED: field renders after the side select, clamps 200-800,
+  width reads as the select's.
+
 ### v0.7.0 — Keyboard Shortcuts card: keys.enabled checkbox + chord select
 
 - New section keyboardShortcuts in SECTIONS, between sidePanel and tabs,

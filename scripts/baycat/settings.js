@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.7.0
+// @version        0.7.1
 // ==/UserScript==
 
 (() => {
@@ -78,6 +78,14 @@
                 { value: "start", labelKey: "sidePanelSideStart" },
                 { value: "end", labelKey: "sidePanelSideEnd" },
             ]
+        },
+        {
+            section: "sidePanel",
+            kind: "number",
+            pref: "baycat.sidePanel.defaultWidth",
+            def: 340,
+            labelKey: "sidePanelDefaultWidthLabel",
+            descKey: "sidePanelDefaultWidthDesc"
         },
         {
             section: "sidePanel",
@@ -322,13 +330,13 @@
     // lesson, applied generally.
     const getVal = (name, def, kind) => {
         const b = Services.prefs;
-        if (kind === "int") return b.getIntPref(name, def);
+        if (kind === "int" || kind === "number") return b.getIntPref(name, def);
         if (kind === "select-string") return b.getStringPref(name, def);
         return b.getBoolPref(name, def);
     };
 
     const setVal = (name, val, kind) => {
-        if (kind === "int") Services.prefs.setIntPref(name, val);
+        if (kind === "int" || kind === "number") Services.prefs.setIntPref(name, val);
         else if (kind === "select-string")
             Services.prefs.setStringPref(name, val);
         else Services.prefs.setBoolPref(name, val);
@@ -460,6 +468,38 @@
         return sc;
     };
 
+    const buildNumberRow = (doc, item, msg) => {
+        const NUM_MIN = 200;
+        const NUM_MAX = 800;
+        const sc = doc.createElementNS(HTML_NS, "setting-control");
+
+        const inp = doc.createElementNS(HTML_NS, "moz-input-number");
+        inp.setAttribute("data-baycat-pref", item.pref);
+        inp.setAttribute("label", msg(item.labelKey));
+        inp.style.setProperty("--input-text-max-width", "var(--select-max-width, 20rem)");
+        inp.value = String(getVal(item.pref, item.def, item.kind));
+
+        if (item.descKey) {
+            const d = doc.createElementNS(HTML_NS, "div");
+            d.slot = "description";
+            d.className = "description text-deemphasized";
+            d.textContent = msg(item.descKey);
+            inp.appendChild(d);
+        }
+
+        inp.addEventListener("change", () => {
+            const num = parseInt(inp.value, 10);
+            if (Number.isNaN(num)) return;
+            const clamped = Math.min(NUM_MAX, Math.max(NUM_MIN, num));
+            if (clamped === getVal(item.pref, item.def, item.kind)) return;
+            setVal(item.pref, clamped, item.kind);
+            log(item.pref, "->", clamped);
+        });
+
+        sc.appendChild(inp);
+        return sc;
+    };
+
     const buildSelectRow = (doc, item, msg) => {
         const sel = doc.createElementNS(HTML_NS, "moz-select");
         sel.setAttribute("data-baycat-pref", item.pref);
@@ -551,6 +591,7 @@
 
     const buildRow = (doc, item, msg) => {
         if (item.kind === "chord") return buildChordSelect(doc, item, msg);
+        if (item.kind === "number") return buildNumberRow(doc, item, msg);
         return (item.kind === "int" || item.kind === "select-string") ?
             buildSelectRow(doc, item, msg) :
             buildCheckboxRow(doc, item, msg);

@@ -87,6 +87,8 @@
     "sidePanelSideLabel": "Panel position",
     "sidePanelSideStart": "Left",
     "sidePanelSideEnd": "Right",
+    "sidePanelDefaultWidthLabel": "Default panel width",
+    "sidePanelDefaultWidthDesc": "Width in pixels for panels with no saved width. Between 200 and 800.",
     "tabResourcesLabel": "Show tab resources on hover",
     "tabResourcesDesc": "Memory and CPU usage for each tab's process, shown in the tab hover preview.",
     "historyRetentionLabel": "Browsing history duration",
