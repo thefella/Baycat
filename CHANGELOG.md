@@ -2586,6 +2586,22 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.14.2-cs — Rail hidden in fullscreen (inDOMFullscreen + inFullscreen)
+
+- Owner symptom: a video in fullscreen had the side-panel rail painted
+  on top of it. Not z-index: the rail is a toolbox child of #browser,
+  not a toolbar, so Firefox's own collapse rules for
+  #navigator-toolbox/toolbar:not([fullscreentoolbar]) never reach it
+  and it stayed in layout during both fullscreen modes.
+- FIX (css/baycat/side-panel.css only, no JS): visibility: collapse on
+  #baycat-sidepanel-rail, #baycat-sidepanel-box and
+  #baycat-sidepanel-splitter under :root[inDOMFullscreen] and
+  :root[inFullscreen]. Collapse, not display:none, matching the stock
+  rules in fullscreen-and-pointerlock.css.
+- Entry numbered -cs (side-panel.css is unversioned; the placement
+  follows the v0.13.5-cs convention).
+- OWNER-VERIFIED: rail hidden in fullscreen, returns on exit.
+
 ### v0.14.1 — Label call sites follow the merged shortcut module
 
 - keySuffix() and the workspace-button tooltip read

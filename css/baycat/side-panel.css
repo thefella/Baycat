@@ -360,6 +360,17 @@ panel#baycat-ws-picker toolbarbutton.baycat-picker-icon>.toolbarbutton-icon {
     border-left: solid 1px var(--chrome-content-separator-color, rgba(0, 0, 0, 0.1));
 }
 
+/* Fullscreen: the rail is a toolbox, not a toolbar, so Firefox's own
+visibility:collapse rules for #navigator-toolbox/toolbar never reach it. */
+:root[inDOMFullscreen] #baycat-sidepanel-rail,
+:root[inDOMFullscreen] #baycat-sidepanel-box,
+:root[inDOMFullscreen] #baycat-sidepanel-splitter,
+:root[inFullscreen] #baycat-sidepanel-rail,
+:root[inFullscreen] #baycat-sidepanel-box,
+:root[inFullscreen] #baycat-sidepanel-splitter {
+    visibility: collapse;
+}
+
 #browser {
     position: relative;
 }
