@@ -21,13 +21,14 @@ Baycat adds native-feeling functionality to Firefox. Some of the features includ
 
 - Hardened Firefox configuration — telemetry is blocked and locked, and you have the option to install a hardened `user.js` file (and merge your own custom preferences).
 - Workspaces, with per-workspace pinned tabs, a custom icon picker and
-  keyboard shortctus/cycling.
+  keyboard shortcuts/cycling.
 - A side panel: Firefox's built-in panels (bookmarks, history,
   downloads, synced tabs, open tabs) plus your own (container-aware) web panels, docked
   left or right, with an optional float-over-page mode.
 - The web panels also have optional auto-reloading, from 1-90 mins (even when hidden), and a per-panel request desktop/mobile option.
 - Quick Panel: a web panel that you can send the current page to.
 - Quick Notes: a side panel for quick notes and Markdown preview (and export).
+- Keyboard shortcuts for split view (next/previous/separate/reverse).
 - Backup and restore for workspaces, pinned tabs, and web panels, optionally copied
   between machines via Firefox Sync.
 - Container tabs pre-populated from a curated catalogue of common
@@ -64,6 +65,7 @@ Ideas for features are always welcome! [@thefella](https://bsky.app/profile/thef
 - [Verifying It Worked](#verifying-it-worked)
 - [Updating & Reinstalling](#updating--reinstalling)
 - [Uninstalling](#uninstalling)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
 - [Preferences](#preferences)
 - [Troubleshooting](#troubleshooting)
 - [Acknowledgements](#acknowledgements)
@@ -78,7 +80,7 @@ The installer handles the plumbing: it fetches and installs both halves of [fx-a
 
 ```
 Baycat/
-├── CHANGELOG.md                   # Changelog 
+├── CHANGELOG.md                   # Changelog
 ├── install-baycat.sh              # One-shot installer (macOS / Linux / Windows)
 ├── containers/
 │   └── containers.json            # Lists of pre-populated containers
@@ -244,19 +246,22 @@ To pick up changes from this repo, simply re-run: the suite folders are refreshe
 
 Keyboard shortcuts default to **⌥⇧** (**Opt/Alt + Shift**), but you can change this in `about:preferences#baycat` and every shortcut will change accordingly. (You can use combinations of *shift, opt/alt, ctrl, cmd*).
 
-| Shortcut  | Action                                       |
-| --------- | -------------------------------------------- |
-| ⌥⇧← / ⌥⇧→ | Previous / next workspace                    |
-| ⌥⇧1–9     | Jump to workspace 1–9                        |
-| ⌥⇧O       | **O**pen / toggle the Quick Panel            |
-| ⌥⇧N       | Toggle the Quick **N**otes                   |
-| ⌥⇧Q       | Send the current page to the **Q**uick Panel |
-| ⌥⇧B       | Toggle **B**ookmarks panel                   |
-| ⌥⇧H       | Toggle **H**istory panel                     |
-| ⌥⇧D       | Toggle **D**ownloads panel                   |
-| ⌥⇧S       | Toggle **S**ynced Tabs panel                 |
-| ⌥⇧T       | Toggle Open **T**abs panel                   |
-
+| Shortcut    | Action                                       |
+| ----------- | -------------------------------------------- |
+| ⌥⇧ ← / ⌥⇧ → | Previous / next workspace                    |
+| ⌥⇧ 1–9      | Jump to workspace 1–9                        |
+| ⌥⇧ O        | **O**pen / toggle the Quick Panel            |
+| ⌥⇧ N        | Toggle the Quick **N**otes                   |
+| ⌥⇧ Q        | Send the current page to the **Q**uick Panel |
+| ⌥⇧ B        | Toggle **B**ookmarks panel                   |
+| ⌥⇧ H        | Toggle **H**istory panel                     |
+| ⌥⇧ D        | Toggle **D**ownloads panel                   |
+| ⌥⇧ S        | Toggle **S**ynced Tabs panel                 |
+| ⌥⇧ T        | Toggle Open **T**abs panel                   |
+| ⌥⇧ ]        | Split-view with next tab                     |
+| ⌥⇧ [        | Split-view with previous tab                 |
+| ⌥⇧ '        | Reverse split-view tabs                      |
+| ⌥⇧ \        | Separate split-view tabs                     |
 Notes:
 
 - Pressing a panel's key while that panel is open, closes it; pressing another panel's key swaps to it.
@@ -266,37 +271,38 @@ Notes:
 
 ## Preferences
 
-| Pref                                                   | Default                            | Function                                                                    |
-| ------------------------------------------------------ | ---------------------------------- | --------------------------------------------------------------------------- |
-| *baycat.debug*                                         | false                              | Show debug info in the browser console                                      |
-| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                                                           |
-| *baycat.keys.enabled*                                  | true                               | Enable keyboard shortcuts for the side panels and workspaces                |
-| *baycat.workspaces.shortcutModifiers*                  | shift+opt                          | Keyboard shortcut modifier keys (shift, opt/alt, ctrl, cmd)                 |
-| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail                                                    |
-| *baycat.sidePanel.side*                                | start                              | Side for panels                                                             |
-| *baycat.sidePanel.stockPanels*                         | `""`                               | Built-in panels: JSON `[{id, visible?, width?}]`; empty = built-in defaults |
-| *baycat.sidePanel.float*                               | false                              | Float side panels over the page                                             |
-| *baycat.sidePanel.defaultWidth*                        | 340                                | Default panel width (px), used when a panel has no recorded width           |
-| *baycat.sidePanel.quickWidths*                         | `{}`                               | Per-panel widths for the Quick panels: JSON `{dynamic?, quick-notes?}`      |
-| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings                                               |
-| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                                                            |
-| *baycat.sidePanel.quickNotes*                          | true                               | Show Quick Notes                                                            |
-| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                                                      |
-| *baycat.history.retention*                             | -1                                 | Length of time to keep history (in days) (also 0 for session, -1 forever)   |
-| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts                                            |
-| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting                                                |
-| *baycat.findbar.top*                                   | false                              | Find bar position                                                           |
-| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots                                           |
-| *baycat.sidePanel.mobileAndroidVersion*                | 16                                 | Firefox Mobile Android Version *[HIDDEN PREF]*                              |
-| *baycat.newContainerTabsStyle*                         | false                              | New style for focused container tab *[HIDDEN PREF]*                         |
-| *baycat.bookmarksSpacing*                              | ""                                 | Spacing for Bookmarks toolbar (xs,s,m,l,xl) *[HIDDEN PREF]*                 |
-| *baycat.QuickNotes.font*                               | ""                                 | Change Quick Notes font (0xProto) [*HIDDEN PREF*]                           |
-| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces (json)                                                   |
-| *baycat.workspaces.active*                             | ""                                 | The active workspace                                                        |
-| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                                        |
-| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                                                      |
-| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                                                        |
-| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                                                      |
+| Pref                                                   | Default                            | Function                                                                      |
+| ------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------- |
+| *baycat.debug*                                         | false                              | Show debug info in the browser console                                        |
+| *baycat.workspaces.enabled*                            | true                               | Enable workspaces                                                             |
+| *baycat.keys.enabled*                                  | true                               | Enable keyboard shortcuts for the side panels, workspaces, and split views    |
+| *baycat.workspaces.shortcutModifiers*                  | shift+opt                          | Keyboard shortcut modifier keys (shift, opt/alt, ctrl, cmd)                   |
+| *baycat.sidePanel.enabled*                             | true                               | Show the side panel rail                                                      |
+| *baycat.sidePanel.side*                                | start                              | Side for panels                                                               |
+| *baycat.sidePanel.stockPanels*                         | ""                                 | Built-in panels: *JSON* `[{id, visible?, width?}]`; empty = built-in defaults |
+| *baycat.sidePanel.float*                               | false                              | Float side panels over the page                                               |
+| *baycat.sidePanel.defaultWidth*                        | 340                                | Default panel width (px), used when a panel has no recorded width             |
+| *baycat.sidePanel.quickWidths*                         | `{}`                               | Per-panel widths for the Quick Panels *(JSON)*                                |
+| *baycat.sidePanel.quickZooms*                          | `{}`                               | Per-panel zoom levels for the Quick Panels *(JSON)*                           |
+| *baycat.sidePanel.panels*                              | `[]`                               | Web panels and their settings                                                 |
+| *baycat.sidePanel.quickPanel*                          | true                               | Show Quick Panel                                                              |
+| *baycat.sidePanel.quickNotes*                          | true                               | Show Quick Notes                                                              |
+| *baycat.tabResources.enabled*                          | true                               | Show RAM & CPU on tabs                                                        |
+| *baycat.history.retention*                             | -1                                 | Length of time to keep history (in days) (also 0 for session, -1 forever)     |
+| *baycat.privacy.blockSigninPrompts*                    | true                               | Block third-party signin prompts                                              |
+| *baycat.privacy.limitFonts*                            | false                              | Restrict font fingerprinting                                                  |
+| *baycat.findbar.top*                                   | false                              | Find bar position                                                             |
+| *baycat.hideTabAttention*                              | false                              | Hide tab attention indicator dots                                             |
+| *baycat.sidePanel.mobileAndroidVersion*                | 16                                 | Firefox Mobile Android Version *[HIDDEN PREF]*                                |
+| *baycat.newContainerTabsStyle*                         | false                              | New style for focused container tab *[HIDDEN PREF]*                           |
+| *baycat.bookmarksSpacing*                              | ""                                 | Spacing for Bookmarks toolbar (xs,s,m,l,xl) *[HIDDEN PREF]*                   |
+| *baycat.QuickNotes.font*                               | ""                                 | Change Quick Notes font (0xProto) [*HIDDEN PREF*]                             |
+| *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces *(JSON)*                                                   |
+| *baycat.workspaces.active*                             | ""                                 | The active workspace                                                          |
+| *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                                          |
+| *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                                                        |
+| *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                                                          |
+| *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                                                        |
 
 ## Troubleshooting
 

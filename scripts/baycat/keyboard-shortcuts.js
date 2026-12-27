@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.0
+// @version        0.4.0
 // ==/UserScript==
 
 (() => {
@@ -37,6 +37,10 @@
         downloads:      "KeyD",
         syncedTabs:     "KeyS",
         openTabs:       "KeyT",
+        splitNext:      "BracketRight",
+        splitPrev:      "BracketLeft",
+        splitSeparate:  "Backslash",
+        splitReverse:   "Quote",
     };
 
     const keysEnabled = () =>
@@ -196,6 +200,47 @@
         BW.switchWorkspace(list[n].id);
     };
 
+    // Split view with the neighbouring splittable tab in the strip. Native
+    // addTabSplitView silently drops pinned tabs, so pinned/hidden/foreign
+    // neighbours are skipped here; no wrap, no-op at the ends.
+    const splitWithNeighbour = dir => {
+        const gB = window.gBrowser;
+        const BW = window.BaycatWorkspaces;
+        const sel = gB?.selectedTab;
+        if (!sel || !gB.tabs) return;
+        const tabs = [...gB.tabs];
+        const start = tabs.indexOf(sel);
+        if (start < 0) return;
+        const eligible = t => {
+            if (t === sel || t.closing || t.hidden || t.pinned) return false;
+            if (BW) {
+                const ws = t.getAttribute(BW.ATTR) || BW.defaultWorkspace;
+                if (ws !== BW.currentWorkspace) return false;
+            }
+            return true;
+        };
+        let neighbour = null;
+        for (let i = start + dir; i >= 0 && i < tabs.length; i += dir) {
+            if (eligible(tabs[i])) { neighbour = tabs[i]; break; }
+        }
+        if (!neighbour) return;
+        try {
+            gB.addTabSplitView([sel, neighbour], { insertBefore: sel });
+        } catch (e) { log("split view failed:", e); }
+    };
+
+    const separateSplit = () => {
+        const sv = window.gBrowser?.selectedTab?.splitview;
+        if (!sv) return;
+        try { sv.unsplitTabs(); } catch (e) { log("separate failed:", e); }
+    };
+
+    const reverseSplit = () => {
+        const sv = window.gBrowser?.selectedTab?.splitview;
+        if (!sv) return;
+        try { sv.reverseTabs(); } catch (e) { log("reverse failed:", e); }
+    };
+
     // Single window-level capture listener: no per-family stacking, and
     // capture phase wins races with page-level keydown handlers.
     window.addEventListener("keydown", ev => {
@@ -207,6 +252,10 @@
 
         if (ev.key === "ArrowRight") { cycle(+1); ev.preventDefault(); return; }
         if (ev.key === "ArrowLeft") { cycle(-1); ev.preventDefault(); return; }
+        if (ev.code === KEYS.splitNext) { splitWithNeighbour(+1); ev.preventDefault(); return; }
+        if (ev.code === KEYS.splitPrev) { splitWithNeighbour(-1); ev.preventDefault(); return; }
+        if (ev.code === KEYS.splitSeparate) { separateSplit(); ev.preventDefault(); return; }
+        if (ev.code === KEYS.splitReverse) { reverseSplit(); ev.preventDefault(); return; }
 
         const n = /^Digit([1-9])$/.exec(ev.code)?.[1] ??
                   /^Numpad([1-9])$/.exec(ev.code)?.[1];

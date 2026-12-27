@@ -87,6 +87,31 @@ not measured runtime cost — nothing here was profiled.
 
 ## keyboard-shortcuts.js (Baycat Keyboard Shortcuts)
 
+### v0.4.0 — Split-view shortcuts (neighbour split, separate, reverse)
+
+- ORIGIN: owner request (roadmap item) — keyboard shortcuts to split the
+  current tab with the next or previous tab, and to fold the next tab
+  into the current split view. Owner ruled: ONLY the neighbour variant
+  (native addTabSplitView with a new about:opentabs tab is not useful),
+  reusing the existing chord; native does not bind the split commands
+  (key_* elements have no modifiers).
+- Keys (on the shared chord, Alt/Option+Shift default): splitNext
+  BracketRight, splitPrev BracketLeft, splitSeparate Backslash,
+  splitReverse Quote.
+- splitWithNeighbour(dir): walks gBrowser.tabs from the selected tab in
+  dir; skips neighbour tabs that are closing, hidden, pinned, or belong
+  to another workspace (BaycatWorkspaces.ATTR vs currentWorkspace);
+  no wrap, no-op at the ends. Calls gBrowser.addTabSplitView([sel, n],
+  { insertBefore: sel }) with NO trigger argument — the telemetry
+  record is skipped (owner preference).
+- separateSplit / reverseSplit: guard selectedTab.splitview; no-op when
+  the selected tab is not in a split view; unsplitTabs() / reverseTabs()
+  with no telemetry trigger.
+- Dispatch sits in the pre-apiLive() group with the workspace keys (no
+  dependency on the side panel API).
+- OWNER-VERIFIED: neighbour split both directions, separate and reverse
+  work live.
+
 ### v0.2.0 — Workspace keys absorbed from workspace-keys.js; one shortcutLabel
 
 - workspace-keys.js retired: arrow cycle and Digit1-9/Numpad1-9 jump
