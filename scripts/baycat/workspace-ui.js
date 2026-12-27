@@ -12,7 +12,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.4.2
+// @version        0.4.3
 // ==/UserScript==
 
 (() => {
@@ -105,6 +105,24 @@
         if (id) BW.switchWorkspace(id);
         else alert(msg("newWorkspace"),
             msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
+    };
+
+    const newWorkspaceFromTabFlow = contextTab => {
+        if (BW.listWorkspaces().length >= BW.maxWorkspaces) {
+            alert(msg("newWorkspace"),
+                msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
+            return;
+        }
+        const name = promptUniqueName("newWorkspace");
+        if (!name) return;
+        const id = BW.createWorkspace(name);
+        if (!id) {
+            alert(msg("newWorkspace"),
+                msg("workspaceLimitReached", { limit: BW.maxWorkspaces }));
+            return;
+        }
+        BW.moveTabToWorkspace(contextTab, id);
+        BW.switchWorkspace(id);
     };
 
     const renameCurrentFlow = () => {
@@ -509,9 +527,17 @@
             }
         });
 
+        const newFromTab = el("menuitem", { label: msg("newWorkspaceFromTab") });
+        newFromTab.setAttribute("data-baycat-section", "true");
+        newFromTab.addEventListener("command", () => {
+            const contextTab = window.TabContextMenu?.contextTab;
+            if (contextTab) newWorkspaceFromTabFlow(contextTab);
+        });
+
         ctx.appendChild(el("menuseparator", { "data-baycat-section": "true" }));
         moveMenu.setAttribute("data-baycat-section", "true");
         ctx.appendChild(moveMenu);
+        ctx.appendChild(newFromTab);
     };
 
     // ---------------- boot -------------------------------------------------------

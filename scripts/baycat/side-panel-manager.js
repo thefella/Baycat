@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.14.1
+// @version        0.14.2
 // ==/UserScript==
 
 (() => {
@@ -1783,6 +1783,7 @@
     };
 
     const buildPanelSection = () => {
+        installTabPanelMenuItem();
         panelSection.replaceChildren();
         const now = Date.now();
 
@@ -2418,6 +2419,39 @@
             shimOriginalDesc = null;
         }
     }, { once: true });
+
+    // ---------------- tab context-menu: create web panel from tab ----------------
+
+    const installTabPanelMenuItem = () => {
+        const ctx = document.getElementById("tabContextMenu");
+        if (!ctx || document.getElementById("baycat-web-panel-from-tab-item")) return;
+
+        const item = el("menuitem", { label: msg("newWebPanelFromTab") });
+        item.id = "baycat-web-panel-from-tab-item";
+        ctx.appendChild(item);
+
+        ctx.addEventListener("popupshowing", () => {
+            const tab = window.TabContextMenu?.contextTab ||
+                window.gBrowser?.selectedTab || null;
+            let spec = "";
+            try { spec = tab?.linkedBrowser?.currentURI?.spec || ""; } catch (e) {}
+            const atLimit = parsePanels().length >= MAX_WEBPANELS;
+            item.disabled = !/^https?:/.test(spec) || atLimit;
+            item.setAttribute("tooltiptext", atLimit
+                ? msg("sidePanelLimitReached", { limit: MAX_WEBPANELS }) : "");
+        });
+
+        item.addEventListener("command", () => {
+            const tab = window.TabContextMenu?.contextTab ||
+                window.gBrowser?.selectedTab || null;
+            let spec = "";
+            try { spec = tab?.linkedBrowser?.currentURI?.spec || ""; } catch (e) {}
+            if (!/^https?:/.test(spec)) return;
+            const id = api.addWebPanel(spec);
+            const panel = parsePanels().find(p => p.id === id);
+            if (panel) showPanel(panel);
+        });
+    };
 
     // ---------------- public API ----------------
 

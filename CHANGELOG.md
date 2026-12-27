@@ -2425,6 +2425,15 @@ not a blank slate.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.4.3 — Create workspace from tab (tab context menu)
+
+- ORIGIN: owner request (roadmap item) — "New Workspace from Tab" in the tab context menu; the tab moves into the new workspace and carries its pinned state.
+- newWorkspaceFromTabFlow: the existing limit pre-check and promptUniqueName re-prompt loop, then createWorkspace; on success moveTabToWorkspace(tab, id) runs BEFORE switchWorkspace(id). The order matters: switchWorkspace's empty-workspace path falls back to openFallbackTab and would add a blank tab before the moved tab landed.
+- Tab-menu item carries data-baycat-section so teardownTabContextMenu (live flip) removes it with the rest of the section; label from i18n key newWorkspaceFromTab.
+- Pinned state needs no transfer: moveTabToWorkspace only flips the baycat-workspace-id attribute; native pin is untouched and foreign pins are CSS-hidden per workspace.
+- i18n: newWorkspaceFromTab ("Create New Workspace from Tab"), shared with the side-panel-manager item.
+- OWNER-VERIFIED: workspace created from the tab now opens without a stray blank tab.
+
 ### REVIEW ADJUDICATION (post-0.4.2) — placement capture: known, accepted
 
 - External audit: removeToolbarWidget captures whatever placement exists at
@@ -2606,6 +2615,14 @@ not a blank slate.
 ---
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
+
+### v0.14.2 — Create web panel from tab (tab context menu)
+
+- ORIGIN: owner request (roadmap item) — "New Web Panel from Tab" in the tab context menu.
+- installTabPanelMenuItem, called from buildPanelSection: menuitem id baycat-web-panel-from-tab-item, guarded by getElementById so rebuilds never duplicate. popupshowing disables the item (not hides) for a non-http(s) tab and at MAX_WEBPANELS, tooltiptext sidePanelLimitReached when at limit; command runs api.addWebPanel(spec) then showPanel(panel) so the new panel opens on creation.
+- Built here, not in quick-panel.js: the side panel feature owns the item; quick-panel's tab item is the Quick Panel slot only. No data-baycat-section marker (side-panel-manager has no tab-menu teardown path).
+- i18n: newWebPanelFromTab ("Create New Web Panel from Tab"), shared with the workspace-ui item.
+- OWNER-VERIFIED: created from a tab; opens on creation; disabled at the limit with the limit reason.
 
 ### v0.14.2-cs — Rail hidden in fullscreen (inDOMFullscreen + inFullscreen)
 
@@ -5047,3 +5064,7 @@ not a blank slate.
   escaping by design — pack authors control the data.
 - If nothing resolves, t()/format() return the key itself: a missing
   pack is loud in the UI but not fatal. Logs tagged [Baycat][I18n].
+
+## lessons: delivery form (2026-12-27)
+
+Repeated breach: a delivery was sent inside prose instead of complete fenced find/replace blocks, after which the owner had to ask twice more for code blocks. Rule reaffirmed: change text exists only as one fenced block per direction (find, then replace), never in prose, never with both directions in one fence.
