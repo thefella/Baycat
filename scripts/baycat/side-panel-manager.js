@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.14.2
+// @version        0.15.0
 // ==/UserScript==
 
 (() => {
@@ -66,10 +66,13 @@
     const RELOAD_TICK_MS = 500; // countdown paint cadence
     const RELOAD_MIN_INTERVAL = 30000;  // 30-second clamp
     const RELOAD_LADDER = [1, 2, 5, 10, 30, 60, 90]; // minutes; 0 = Disable
-    // Mobile-UA spoof's Android version: POLICY, not derivable (no API
-    // for "what Android do real Fenix users run"). Dated const, reviewed
-    // each Android major cycle; user pref overrides for sites that
-    // misbehave: baycat.sidePanel.mobileAndroidVersion (string digits).
+    const ZOOM_PREF = "baycat.sidePanel.quickZooms";
+    // Firefox's own ladder (toolkit.zoomManager.zoomValues) and bounds.
+    const ZOOM_VALUES = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.2, 1.33, 1.5,
+        1.7, 2, 2.4, 3, 4, 5];
+    const ZOOM_MIN = 0.3;
+    const ZOOM_MAX = 5;
+    const clampZoom = z => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
     const SPOOF_ANDROID_VERSION = "16";
     const ANDROID_VERSION_PREF = "baycat.sidePanel.mobileAndroidVersion";// minutes; 0 = Disable
 
@@ -410,6 +413,7 @@
         if (typeof p.name === "string") entry.name = p.name;
         if (typeof p.title === "string") entry.title = p.title;
         if (Number.isFinite(p.width)) entry.width = p.width;
+        if (Number.isFinite(p.zoom) && p.zoom > 0) entry.zoom = clampZoom(p.zoom);
         if (typeof p.favicon === "string" && /^(https?|data):/.test(p.favicon)) {
             entry.favicon = p.favicon;
         }
@@ -1124,6 +1128,65 @@
         panelBox.style.width = widthFor(panel) + "px";
     };
 
+    const quickZooms = () => {
+        try {
+            const o = JSON.parse(
+                Services.prefs.getStringPref(ZOOM_PREF, "{}"));
+            return o && typeof o === "object" ? o : {};
+        } catch (e) { return {}; }
+    };
+    const setQuickZoom = (id, z) => {
+        const o = quickZooms();
+        if (z === null) delete o[id];
+        else o[id] = clampZoom(z);
+        Services.prefs.setStringPref(ZOOM_PREF, JSON.stringify(o));
+    };
+    const recordedZoomFor = panel => {
+        if (panel.id === DYNAMIC_ID || panel.id === QUICK_NOTES_ID) {
+            const z = quickZooms()[panel.id];
+            return Number.isFinite(z) ? clampZoom(z) : null;
+        }
+        if (stockById(panel.id)) return null;
+        return Number.isFinite(panel.zoom) ? clampZoom(panel.zoom) : null;
+    };
+    const recordZoom = (id, z) => {
+        if (id === DYNAMIC_ID || id === QUICK_NOTES_ID) setQuickZoom(id, z);
+        else if (stockById(id)) return;
+        else {
+            const panels = parsePanels();
+            const p = panels.find(x => x.id === id);
+            if (p) {
+                if (z === null) delete p.zoom;
+                else p.zoom = clampZoom(z);
+                writePanels(panels);
+            }
+        }
+    };
+    const clearZoom = id => recordZoom(id, null);
+    // fullZoom lives on the browsing context; a browser without one yet is
+    // re-applied on first load (same shape as applyUA).
+    const applyZoom = (panel, b) => {
+        const z = recordedZoomFor(panel);
+        if (z === null) return;
+        try {
+            if (b?.browsingContext) b.fullZoom = z;
+        } catch (e) {}
+    };
+    const stepZoom = (id, dir) => {
+        const panel = allPanels().find(p => p.id === id);
+        if (!panel) return;
+        const cur = recordedZoomFor(panel) ?? 1;
+        let i = ZOOM_VALUES.findIndex(v => v >= cur);
+        if (i < 0) i = ZOOM_VALUES.length - 1;
+        const next = ZOOM_VALUES[Math.min(ZOOM_VALUES.length - 1,
+            Math.max(0, i + dir))];
+        recordZoom(id, next);
+        const b = browsers.get(id);
+        if (b && activeId() === id) {
+            try { if (b.browsingContext) b.fullZoom = next; } catch (e) {}
+        }
+    };
+
     const loadInto = (b, panel, url) => {
         if (panel.kind === "chrome") {
             b.setAttribute("src", url);
@@ -1657,6 +1720,7 @@
         syncStockExtraButtons(panel.id);
 
         applyWidth(panel);
+        applyZoom(panel, b);
         updateTitleFromBrowser(b);
 
         // v0.9.4: load whenever the browser's URL differs from the
@@ -2096,7 +2160,31 @@
 
     const ctxSep2 = el("menuseparator");
     const ctxResetWidth = el("menuitem");
+    const ctxZoom = el("menu");
+    const ctxZoomPopup = el("menupopup");
+    const ctxZoomIn = el("menuitem");
+    const ctxZoomOut = el("menuitem");
+    const ctxZoomReset = el("menuitem");
     const ctxRemove = el("menuitem");
+
+    ctxZoomPopup.appendChild(ctxZoomIn);
+    ctxZoomPopup.appendChild(ctxZoomOut);
+    ctxZoomPopup.appendChild(ctxZoomReset);
+    ctxZoom.appendChild(ctxZoomPopup);
+    ctxZoomIn.addEventListener("command", () => {
+        if (ctxTargetId) stepZoom(ctxTargetId, 1);
+    });
+    ctxZoomOut.addEventListener("command", () => {
+        if (ctxTargetId) stepZoom(ctxTargetId, -1);
+    });
+    ctxZoomReset.addEventListener("command", () => {
+        if (!ctxTargetId) return;
+        clearZoom(ctxTargetId);
+        const b = browsers.get(ctxTargetId);
+        if (b && activeId() === ctxTargetId) {
+            try { if (b.browsingContext) b.fullZoom = 1; } catch (e) {}
+        }
+    });
     panelMenu.appendChild(ctxMoveUp);
     panelMenu.appendChild(ctxMoveDown);
     panelMenu.appendChild(ctxSep1);
@@ -2105,6 +2193,7 @@
     panelMenu.appendChild(ctxUpdateURL);
     panelMenu.appendChild(ctxReload);
     panelMenu.appendChild(ctxSep2);
+    panelMenu.appendChild(ctxZoom);
     panelMenu.appendChild(ctxResetWidth);
     panelMenu.appendChild(ctxRemove);
     rail.appendChild(panelMenu);
@@ -2176,6 +2265,29 @@
             ctxResetWidth.removeAttribute("disabled");
         } else {
             ctxResetWidth.setAttribute("disabled", "true");
+        }
+
+        // Zoom submenu: same shape as the native View > Zoom menu.
+        ctxZoom.setAttribute("label", msg("sidePanelZoom"));
+        ctxZoomIn.setAttribute("label", msg("sidePanelZoomIn"));
+        ctxZoomOut.setAttribute("label", msg("sidePanelZoomOut"));
+        ctxZoomReset.setAttribute("label", msg("sidePanelZoomReset"));
+        const zoomable = ctxTargetId && ctxTargetId !== DYNAMIC_ID &&
+            !stockById(ctxTargetId);
+        if (zoomable) ctxZoom.removeAttribute("disabled");
+        else ctxZoom.setAttribute("disabled", "true");
+        const targetZoom = target ? recordedZoomFor(target) : null;
+        if (targetZoom !== null) ctxZoomReset.removeAttribute("disabled");
+        else ctxZoomReset.setAttribute("disabled", "true");
+        if (targetZoom !== null && targetZoom >= ZOOM_MAX) {
+            ctxZoomIn.setAttribute("disabled", "true");
+        } else {
+            ctxZoomIn.removeAttribute("disabled");
+        }
+        if (targetZoom !== null && targetZoom <= ZOOM_MIN) {
+            ctxZoomOut.setAttribute("disabled", "true");
+        } else {
+            ctxZoomOut.removeAttribute("disabled");
         }
 
         ctxRemove.setAttribute("label", msg("sidePanelRemoveTitle"));
@@ -2564,6 +2676,22 @@
         openPanel(id) {
             const panel = allPanels().find(p => p.id === id);
             if (panel) showPanel(panel);
+        },
+        zoomIn(id) { stepZoom(id, 1); },
+        zoomOut(id) { stepZoom(id, -1); },
+        resetZoom(id) {
+            const p = allPanels().find(x => x.id === id);
+            if (!p) return false;
+            clearZoom(id);
+            const b = browsers.get(id);
+            if (b && activeId() === id) {
+                try { if (b.browsingContext) b.fullZoom = 1; } catch (e) {}
+            }
+            return true;
+        },
+        getZoom(id) {
+            const panel = allPanels().find(p => p.id === id);
+            return panel ? recordedZoomFor(panel) : null;
         },
         closePanel() { hidePanel(); },
         registerPanelActions(panelId, defs) {

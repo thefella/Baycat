@@ -2635,6 +2635,43 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.15.0 — Per-panel zoom (context-menu submenu + API)
+
+- ORIGIN: owner request (roadmap item) — per-panel zoom so a panel that
+  was zoomed stays at that zoom when reopened, other panels keep their
+  own; a "Reset Zoom" item in the panel context menu clears it.
+- Storage mirrors the width family: baycat.sidePanel.quickZooms JSON map
+  for the dynamic and Quick Notes panels (QUICK_NOTES_ID shares the
+  quick map), a zoom field on web panel entries (validated in normalise),
+  stock panels excluded by design (chrome-kind stock panels inherit the
+  user's global zoom).
+- Mechanism: browser.fullZoom (browsing-context getter/setter) set
+  directly, not Firefox's site-specific FullZoom — the zoom is per
+  panel and sticks across navigations. ZOOM_VALUES mirrors
+  toolkit.zoomManager.zoomValues (const so the ladder can change);
+  bounds 0.3–5.0.
+- UI: Zoom submenu under the rail context menu (Zoom In / Zoom Out /
+  Reset Zoom), same shape as the Auto-Reload submenu; reset is gated
+  on a recorded zoom, in/out disabled at the ladder ends.
+- API: zoomIn/zoomOut/resetZoom/getZoom on BaycatSidePanels, matching
+  the width API (resetZoom returns a boolean and pushes 1.0 to the
+  live browser when the panel is active).
+- FIX DURING ARC (owner symptom: first zoom in/out did nothing, every
+  subsequent one was the previous action; reset did nothing): stepZoom
+  applied the zoom by re-reading the panel SNAPSHOT taken before
+  recordZoom wrote — the conventions' "a snapshot taken before a write
+  is stale after it" lesson in a fresh place (allPanels() returns fresh
+  objects, still stale once the store moved on). Fixed by pushing the
+  computed value directly to browser.fullZoom; reset pushes 1.0
+  directly the same way.
+- DELIVERY FAULT: the ctxZoom* wiring block was anchored before the
+  const declarations it references (temporal dead zone; module throw).
+  Repaired by moving the wiring after the declarations.
+- i18n: sidePanelZoom, sidePanelZoomIn, sidePanelZoomOut,
+  sidePanelZoomReset.
+- OWNER-VERIFIED: zoom in/out step correctly, reset returns to 100%,
+  zoom persists per panel.
+
 ### v0.14.2 — Create web panel from tab (tab context menu)
 
 - ORIGIN: owner request (roadmap item) — "New Web Panel from Tab" in the tab context menu.
