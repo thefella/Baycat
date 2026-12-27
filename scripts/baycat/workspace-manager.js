@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.4
+// @version        0.2.6
 // ==/UserScript==
 
 (() => {
@@ -212,6 +212,12 @@
     const mostRecentTabOf = ws =>
         gBrowser.tabs
         .filter(t => !t.closing && workspaceOf(t) === ws)
+        .sort((a, b) => lastAccessedOf(b) - lastAccessedOf(a))[0] || null;
+
+    // Most recently selected tab not belonging to the excluded workspace.
+    const mostRecentTabExcept = ws =>
+        gBrowser.tabs
+        .filter(t => !t.closing && workspaceOf(t) !== ws)
         .sort((a, b) => lastAccessedOf(b) - lastAccessedOf(a))[0] || null;
 
     const openFallbackTab = ws => {
@@ -585,6 +591,16 @@
             save();
             keepWS = null;
             keepUntil = 0;
+
+            // Landing tab: the most recently selected surviving tab, or a
+            // fallback when the window has no tab outside the doomed set.
+            const landing = mostRecentTabExcept(id);
+            if (!landing) {
+                openFallbackTab(store.defaultID);
+            } else if (gBrowser.selectedTab &&
+                       workspaceOf(gBrowser.selectedTab) === id) {
+                gBrowser.selectedTab = landing;
+            }
 
             if (doomed.length) {
                 try {

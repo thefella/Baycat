@@ -2073,6 +2073,25 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.2.6 — Delete workspace: land on the most recent surviving tab
+
+- ORIGIN: owner report — deleting the workspace you are on landed on an
+  arbitrary tab; wanted to stay on the last tab you were on outside the
+  deleted workspace.
+- new mostRecentTabExcept(excludedWs): the surviving tabs (not closing,
+  workspace !== excluded) sorted by lastAccessed desc, first or null.
+  Built on the existing lastAccessedOf / mostRecentTabOf pattern.
+- deleteWorkspace: landing is computed BEFORE the bulk close; if a
+  landing exists and the selected tab is in the doomed workspace it is
+  selected; with no surviving tab at all the existing openFallbackTab
+  (default workspace) covers it. Selection is left alone when the
+  selected tab was never in the doomed workspace.
+- Boundary: lastAccessed is selection-driven; tabs only looked at are
+  not recorded, and ordering is arbitrary after a session restore until
+  a tab is clicked. Session-only approximation, no stored history.
+- OWNER-VERIFIED: deleting the current workspace lands on the most
+  recent surviving tab.
+
 ### v0.2.5 — replaceWorkspaces: replace-semantics registry install
 
 - Origin: owner diagnosed the old restore as "it all ended up a mess"
