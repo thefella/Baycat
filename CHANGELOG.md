@@ -2728,6 +2728,17 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.15.1 — Audit pass: fetch guard, listener teardown, unload timers, store parse
+
+- `iconSpecFromPage` now bounds the remote HTML read: AbortController with an 8 s timeout, a 256 KB `content-length` check, and `resp.text()` sliced to the cap — a hostile or unbounded response can no longer stream into the parent process.
+- Progress listeners are tracked in a `progressListeners` map and dropped via `dropProgressListener` before every browser teardown (the three rebuild paths and `pruneBrowsers`).
+- The unload handler now clears the dim poller, the reload engine, and the two pending timers (`navSaveTimer`, `widthTimer`).
+- The shim restore in unload distinguishes an inherited original from an own descriptor: an inherited getter is restored by deleting the own property rather than redefining it on the instance.
+- `visibleStock` parses the stock pref once per call instead of once per id.
+- The `Unresolved i18n key` warning is debug-gated (was unconditional), and the stale "// minutes; 0 = Disable" comment on the Android-version pref is gone.
+- Favicon heal ladders now cancel their pending sleep when superseded (`faviconHealCancel`), and `stopReloadEngine` drains any pending cancel; entries are deleted in a `finally`.
+- OWNER-VERIFIED: no console errors after the pass; a two-window close-and-reopen leaves the surviving window's sidebar context menus intact.
+
 ### v0.15.0 — Per-panel zoom (context-menu submenu + API)
 
 - ORIGIN: owner request (roadmap item) — per-panel zoom so a panel that

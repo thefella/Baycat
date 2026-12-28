@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.15.0
+// @version        0.15.1
 // ==/UserScript==
 
 (() => {
@@ -23,7 +23,7 @@
         const I = window.BaycatI18n;
         if (!I) return key;
         const out = I.format(key, vars);
-        if (out === key) console.warn(TAG, "Unresolved i18n key:", key);
+        if (out === key && window.BaycatDebug?.()) console.warn(TAG, "Unresolved i18n key:", key);
         return out;
     };
     const BW = window.BaycatWorkspaces;
@@ -74,7 +74,7 @@
     const ZOOM_MAX = 5;
     const clampZoom = z => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
     const SPOOF_ANDROID_VERSION = "16";
-    const ANDROID_VERSION_PREF = "baycat.sidePanel.mobileAndroidVersion";// minutes; 0 = Disable
+    const ANDROID_VERSION_PREF = "baycat.sidePanel.mobileAndroidVersion";
 
     const doc = window.document;
 
@@ -194,10 +194,19 @@
         return r ? r.visibleByDefault : false;
     };
     const visibleStock = () => {
-        const ids = stockIsExplicit() ?
-            parseStock().filter(o => stockVisible(o.id)).map(o => o.id) :
-            STOCK_PANELS.filter(s => s.visibleByDefault).map(s => s.id);
-        return STOCK_PANELS.filter(s => ids.includes(s.id) && s.gate());
+        let ids;
+        if (stockIsExplicit()) {
+            const list = parseStock();
+            ids = list.filter(o => {
+                const e = list.find(x => x.id === o.id);
+                return e && typeof e.visible === "boolean" ?
+                    e.visible : (stockById(o.id)?.visibleByDefault ?? false);
+            }).map(o => o.id);
+        } else {
+            ids = STOCK_PANELS.filter(s => s.visibleByDefault).map(s => s.id);
+        }
+        const idSet = new Set(ids);
+        return STOCK_PANELS.filter(s => idSet.has(s.id) && s.gate());
     };
     const stockWidth = id => {
         const o = parseStock().find(x => x.id === id);
@@ -224,6 +233,7 @@
     let shimInstalled = false;
     let shimGetter = null;
     let shimOriginalDesc = null;
+    let shimOriginalOnProto = false;
 
     const installContextMenuShim = () => {
         if (shimInstalled) return true;
@@ -276,9 +286,8 @@
         // so without restoration the singleton keeps routing through a
         // closed window's closures until another window reinstalls.
         shimGetter = SC.currentContextMenu; // our getter, for the unload check
-        shimOriginalDesc = desc?.get ? desc :
-            Object.getOwnPropertyDescriptor(Object.getPrototypeOf(SC),
-                "currentContextMenu");
+        shimOriginalDesc = desc?.get ? desc : null;
+        shimOriginalOnProto = !desc?.get;
         log("SidebarController.currentContextMenu shim installed.");
         return true;
     };
@@ -1070,10 +1079,19 @@
     // ---------------- panel host ----------------
 
     const browsers = new Map();
+    const progressListeners = new Map();
+
+    const dropProgressListener = b => {
+        const pl = progressListeners.get(b);
+        if (!pl) return;
+        try { b.webProgress.removeProgressListener(pl); } catch (e) {}
+        progressListeners.delete(b);
+    };
 
     const pruneBrowsers = keepIds => {
         for (const [id, b] of browsers) {
             if (!keepIds.has(id)) {
+                dropProgressListener(b);
                 try { b.remove(); } catch (e) {}
                 browsers.delete(id);
             }
@@ -1275,9 +1293,25 @@
     // Fetching follows redirects, so response.url is the post-redirect
     // URL (the key Places/the heal actually query).
 
+    const HTML_CAP = 262144; // 256 KB: a head is all the icon link needs
+    const FETCH_TIMEOUT_MS = 8000;
     const iconSpecFromPage = async pageSpec => {
-        const resp = await window.fetch(pageSpec, { credentialless: true });
-        const html = await resp.text();
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+        let resp, html;
+        try {
+            resp = await window.fetch(pageSpec,
+                { credentialless: true, signal: ctrl.signal });
+            if (!resp.ok) return null;
+            const len = parseInt(resp.headers.get("content-length") || "0", 10);
+            if (len > HTML_CAP) return null;
+            html = (await resp.text()).slice(0, HTML_CAP);
+        } catch (e) {
+            log("iconSpec: fetch failed for", pageSpec, e);
+            return null;
+        } finally {
+            clearTimeout(timer);
+        }
         const link = html.match(
             /<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*>/i)?.[0];
         const href = link?.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
@@ -1375,6 +1409,7 @@
     // v0.8.2: rewritten around PU.favicons.getFaviconForPage (promise).
     // v0.12.5: generation-guarded - a newer heal for the same panel (or a
     // disable) supersedes any still-running ladder at its next sleep wake.
+    const faviconHealCancel = new Map();
     const healFavicon = async (panelId, b) => {
         let spec = null;
         try { spec = b.currentURI?.spec; } catch (e) {}
@@ -1382,6 +1417,8 @@
         const uri = b.currentURI;
         const gen = (faviconHealGen.get(panelId) || 0) + 1;
         faviconHealGen.set(panelId, gen);
+        const prev = faviconHealCancel.get(panelId);
+        if (prev) prev();
         const PU = getPlacesUtils();
         if (!PU?.favicons?.getFaviconForPage) {
             log("favicon heal: getFaviconForPage unavailable.");
@@ -1389,27 +1426,38 @@
         }
 
         const superseded = () => faviconHealGen.get(panelId) !== gen;
-        for (let step = 0; step <= FAVICON_RETRY_DELAYS.length; step++) {
-            if (superseded()) {
-                log("favicon heal superseded for", spec, "- aborting ladder.");
-                return;
+        try {
+            for (let step = 0; step <= FAVICON_RETRY_DELAYS.length; step++) {
+                if (superseded()) {
+                    log("favicon heal superseded for", spec, "- aborting ladder.");
+                    return;
+                }
+                let icon = null;
+                try { icon = await PU.favicons.getFaviconForPage(uri); } catch (e) { log("favicon heal query failed:", e); }
+                if (superseded()) return; // died mid-await: don't write a stale icon
+                if (icon?.uri?.spec) {
+                    setPanelIcon(panelId, icon.uri.spec);
+                    log("favicon set for", spec, "->", icon.uri.spec);
+                    return;
+                }
+                if (step < FAVICON_RETRY_DELAYS.length) {
+                    await new Promise(r => {
+                        const timer = setTimeout(r, FAVICON_RETRY_DELAYS[step]);
+                        faviconHealCancel.set(panelId, () => {
+                            clearTimeout(timer);
+                            r();
+                        });
+                    });
+                    faviconHealCancel.delete(panelId);
+                }
             }
-            let icon = null;
-            try { icon = await PU.favicons.getFaviconForPage(uri); } catch (e) { log("favicon heal query failed:", e); }
-            if (superseded()) return; // died mid-await: don't write a stale icon
-            if (icon?.uri?.spec) {
-                setPanelIcon(panelId, icon.uri.spec);
-                log("favicon set for", spec, "->", icon.uri.spec);
-                return;
-            }
-            if (step < FAVICON_RETRY_DELAYS.length) {
-                await new Promise(r => setTimeout(r, FAVICON_RETRY_DELAYS[step]));
-            }
+            if (superseded()) return;
+            log("favicon heal: Places has no icon for", spec,
+                "- trying direct registration.");
+            registerPanelFavicon(panelId, spec);
+        } finally {
+            faviconHealCancel.delete(panelId);
         }
-        if (superseded()) return;
-        log("favicon heal: Places has no icon for", spec,
-            "- trying direct registration.");
-        registerPanelFavicon(panelId, spec);
     };
 
     // ---------------- download progress adornment (v0.13.2) ----------------
@@ -1570,9 +1618,14 @@
         activeBrowser = null;
         pruneBrowsers(new Set());
         // Also cut any winding-down favicon heal ladders: supersede every
-        // panel's generation so each aborts at its next sleep wake.
+        // panel's generation and fire any pending sleep's cancel so the
+        // ladder wakes immediately instead of after its remaining delay.
         for (const id of [...faviconHealGen.keys()]) {
             faviconHealGen.set(id, (faviconHealGen.get(id) || 0) + 1);
+        }
+        for (const [id, cancel] of [...faviconHealCancel]) {
+            try { cancel(); } catch (e) {}
+            faviconHealCancel.delete(id);
         }
     };
 
@@ -1603,6 +1656,7 @@
             if (panel.kind === "web" && placeholderBorn) {
                 // v0.9.6: the placeholder browser must never serve real web
                 // content — destroy it so a clean web browser is born.
+                dropProgressListener(existing);
                 try { existing.remove(); } catch (e) {}
                 browsers.delete(panel.id);
                 if (activeBrowser === existing) activeBrowser = null;
@@ -1610,6 +1664,7 @@
             } else if (panel.placeholder && !placeholderBorn) {
                 // v0.11.2: the mirror rule — a web frame must never serve
                 // the placeholder; destroy it so a chrome frame is born.
+                dropProgressListener(existing);
                 try { existing.remove(); } catch (e) {}
                 browsers.delete(panel.id);
                 if (activeBrowser === existing) activeBrowser = null;
@@ -1617,6 +1672,7 @@
             } else if (haveId === wantId) {
                 return existing;
             } else {
+                dropProgressListener(existing);
                 try { existing.remove(); } catch (e) {}
                 browsers.delete(panel.id);
                 if (activeBrowser === existing) activeBrowser = null;
@@ -1675,6 +1731,7 @@
                 }
             },
         };
+        progressListeners.set(b, progressListener);
 
         let webProgTries = 0;
         const attachWebProgress = () => {
@@ -2514,21 +2571,31 @@
         for (const [name, fn] of prefObservers) {
             try { Services.prefs.removeObserver(name, fn); } catch (e) {}
         }
+        stopDimPoller();
+        stopReloadEngine();
+        if (navSaveTimer) { clearTimeout(navSaveTimer); navSaveTimer = null; }
+        if (widthTimer) { clearTimeout(widthTimer); widthTimer = null; }
         unloadDlProgress();
         // Restore the shimmed getter IF ours is still the live one: a
         // newer window may have installed over ours (its unload will
         // handle restoration), and Firefox's own code may have redefined
         // the property - in that case ours is already superseded and
         // touching it would clobber the newcomer.
-        if (shimInstalled && shimOriginalDesc) {
+        if (shimInstalled) {
             const SC = window.SidebarController;
             const current = SC &&
                 Object.getOwnPropertyDescriptor(SC, "currentContextMenu");
             if (current?.get === shimGetter) {
-                Object.defineProperty(SC, "currentContextMenu", shimOriginalDesc);
+                // Original was inherited: delete our own property so lookup
+                // falls back to the prototype again. Own: restore the descriptor.
+                if (shimOriginalOnProto) delete SC.currentContextMenu;
+                else if (shimOriginalDesc) {
+                    Object.defineProperty(SC, "currentContextMenu", shimOriginalDesc);
+                }
             }
             shimInstalled = false;
             shimOriginalDesc = null;
+            shimOriginalOnProto = false;
         }
     }, { once: true });
 
