@@ -5,14 +5,16 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.19
+// @version        0.2.20
 // ==/UserScript==
 
 (() => {
+    "use strict";
     if (window.__baycatSuiteLoader) return;
     window.__baycatSuiteLoader = true;
 
     const TAG = "[Baycat][Loader]";
+    const WELCOME_TAG = "[Baycat]";
 
     const DEBUG_PREF = "baycat.debug";
     window.BaycatDebug = () => {
@@ -81,6 +83,7 @@
             }
         }
 
+        console.log(WELCOME_TAG, "Welcome to Baycat!");
         console.log(
             TAG,
             `Suite loaded: ${loaded} script(s).` +
