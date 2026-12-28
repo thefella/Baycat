@@ -44,10 +44,11 @@
         log("SearchService import failed; API degraded:", e);
     }
 
-    // Dedupe without getEngineByInstallURL (absent on this build):
-    // OpenSearch engines carry their installURL as a public getter;
-    // fall back to name-match for engines installed before it was
-    // recorded (getter reads null for those).
+    // Dedupe without getEngineByInstallURL (absent on this build).
+    // Name-match is the operative leg: on this release build the
+    // installURL getter reads undefined for every engine (v0.1.1
+    // probe). The installURL comparison stays first so the leg
+    // revives itself if a future build repopulates the getter.
     const add = async id => {
         const entry = CATALOGUE.find(e => e.id === id);
         if (!entry) return { ok: false, reason: "unknown engine" };
