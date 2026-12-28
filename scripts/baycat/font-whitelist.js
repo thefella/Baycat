@@ -10,7 +10,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.1
+// @version        0.1.2
 // ==/UserScript==
 
 (() => {
@@ -34,6 +34,15 @@
         return "linux";
     };
 
+    const enabled = () => {
+        try {
+            return Services.prefs.getBoolPref(TOGGLE_PREF, false);
+        } catch (e) {
+            // Wrong-typed pref: treat as off rather than throwing in the observer.
+            return false;
+        }
+    };
+
     // CSV from fonts.json for this platform; null when unreadable (leave
     // the pref untouched rather than applying an empty/garbage list -
     // an empty whitelist DEACTIVATES the limiter, the wrong failure).
@@ -47,14 +56,13 @@
         } catch (e) {
             log("fonts.json fetch/parse failed; leaving pref untouched:", e);
             return null;
-            }
+        }
     };
 
     // Apply or clear. Idempotent: same-value writes are no-ops for the
     // gfx rebuild machinery, so a same-state boot is cheap.
     const apply = async () => {
-        const on = Services.prefs.getBoolPref(TOGGLE_PREF, false);
-        if (!on) {
+        if (!enabled()) {
             // Off: clear any user value so nothing shadows a default and
             // the effective whitelist is empty = inactive. Off is the
             // absence of state, never a destructive write.
@@ -76,7 +84,7 @@
     // Toggle live: observe our bool; the gfx engine's own observer on
     // WL_PREF does the font-list rebuild + global reflow for us.
     const onToggleChange = () => {
-        log("pref change ->", Services.prefs.getBoolPref(TOGGLE_PREF, false) ? "on" : "off");
+        log("pref change ->", enabled() ? "on" : "off");
         apply();
     };
     Services.prefs.addObserver(TOGGLE_PREF, onToggleChange);
@@ -87,5 +95,5 @@
     }, { once: true });
 
     apply();
-    log("Ready. limitFonts:", Services.prefs.getBoolPref(TOGGLE_PREF, false) ? "on" : "off");
+    log("Ready. limitFonts:", enabled() ? "on" : "off");
 })();

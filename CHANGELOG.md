@@ -556,6 +556,25 @@ not a blank slate.
 
 ## font-whitelist.js (Baycat Font Whitelist)
 
+### v0.1.2 — Review fix: guarded toggle read; indent repair
+
+- Code-review finding, guarded-pref-read class (settings v0.7.3,
+  tab-resources v0.1.5 precedents; history-expiry already had one):
+  TOGGLE_PREF was read raw by getBoolPref in three places (observer,
+  apply, boot log) - a wrong-typed pref would throw inside the pref
+  observer and mid-apply. One enabled() helper, try/catch returning
+  false, covers all three. Semantic ruling recorded: wrong-typed
+  toggle reads as OFF, so apply() actively clears font.system.
+  whitelist - consistent with the suite-wide disabled=inactive
+  convention; the defaultPref guarantees the type unless hand-broken.
+- Cosmetic: loadCsv catch brace re-indented to level (comment-only
+  class, rode along in the whole-file delivery).
+- gfx seams re-verified in-tree before the change (not recalled):
+  empty whitelist = mFontFamilyWhitelistActive false (inactive),
+  FontWhitelistPrefChanged -> UpdateFontList + NotifyUpdatedFonts
+  registered on the pref - the live-rebuild claim stands.
+- OWNER-VERIFIED: toggle on/off live behaviour unchanged.
+
 ### v0.1.1 — Observer teardown (prefs service holds strong references)
 
 - Same class as side-panel-manager v0.12.2: the TOGGLE_PREF observer
