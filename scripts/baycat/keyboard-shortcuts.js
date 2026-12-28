@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.4.0
+// @version        0.4.1
 // ==/UserScript==
 
 (() => {
@@ -177,14 +177,17 @@
 
     // ---------------- workspace actions (absorbed from workspace-keys.js) ----------------
 
+    // Returns true only when a switch actually happened, so the dispatcher
+    // can reserve preventDefault for real actions.
     const cycle = dir => {
         const BW = window.BaycatWorkspaces;
-        if (!BW) return;
+        if (!BW) return false;
         const list = BW.listWorkspaces();
-        if (list.length < 2) return;
+        if (list.length < 2) return false;
         const idx = list.findIndex(w => w.id === BW.currentWorkspace);
         const next = list[(idx + dir + list.length) % list.length];
         BW.switchWorkspace(next.id);
+        return true;
     };
 
     // 1 = first registry entry (Default unless reordered). Nine keys is
@@ -194,10 +197,11 @@
     // so it never matches a digit.
     const jump = n => {
         const BW = window.BaycatWorkspaces;
-        if (!BW) return;
+        if (!BW) return false;
         const list = BW.listWorkspaces();
-        if (n >= list.length) return;
+        if (n >= list.length) return false;
         BW.switchWorkspace(list[n].id);
+        return true;
     };
 
     // Split view with the neighbouring splittable tab in the strip. Native
@@ -207,10 +211,12 @@
         const gB = window.gBrowser;
         const BW = window.BaycatWorkspaces;
         const sel = gB?.selectedTab;
-        if (!sel || !gB.tabs) return;
+        // A pinned selected tab can never join a split (addTabs bails on
+        // the first pinned tab) - proceeding would flash an empty splitview.
+        if (!sel || sel.pinned || !gB.tabs) return false;
         const tabs = [...gB.tabs];
         const start = tabs.indexOf(sel);
-        if (start < 0) return;
+        if (start < 0) return false;
         const eligible = t => {
             if (t === sel || t.closing || t.hidden || t.pinned) return false;
             if (BW) {
@@ -223,10 +229,10 @@
         for (let i = start + dir; i >= 0 && i < tabs.length; i += dir) {
             if (eligible(tabs[i])) { neighbour = tabs[i]; break; }
         }
-        if (!neighbour) return;
+        if (!neighbour) return false;
         try {
-            gB.addTabSplitView([sel, neighbour], { insertBefore: sel });
-        } catch (e) { log("split view failed:", e); }
+            return !!gB.addTabSplitView([sel, neighbour], { insertBefore: sel });
+        } catch (e) { log("split view failed:", e); return false; }
     };
 
     const separateSplit = () => {
@@ -250,16 +256,16 @@
         if (ev.altKey !== need.altKey || ev.shiftKey !== need.shiftKey ||
             ev.ctrlKey !== need.ctrlKey || ev.metaKey !== need.metaKey) return;
 
-        if (ev.key === "ArrowRight") { cycle(+1); ev.preventDefault(); return; }
-        if (ev.key === "ArrowLeft") { cycle(-1); ev.preventDefault(); return; }
-        if (ev.code === KEYS.splitNext) { splitWithNeighbour(+1); ev.preventDefault(); return; }
-        if (ev.code === KEYS.splitPrev) { splitWithNeighbour(-1); ev.preventDefault(); return; }
+        if (ev.key === "ArrowRight") { if (cycle(+1)) ev.preventDefault(); return; }
+        if (ev.key === "ArrowLeft") { if (cycle(-1)) ev.preventDefault(); return; }
+        if (ev.code === KEYS.splitNext) { if (splitWithNeighbour(+1)) ev.preventDefault(); return; }
+        if (ev.code === KEYS.splitPrev) { if (splitWithNeighbour(-1)) ev.preventDefault(); return; }
         if (ev.code === KEYS.splitSeparate) { separateSplit(); ev.preventDefault(); return; }
         if (ev.code === KEYS.splitReverse) { reverseSplit(); ev.preventDefault(); return; }
 
         const n = /^Digit([1-9])$/.exec(ev.code)?.[1] ??
                   /^Numpad([1-9])$/.exec(ev.code)?.[1];
-        if (n) { jump(Number(n) - 1); ev.preventDefault(); return; }
+        if (n) { if (jump(Number(n) - 1)) ev.preventDefault(); return; }
 
         if (!apiLive()) return;
 

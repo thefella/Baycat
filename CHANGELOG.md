@@ -87,6 +87,14 @@ not measured runtime cost — nothing here was profiled.
 
 ## keyboard-shortcuts.js (Baycat Keyboard Shortcuts)
 
+### v0.4.1 — Split hardening: pinned-selected guard, success-gated preventDefault
+
+- FINDING (code review): splitWithNeighbour screened only the neighbour for pinned; a PINNED SELECTED tab sailed through to addTabSplitView, whose addTabs bails on the first pinned tab (tabsplitview.mjs:392) — the empty splitview was inserted into the tab strip, then removed by the bail-out path in addTabSplitView itself (Tabbrowser.sys.mjs:5033). Net: a transient empty splitview flash for every split attempt on a pinned tab, which could never succeed. Guard: splitWithNeighbour returns false immediately when the selected tab is pinned.
+- preventDefault on the chord is now success-gated for cycle/jump/splitWithNeighbour: each returns true only when the action actually happened, and the dispatcher calls ev.preventDefault() only then — one-workspace cycles and out-of-range jumps leak the keypress instead of swallowing it. splitSeparate/splitReverse keep unconditional preventDefault (their internal no-op guards are unchanged; scoped out by owner ruling).
+- Owner ruled LEFT AS-IS: apiLive() still runs for every unbound chord keypress before the switch's default (accepted — the two-group dispatch order, workspace keys independent of the panel API, is deliberate).
+- Style, owner-applied: splitWithNeighbour's early guards return false explicitly, matching the file's other exits. No behaviour change.
+- OWNER-VERIFIED: live — one-workspace cycle leaks, pinned-tab split silent (no flash), unpinned neighbour split works both directions.
+
 ### v0.4.0 — Split-view shortcuts (neighbour split, separate, reverse)
 
 - ORIGIN: owner request (roadmap item) — keyboard shortcuts to split the
