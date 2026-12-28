@@ -2166,6 +2166,14 @@ not a blank slate.
 
 ## workspace-manager.js (Baycat Workspaces)
 
+### v0.2.7 — Review pass: pref-read guards, removeTab restore, observer order
+
+- `enabled()` and the top-level active-pref read are guarded: a non-bool `baycat.workspaces.enabled` or non-string active pref no longer throws (the latter at module top level would have taken the whole manager and its dependents down).
+- `gBrowser.removeTab` wrapper is restored to the native method on unload.
+- Both observers register after `window.BaycatWorkspaces = api` is assigned (the `api` const is referenced by `applyEnable`, so an early flip would have hit the TDZ).
+- A comment at `mostRecentTabExcept` records that it depends on `workspaceOf()` returning the RAW attribute value.
+- ATTEMPTED AND REVERTED: deferring `onStoreSync` a tick (`setTimeout(…, 0)`) to get the SessionStore writes off the notification path. It broke cross-window creation — the other window's store re-parse then ran after the readers that needed it (see v0.2.3: the sync must re-parse synchronously INSIDE the notification). Do not re-propose.
+
 ### v0.2.6 — Delete workspace: land on the most recent surviving tab
 
 - ORIGIN: owner report — deleting the workspace you are on landed on an

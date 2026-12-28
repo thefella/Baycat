@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.6
+// @version        0.2.7
 // ==/UserScript==
 
 (() => {
@@ -30,11 +30,10 @@
 
     const log = (...a) => { if (window.BaycatDebug?.()) console.log(TAG, ...a); };
 
-    const enabled = () =>
-        Services.prefs.getBoolPref(ENABLED_PREF, true);
-
-
-
+    const enabled = () => {
+        try { return Services.prefs.getBoolPref(ENABLED_PREF, true); }
+        catch (e) { return true; }
+    };
 
     // ---------------- registry (pref-backed JSON) -----------------------------
 
@@ -80,7 +79,8 @@
     const newId = () => "ws-" + Date.now().toString(36) + "-" + Math.round(Math.random() * 1e6).toString(36);
 
     // ---------------- current workspace ----------------------------------------
-    let current = Services.prefs.getStringPref(PREF_ACTIVE, "");
+    let current = "";
+    try { current = Services.prefs.getStringPref(PREF_ACTIVE, ""); } catch (e) {}
     if (!byId(current)) current = store.defaultID;
 
     // True until session restore has finished; TabOpen stamping is suppressed
@@ -215,6 +215,9 @@
         .sort((a, b) => lastAccessedOf(b) - lastAccessedOf(a))[0] || null;
 
     // Most recently selected tab not belonging to the excluded workspace.
+    // Depends on workspaceOf() returning the RAW attribute: deleteWorkspace
+    // calls this after removing ws from the store, when a byId()-normalising
+    // workspaceOf would classify doomed tabs as survivors.
     const mostRecentTabExcept = ws =>
         gBrowser.tabs
         .filter(t => !t.closing && workspaceOf(t) !== ws)
@@ -665,13 +668,13 @@
         if (enabled()) applyEnable();
         else applyDisable();
     };
-    Services.prefs.addObserver(ENABLED_PREF, onEnabledFlip);
 
     // The prefs service holds STRONG references: without this removal a
     // closed window's observer closure (and the gBrowser graph it captures)
     // stays pinned until app shutdown. Anonymous fns could never be removed.
     window.addEventListener("unload", () => {
         try { Services.prefs.removeObserver(ENABLED_PREF, onEnabledFlip); } catch (e) {}
+        try { gBrowser.removeTab = nativeRemoveTab; } catch (e) {}
     }, { once: true });
 
     // Cross-window store sync (v0.2.2): the store is pref-backed JSON read
@@ -713,7 +716,7 @@
         }
         if (rehomed || current !== prev) updateVisibility();
     };
-    Services.prefs.addObserver(PREF_STORE, onStoreSync);
+    // both observers registered below, after api is assigned (TDZ guard)
     // DELIBERATE: only PREF_STORE is observed. PREF_ACTIVE is global but
     // tab attribution is per-window - following it live made a switch in
     // window A run updateVisibility in window B, whose tabs belong to
@@ -728,6 +731,8 @@
     }, { once: true });
 
     window.BaycatWorkspaces = api;
+    Services.prefs.addObserver(ENABLED_PREF, onEnabledFlip);
+    Services.prefs.addObserver(PREF_STORE, onStoreSync);
     whenRestored(applyEnabledAtBoot);
     log("Ready. Active workspace:", current,
         enabled() ? "(enabled)" : "(disabled)");
