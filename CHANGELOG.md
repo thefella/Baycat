@@ -805,6 +805,14 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.7.3 — Code review fixes; nav-button icon: paw replaces the wrench
+
+- GLOBAL OBSERVER REMOVED ON UNLOAD: Services.obs.addObserver(chrome-document-global-created) held a strong ref to the browser window's closure past close (unremoved-observer class). Named handler, try/catch removal on window unload, { once: true }.
+- GUARDED PREF READS: getVal called getIntPref/getStringPref/getBoolPref raw — a wrong-typed pref would throw inside a row build or a pref-observer refresh. Now try/catch returning the row default; setVal logs a failed write instead of propagating. Mirrors the workspace-manager v0.2.7 guard.
+- NAV ICON: the pane's rail button showed a dark wrench while selected. Probe chain established: button carries [selected] and computed white text; <img> computed fill white; so the stylesheet layer was healthy — the failure was paint inside the SVG document. Attempts: (1) original data:-URI embed of the control-center wrench — context-fill did not resolve in the nav-button embedding (the per-embedding lesson again); (2) in-tree chrome://browser/skin/controlcenter/wrench.svg — the prefs document cannot load that URL at all (new Image() onload resolved, loaded:false; sibling native icon loads with naturalWidth 20 while ours reported 0); (3) owner fix: bundled Tabler paw, chrome://userChrome/content/baycat/icons/paw.svg — same suite-owned chrome path as the rail glyphs, currentColor Tabler family that provably paints in this build. Stale wrench comment above the constant corrected to describe the paw.
+- LESSON (generalising the 2026-12-14 icon lesson): a chrome:// skin URL is NOT automatically loadable from every chrome document — the prefs document rejected browser/skin/controlcenter/wrench.svg outright. Every icon candidate must be load-probed in its exact embedding before shipping.
+- OWNER-VERIFIED: icon displays and themes correctly when the pane is selected; settings pane working.
+
 ### v0.7.1 — Default panel width field (number input)
 
 - ORIGIN: owner request — surface baycat.sidePanel.defaultWidth in the
