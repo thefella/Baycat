@@ -5143,6 +5143,12 @@ not a blank slate.
 
 ## i18n.js (Baycat I18n)
 
+### v0.1.4 — Bounded load retry; format() coerces the key
+
+- load() had no retry: a transient chrome:// fetch failure at boot left loadPromise resolved with resolved === null for the life of the window, and every ready.then(boot) caller booted against raw keys until reload. Now up to 3 attempt passes over the candidate chain, 500 ms apart, all inside the one loadPromise — ready callers still wait until the retries settle (worst case ~1 s extra boot delay when a pack genuinely fails; attempt 1 succeeds with no delay). Same shape as the containers.js seed fetch. Owner ruling: never failed in practice, but cheap enough to add.
+- format() now does interpolate(String(api.t(key)), vars) — identical for the string keys every caller passes; a non-string reaching format() coerces instead of throwing.
+- OWNER-VERIFIED: boots normally, no i18n problems.
+
 ### sidePanelResetWidth (side-panel-manager 0.14.0)
 
 - sidePanelResetWidth: "Reset Width" added to en.json for the panel
