@@ -7,7 +7,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.3
+// @version        0.2.4
 // ==/UserScript==
 
 (() => {
@@ -81,7 +81,9 @@
         const I = window.BaycatI18n;
         if (!I) return key;
         const out = I.format(key, vars);
-        if (out === key) console.warn(TAG, "Unresolved i18n key:", key);
+        if (out === key && window.BaycatDebug?.()) {
+            console.warn(TAG, "Unresolved i18n key:", key);
+        }
         return out;
     };
 

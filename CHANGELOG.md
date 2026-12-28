@@ -1706,6 +1706,12 @@ not a blank slate.
 
 ## containers.js (Baycat Containers)
 
+### v0.2.4 — Unresolved-key warn debug-gated; legacy host adjudication closed
+
+- msg() warned on every unresolved i18n key unconditionally; now gated on BaycatDebug like the side-panel-manager v0.15.1 treatment. No behaviour change otherwise.
+- HOST ADJUDICATION (the three left open from the host sweep): all three STAY. airport.com — verified live: 301 -> www.apple.com/mac/?cid=oas-us-domains-airport.com, an Apple domain (a HEAD probe had returned 405 and misled the review; the GET redirect is the evidence). workplace.com — verified live: 301 -> www.workplace.com -> meta.com/workplace/, still Meta's; correct in the Meta container regardless of Workplace's June 2026 shutdown. api.proton.me — owner ruling: a Proton domain stays in the Proton container even if it signs a page later. No hosts removed.
+- OWNER-VERIFIED: pasted and working.
+
 ### containers.json — Host coverage sweep (accounts, sign-in, ccTLDs)
 
 - ORIGIN: owner report — typing https://myaccount.google.com opened in no
