@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.8
+// @version        0.1.9
 // ==/UserScript==
 
 (() => {
@@ -24,7 +24,11 @@
         const I = window.BaycatI18n;
         if (!I) return key;
         const out = I.format(key);
-        if (out === key) console.warn(TAG, "Unresolved i18n key:", key);
+        if (out === key) {
+            if (window.BaycatDebug?.()) {
+                console.warn(TAG, "Unresolved i18n key:", key);
+            }
+        }
         return out;
     };
 
@@ -34,11 +38,18 @@
     const ICON_URL = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
     const ICON_URLBAR = "chrome://userChrome/content/baycat/icons/layout-columns-urlbar.svg";
 
+    const boolPref = (name, def) => {
+        try {
+            return Services.prefs.getBoolPref(name, def);
+        } catch (e) {
+            // Wrong-typed pref: treat as off (entry points hidden, not thrown).
+            return false;
+        }
+    };
+
     // Composite gate (v0.1.6): the Quick Panel lives INSIDE the side
     // panel - every entry point vanishes when EITHER pref is off.
-    const enabled = () =>
-        Services.prefs.getBoolPref(PREF, true) &&
-        Services.prefs.getBoolPref(SP_PREF, true);
+    const enabled = () => boolPref(PREF, true) && boolPref(SP_PREF, true);
 
     const isWebURL = spec => /^https?:/.test(spec || "");
 

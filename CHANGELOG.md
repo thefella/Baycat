@@ -4390,6 +4390,21 @@ not a blank slate.
 
 ## quick-panel.js (Baycat Quick Panel Entrypoints)
 
+### v0.1.9 — Review fixes: guarded gate reads, debug-gated warn
+
+- Review findings, both established classes. OWNER-VERIFIED: entry
+  points and toggle behaviour unchanged.
+- GUARDED GATE READS: enabled() read both prefs (quickPanel +
+  sidePanel.enabled) via raw getBoolPref - a wrong-typed pref would
+  throw inside the pref observer, syncWindow, both popupshowing
+  handlers, and boot. One boolPref() helper, try/catch returning
+  false, covers all four call paths. Wrong-typed pref reads as OFF
+  (entry points hidden), per the font-whitelist v0.1.2 ruling.
+- The msg() unresolved-key warn is now debug-gated, matching
+  tab-resources v0.1.5 / containers v0.2.4 / side-panel v0.15.1.
+- No other change: v0.1.7 teardown, v0.1.2 re-entrancy guard, and
+  v0.1.1 placed-DOM guard verified intact on the same read.
+
 ### v0.1.8 — Urlbar page action: fixed-paint twin + dark-field invert
 
 - CONTEXT: suite-wide Tabler icon conversion to context-stroke (see
