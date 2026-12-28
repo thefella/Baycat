@@ -204,7 +204,7 @@ not measured runtime cost — nothing here was profiled.
 - A `MANAGER_DEPENDENTS` set (workspace-pins, workspace-ui, backup) replaces the `i > managerIndex` comparison: a workspace-manager failure now skips only the three hard dependents. Every standalone script after the manager — i18n, icon-pack, tab-resources, history-expiry, containers, third-party-signin, search-engines, font-whitelist, link-no-container and the side-panel family — loads regardless.
 - `window.BaycatDebug` wraps `getBoolPref` in try/catch: a non-bool `baycat.debug` no longer throws at module top level and kills the whole suite.
 - The per-file `Loaded` line is gated behind `baycat.debug` (the README already documented it as conditional); the summary now reports skipped count alongside loaded/failed.
-- LOAD_ORDER comments de-numbered and the retired slot-3 comment line dropped.
+- LOAD_ORDER comments de-numbered and the retired slot-3 comment line dropped. The slot numbering rule (v0.2.10/v0.2.15) is retired with it: the array order is the dependency order, and the numbers had already drifted (18 filenames, comments claiming 19).
 
 ### v0.2.18 — Slot 3 retired: workspace-keys.js folded into keyboard-shortcuts.js
 
@@ -3199,6 +3199,11 @@ not a blank slate.
   newer window's shim supersedes ours (its unload then owns the
   chain), and a Firefox-side redefinition is left untouched. Exactly
   one shim, owned by one live window, unwound at its owner's death.
+- SUPERSEDED IN PART (v0.15.1): when the pre-shim descriptor was
+  inherited from the prototype, unload now deletes the own property
+  instead of redefining the prototype descriptor onto the instance.
+  The same-getter condition above stands; the "restore the original"
+  step is now shape-faithful for the inherited case.
 - DELIVERY NOTE, recorded because the ledger should tell the truth:
   the capture line (shimGetter = SC.currentContextMenu) was missed in
   the paste - the owner assembled the fix from a delivery that had
