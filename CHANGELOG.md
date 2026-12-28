@@ -697,6 +697,17 @@ not a blank slate.
 
 ## search-engines.js (Baycat Search Engines)
 
+### v0.1.3 — Protected SearchService import
+
+- External audit finding (half upheld): an unprotected importESModule at
+  module top level meant a moved module path left BaycatSearchEngines
+  undefined with no degraded mode. Import now try/catch'd; add() returns
+  { ok: false, reason: "search service module unavailable" } when the
+  service never imported; addAll() inherits the failure per entry.
+- Name-based dedupe fallback adjudicated NOT a bug: a user engine named
+  "Brave" pre-empting ours is correct user-ownership behaviour; recorded as
+  a known boundary.
+
 ### v0.1.1 — Name-keyed dedupe; duplicate-tolerant install
 - DIAGNOSED BY PROBE, not guesswork: after Add-all on a partially-
   filled engine list reported "2 engines failed", a Browser Console
@@ -772,18 +783,25 @@ not a blank slate.
 
 ## history-expiry.js (Baycat History Expiry)
 
-### v0.1.3 — Protected SearchService import
+### v0.1.4 — Review fix: pref observer removed on window unload
 
-- External audit finding (half upheld): an unprotected importESModule at
-  module top level meant a moved module path left BaycatSearchEngines
-  undefined with no degraded mode. Import now try/catch'd; add() returns
-  { ok: false, reason: "search service module unavailable" } when the
-  service never imported; addAll() inherits the failure per entry.
-- Name-based dedupe fallback adjudicated NOT a bug: a user engine named
-  "Brave" pre-empting ours is correct user-ownership behaviour; recorded as
-  a known boundary.
+- Code-review finding, observer-lifecycle class (same as settings
+  v0.7.3 and tab-resources v0.1.5): the RETENTION_PREF observer
+  registered in start() was never removed, holding a strong ref to
+  the window closure past close. Removed by a {once:true} unload
+  listener in start(). The timers stay as-is - window-scoped by
+  construction, they die with the window. Pref semantics unchanged:
+  any write still re-anchors the session-only cutoff (carried
+  semantics), and getRetentionDays was already guarded.
+- OWNER-VERIFIED: pasted, boots with no console errors.
+- REPAIR RECORD (same edit): this section's v0.1.2 entry had lost its
+  heading and the search-engines v0.1.3 entry was parked beneath it -
+  the f83fe0b insert (2026-12-15) had matched a bare version heading,
+  the exact 2026-12-14 anchor failure recurring latently. Both
+  restored from git this session; the foreign entry moved home with
+  no text change.
 
- — Header slimmed; history relocated here
+### v0.1.2 — Header slimmed; history relocated here
 - `@description` reduced to a functional summary.
 
 ### v0.1.1 — Fixed NS_ERROR_ILLEGAL_VALUE on addObserver

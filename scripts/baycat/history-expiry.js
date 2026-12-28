@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.3
+// @version        0.1.4
 // ==/UserScript==
 
 (() => {
@@ -94,6 +94,10 @@
             Services.prefs.setIntPref(RETENTION_PREF, DEFAULT_DAYS);
         }
         Services.prefs.addObserver(RETENTION_PREF, onPrefChange);
+        // Strong-ref pref observer: unregistered explicitly on window close.
+        window.addEventListener("unload", () => {
+            Services.prefs.removeObserver(RETENTION_PREF, onPrefChange);
+        }, { once: true });
         // Initial prune deferred past session restore's Places writes.
         timer = setTimeout(() => {
             prune();
