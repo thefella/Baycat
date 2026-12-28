@@ -1691,6 +1691,67 @@ not a blank slate.
 
 ## containers.js (Baycat Containers)
 
+### containers.json — Host coverage sweep (accounts, sign-in, ccTLDs)
+
+- ORIGIN: owner report — typing https://myaccount.google.com opened in no
+  container and prompted (site-container prompt); the catalogue did not
+  list it. Associations are EXACT-HOST ONLY (v0.1.0 finding), so any host
+  not spelled in containers.json has no association and Firefox prompts
+  once per host.
+- SWEEP of all ten containers for the same class of omission. Added:
+  Google — myaccount/accounts/cloud/meet/calendar/photos/play/contacts/
+  myactivity/keep/maps.google.com, ads/analytics/tagmanager/
+  myadcenter.google.com, googlevideo.com, ccTLDs google.co.jp/.de/.fr/
+  .ca/.com.au; Apple — appleid/support/developer/beta.apple.com,
+  music/tv/podcasts/books.apple.com; Microsoft — login.live.com,
+  login.microsoftonline.com, login.microsoft.com, login.microsoftonline.net,
+  account.microsoft.com, myaccount.microsoft.com, account.live.com;
+  Meta — accountscenter.facebook.com, accountscenter.meta.com,
+  auth.meta.com, login/m/web.facebook.com, workplace.com;
+  Proton — auth.proton.me, verify.proton.me, mail.protonmail.com,
+  mail.protonmail.ch, api.proton.me, proton.com, protonmail.me;
+  Amazon — aws.amazon.com, console/signin.aws.amazon.com,
+  amazon-adsystem.com, images-amazon.com, assoc-amazon.com, kindle.com,
+  ccTLDs amazon.de/.fr/.it/.es/.ca/.com.au.
+- File re-read after edits: valid JSON, no intra-container duplicates, no
+  cross-container collisions, no malformed hosts. static.microsoft and
+  googlevideo.com and similar hosts are CDN/infrastructure subdomains and
+  are deliberately included (owner correction).
+- OWNER-VERIFIED: imported successfully.
+
+### FAILED ATTEMPT — includeSubdomains (reverted, never shipped)
+
+- IDEA: stop the per-host prompt for subdomains by writing every site
+  association with includeSubdomains:true, so the domain covers its
+  subdomains (setSiteAssociation has a third boolean arg). Designed off
+  the mozilla-central source (siteCanIncludeSubdomains helper, the flag).
+- LIVE FAILURE: the call completed "ok" the flag never landed. Probe on
+  the owner's build: typeof ContextualIdentityService.siteCanIncludeSubdomains
+  === "undefined"; setSiteAssociation("google.com", 9, true) returns
+  without error but the stored association has no includeSubdomains, and
+  containerForNavigation(myaccount.google.com) still 0. The setter's
+  includeSubdomains branch (!!inc && this.siteCanIncludeSubdomains(host))
+  throws internally where the method is absent and the error is swallowed;
+  the store never receives true.
+- REVERTED: the two setSiteAssociation(..., true) call sites back to
+  (host, id), widenAssociations() removed, version back to 0.2.3. No data
+  damage (flag never written).
+- LESSON: exact-host matching stands as the only lever; the catalogue has
+  to carry the hosts by hand (the host sweep above). Verify a new API
+  against the live object before designing a change around the source.
+- PROCESS FAULT: the probe was written as a multi-line block so the
+  console showed only the last expression's value; the owner was asked to
+  repeat it. Probe as ONE expression returning a single JSON string.
+- THE FLAG EXISTS IN THE FILE SHAPE (owner observation, profile
+  containers.json): associations are stored as a host-keyed map with
+  {"userContextId":N,"includeSubdomains":false}. So the field is present
+  and readable; the API setter simply cannot WRITE it on this build
+  (siteCanIncludeSubdomains undefined -> the setter's branch throws
+  internally and the flag never reaches the store). Hand-editing the
+  profile containers.json to true would rely on the store loader keeping
+  it (Rust source not in the checkout, unverified) and Firefox owns that
+  file. Left alone by owner ruling; catalogue hosts are the lever.
+
 ### v0.2.3 — Async yielding fillAll; per-container progress
 - OWNER BUG REPORT: Add-all on a fresh install (500+ URLs) gave no
   feedback at all. Diagnosis: fillAll() was SYNCHRONOUS (seed.map()),

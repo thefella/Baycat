@@ -58,7 +58,27 @@
                 "www.abebooks.com",
                 "zappos.com",
                 "www.zappos.com",
-                "awsapps.com"
+                "awsapps.com",
+                "aws.amazon.com",
+                "console.aws.amazon.com",
+                "signin.aws.amazon.com",
+                "amazon-adsystem.com",
+                "images-amazon.com",
+                "assoc-amazon.com",
+                "kindle.com",
+                "www.kindle.com",
+                "amazon.de",
+                "www.amazon.de",
+                "amazon.fr",
+                "www.amazon.fr",
+                "amazon.it",
+                "www.amazon.it",
+                "amazon.es",
+                "www.amazon.es",
+                "amazon.ca",
+                "www.amazon.ca",
+                "amazon.com.au",
+                "www.amazon.com.au"
             ]
         },
         {
@@ -90,7 +110,14 @@
                 "fb.me",
                 "fb.com",
                 "threads.net",
-                "facebook.net"
+                "facebook.net",
+                "accountscenter.facebook.com",
+                "accountscenter.meta.com",
+                "auth.meta.com",
+                "login.facebook.com",
+                "m.facebook.com",
+                "web.facebook.com",
+                "workplace.com"
             ]
         },
         {
@@ -194,7 +221,14 @@
                 "www.visualstudio.com",
                 "npmjs.com",
                 "www.npmjs.com",
-                "azureedge.net"
+                "azureedge.net",
+                "login.live.com",
+                "login.microsoftonline.com",
+                "login.microsoft.com",
+                "account.microsoft.com",
+                "myaccount.microsoft.com",
+                "account.live.com",
+                "login.microsoftonline.net"
             ]
         },
         {
@@ -262,7 +296,33 @@
                 "doubleclick.net",
                 "googletagmanager.com",
                 "waze.com",
-                "www.waze.com"
+                "www.waze.com",
+                "myaccount.google.com",
+                "accounts.google.com",
+                "cloud.google.com",
+                "meet.google.com",
+                "calendar.google.com",
+                "photos.google.com",
+                "play.google.com",
+                "contacts.google.com",
+                "myactivity.google.com",
+                "keep.google.com",
+                "maps.google.com",
+                "ads.google.com",
+                "analytics.google.com",
+                "tagmanager.google.com",
+                "myadcenter.google.com",
+                "googlevideo.com",
+                "google.co.jp",
+                "www.google.co.jp",
+                "google.de",
+                "www.google.de",
+                "google.fr",
+                "www.google.fr",
+                "google.ca",
+                "www.google.ca",
+                "google.com.au",
+                "www.google.com.au"
             ]
         },
         {
@@ -309,7 +369,15 @@
                 "next.com",
                 "www.next.com",
                 "beatsbydre.com",
-                "www.beatsbydre.com"
+                "www.beatsbydre.com",
+                "appleid.apple.com",
+                "support.apple.com",
+                "developer.apple.com",
+                "beta.apple.com",
+                "music.apple.com",
+                "tv.apple.com",
+                "podcasts.apple.com",
+                "books.apple.com"
             ]
         },
         {
@@ -660,7 +728,15 @@
                 "www.simplelogin.io",
                 "app.simplelogin.io",
                 "standardnotes.com",
-                "www.standardnotes.com"
+                "www.standardnotes.com",
+                "auth.proton.me",
+                "verify.proton.me",
+                "mail.protonmail.com",
+                "mail.protonmail.ch",
+                "api.proton.me",
+                "proton.com",
+                "www.proton.com",
+                "protonmail.me"
             ]
         }
     ]
