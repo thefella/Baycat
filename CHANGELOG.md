@@ -450,6 +450,28 @@ not a blank slate.
 
 ## link-no-container.js (Baycat Link No-Container Tab)
 
+### v0.1.2 — Dead observer removed (browser-window-ready is never dispatched)
+
+- Code review found the module observes "browser-window-ready" via
+  Services.obs; an exhaustive git grep of the build-matched checkout
+  (browser/, toolkit/, netwerk/, all file types) shows NOTHING
+  dispatches that topic — the closest real topics are
+  browser-delayed-startup-finished and toplevel-window-ready. The
+  observer never fired. Multi-window coverage was never its work:
+  the loader runs each module per chrome window, and every window
+  installs its own popupshowing listener (owner live-verified new-
+  window behaviour both before and after this change — identical).
+- The v0.1.1 teardown fix was therefore real hygiene on an inert
+  registration: correct pattern, dead subject. Registration and
+  unload listener removed; the enumerator stays (covers windows
+  already open when a given window loads). No behaviour change by
+  design; bump records the dead-code removal.
+- DEAD-CODE PROOF RECORDED per doctrine; re-raising "keep it just in
+  case" is pre-rebutted: any future dispatcher would arrive with a
+  loader change anyway.
+- OWNER-VERIFIED: new-window install path and container-tab menu
+  behaviour unchanged after removal.
+
 ### v0.1.1 — Observer teardown (obs service holds strong references)
 
 - Same class as side-panel-manager v0.12.2, but on the OBSERVER
