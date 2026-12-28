@@ -2545,6 +2545,14 @@ not a blank slate.
 
 ## workspace-ui.js (Baycat Workspace UI)
 
+### v0.4.4 — Code review: TDZ crash in teardown, boot latch, view-scoped teardown
+
+- BLOCKER fixed: teardownTabContextMenu closed over TAB_CONTEXT_MENU_ID, declared later in the file (tab-context section). boot() runs from the i18n promise, so the first enable threw a ReferenceError and took the rest of boot() with it — the module guard is set at the top, so nothing re-entered and the UI was dead for the session. Constant hoisted into the constants block with WIDGET_ID/ALLTABS_BUTTON_ID; the duplicate declaration in the tab-context section removed.
+- boot() latched (uiBooted) so the manager's UI_BOOT_HOOK call and the i18n .then cannot both run it; dispose() clears the latch.
+- teardownAllTabsSection scoped to the view's .panel-subview-body (falling back to the view), matching rebuild() and teardownTabContextMenu; was a document-wide [data-baycat-item] sweep.
+- S3 (destroyWidget on an unregistered widget) left as-is: getPlacementOfWidget with the default aOnlyRegistered=true returns null for an unregistered id, and destroyWidget is try/catch-wrapped — no cleanup needed.
+- OWNER-VERIFIED: probe on disk state after paste — __baycatWsUIBoot is a function, all-tabs section has 9 items, tab-context section present. Also verified across a disable/re-enable flip: same probe after the cycle still reports the boot hook, 9 items, menu present.
+
 ### v0.4.3 — Create workspace from tab (tab context menu)
 
 - ORIGIN: owner request (roadmap item) — "New Workspace from Tab" in the tab context menu; the tab moves into the new workspace and carries its pinned state.

@@ -12,7 +12,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.4.3
+// @version        0.4.4
 // ==/UserScript==
 
 (() => {
@@ -45,6 +45,7 @@
 
     const WIDGET_ID = "baycat-workspaces-button";
     const ALLTABS_BUTTON_ID = "alltabs-button"; // native View All Tabs button
+    const TAB_CONTEXT_MENU_ID = "tabContextMenu";
 
     // ---------------- helpers --------------------------------------------------
 
@@ -426,8 +427,12 @@
     // boot() pre-cleans with these teardowns before rebuilding.
 
     const teardownAllTabsSection = () => {
-        for (const node of document.querySelectorAll("[data-baycat-item]")) {
-            node.remove();
+        const view = document.getElementById(ALLTABS_VIEW_ID);
+        if (view) {
+            const host = view.querySelector(":scope > .panel-subview-body") || view;
+            for (const node of host.querySelectorAll("[data-baycat-item]")) {
+                node.remove();
+            }
         }
         if (allTabsRebuild) {
             const view = document.getElementById(ALLTABS_VIEW_ID);
@@ -492,7 +497,6 @@
     };
 
     // 3. Tab context menu: Move to workspace ------------------------------------
-    const TAB_CONTEXT_MENU_ID = "tabContextMenu";
 
     const setupTabContextMenu = () => {
         const ctx = document.getElementById(TAB_CONTEXT_MENU_ID);
@@ -546,8 +550,13 @@
     // constructing any UI so menus never render with raw keys. The toolbar
     // button and tab menu install immediately after i18n resolves; the
     // all-tabs section stamps its template and attaches in the same pass.
+    // Both the manager's hook and the i18n promise can reach boot(); the
+    // latch makes the second caller a no-op until dispose() clears it.
+    let uiBooted = false;
+
     const boot = () => {
-        if (!wsEnabled()) return;
+        if (uiBooted || !wsEnabled()) return;
+        uiBooted = true;
         teardownAllTabsSection();
         teardownTabContextMenu();
         setupToolbarWidget();
@@ -559,6 +568,7 @@
 
     // Hooks for the manager-owned flip (workspace-manager.js)
     const dispose = () => {
+        uiBooted = false;
         teardownAllTabsSection();
         teardownTabContextMenu();
         removeToolbarWidget();
