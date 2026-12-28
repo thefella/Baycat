@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.13
+// @version        0.1.14
 // ==/UserScript==
 
 (() => {
@@ -25,6 +25,13 @@
         window.BaycatWorkspaces ?
         (tab.getAttribute(BaycatWorkspaces.ATTR) || BaycatWorkspaces.defaultWorkspace) :
         (tab.getAttribute("baycat-workspace-id") || "default");
+
+    // Guarded read: a non-bool value for the pref must not throw inside the
+    // MutationObserver callback on every strip change.
+    const wsEnabled = () => {
+        try { return Services.prefs.getBoolPref("baycat.workspaces.enabled", true); }
+        catch (e) { return true; }
+    };
 
     let manualDrag = false;
     let settleUntil = 0;
@@ -109,7 +116,7 @@
         // Off-switch audit hardening: feature disabled (or absent), or zero
         // or one workspace in the registry - nothing to classify or repair.
         if (!window.BaycatWorkspaces ||
-            !Services.prefs.getBoolPref("baycat.workspaces.enabled", true) ||
+            !wsEnabled() ||
             window.BaycatWorkspaces.listWorkspaces().length <= 1) return;
         const ws = window.BaycatWorkspaces?.currentWorkspace || "default";
 
@@ -178,6 +185,16 @@
         document.addEventListener("dragend", endManualDrag, true);
         document.addEventListener("drop", endManualDrag, true);
         document.addEventListener("mouseup", endManualDrag, true);
+
+        // Switch-triggered repair: a workspace switch often produces no DOM
+        // mutation (unchanged toggleAttribute values fire no record), so the
+        // active pref is the reliable trigger. Deferred one tick past the
+        // manager's own sync (observer-order rule).
+        const onWsChange = () => setTimeout(repair, 0);
+        Services.prefs.addObserver("baycat.workspaces.active", onWsChange);
+        window.addEventListener("unload", () => {
+            Services.prefs.removeObserver("baycat.workspaces.active", onWsChange);
+        }, { once: true });
 
         // Crash-mid-drag safety net: an anchor stranded by session restore
         // is swept at boot (its class is the marker).

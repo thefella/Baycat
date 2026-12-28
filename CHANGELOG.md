@@ -4976,6 +4976,13 @@ not a blank slate.
 
 ## workspace-pins.js (Baycat Per-Workspace Pins)
 
+### v0.1.14 — Active-pref observer restored (lost in the 0.1.4 rollback); guarded enabled read
+
+- REGRESSION FOUND (code review): the v0.1.7 baycat.workspaces.active pref observer was silently dropped by the 0.1.11 -> 0.1.4 rollback (commit 82274a6) and not restored by v0.1.13, which was rebuilt from the 0.1.4 body. The changelog still recorded v0.1.7 as shipped and working, so the ledger claimed a trigger the module did not have: a workspace switch with no observable strip mutation (unchanged toggleAttribute values fire no MutationObserver record) left the entered workspace's own foreign-stamped pins hidden until some other strip change. Restored in startObservers(): onWsChange deferred one tick past the manager's sync (observer-order rule); handler is setTimeout(repair, 0) -- repair() takes no argument since v0.1.13 removed the dead duringDrag parameter. Named handler, { once: true } unload removal.
+- Guarded enabled read: repair() called Services.prefs.getBoolPref("baycat.workspaces.enabled", true) raw; a non-bool value would throw inside the MutationObserver callback on every strip change. New wsEnabled() helper with try/catch defaulting true, matching the manager's guarded shape (workspace-manager v0.2.7).
+- INDENT FIX, owner-applied: the pasted repair() guard lost one indent level on its two continuation lines (cosmetic, valid JS, repaired).
+- OWNER-VERIFIED: live -- workspace switch between two pinned workspaces shows own pins immediately, no foreign-pin window.
+
 ### v0.1.13 — Drag anchor tab; the 0.1.5–0.1.11 override stack reverted
 
 - ORIGIN: the 0.1.5–0.1.11 arc (native-hiding + pinnedTabCount overrides + addTab wrapping) was rolled back by owner decision after each fix bred the next defect; 0.1.4 was restored as stable base. Its one known bug: pinned tabs undraggable in a workspace with no unpinned tabs. This version fixes that bug with NO overrides, and 0.1.5–0.1.11 are permanently retired.
@@ -5071,6 +5078,10 @@ not a blank slate.
   ordering rule), named + { once: true } unload removal per the observer
   sweep discipline.
 - OWNER-VERIFIED: switch now shows own pins immediately.
+- AMENDED 2026-12-28: this observer was silently lost in the 0.1.11 ->
+  0.1.4 rollback (commit 82274a6) and not restored by v0.1.13; found by
+  the code review and restored in v0.1.14. The claim above was false on
+  disk from the rollback until v0.1.14.
 
 ### v0.1.6 — Mutation-triggered repair deferred one tick
 
