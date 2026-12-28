@@ -34,7 +34,7 @@
 }
 
 /* Extra Small */
-@media -moz-pref("baycat.bookmarksSpacing", "s") {
+@media -moz-pref("baycat.bookmarksSpacing", "xs") {
     #personal-bookmarks #PlacesToolbar #PlacesToolbarItems .bookmark-item {
         margin-inline: .15em !important;
     }
