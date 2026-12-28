@@ -199,6 +199,13 @@ not measured runtime cost — nothing here was profiled.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.19 — Manager-dependency set; pref-read guard; debug-gated "Loaded"
+
+- A `MANAGER_DEPENDENTS` set (workspace-pins, workspace-ui, backup) replaces the `i > managerIndex` comparison: a workspace-manager failure now skips only the three hard dependents. Every standalone script after the manager — i18n, icon-pack, tab-resources, history-expiry, containers, third-party-signin, search-engines, font-whitelist, link-no-container and the side-panel family — loads regardless.
+- `window.BaycatDebug` wraps `getBoolPref` in try/catch: a non-bool `baycat.debug` no longer throws at module top level and kills the whole suite.
+- The per-file `Loaded` line is gated behind `baycat.debug` (the README already documented it as conditional); the summary now reports skipped count alongside loaded/failed.
+- LOAD_ORDER comments de-numbered and the retired slot-3 comment line dropped.
+
 ### v0.2.18 — Slot 3 retired: workspace-keys.js folded into keyboard-shortcuts.js
 
 - LOAD_ORDER entry "workspace-keys.js" removed (slot 3 left as a
