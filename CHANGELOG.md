@@ -1955,6 +1955,28 @@ not a blank slate.
 
 ## tab-resources.js (Baycat Tab Resources)
 
+### v0.1.5 — Review fixes: observer lifecycle, guarded pref read, debug-gated warn
+
+- Review findings, all in known audit classes, shipped as one version.
+  OWNER-VERIFIED live.
+- (1) Observer lifecycle: the boot-added ENABLED_PREF observer held a
+  strong ref on window closure (same class as settings v0.7.3's
+  chrome-document observer); now removed by a {once:true} unload
+  listener in boot(). Deliberate asymmetry: stop() does NOT remove the
+  observer — an on/off flip re-runs onEnabledChange idempotently
+  (guarded enabled()), so only window close needs the unregistration.
+- (2) enabled() guarded: a wrong-typed pref returns false (disabled)
+  instead of throwing in row builds, the observer, and boot —
+  getters-in-truthiness/state class, settings getVal precedent.
+- (3) The msg() unresolved-key warn is now debug-gated, matching
+  containers v0.2.4 and side-panel v0.15.1.
+- Verified against the build-matched checkout before delivery:
+  TabPreviewUpdated dispatch and panel markup anchor rows
+  (main-popupset.inc.xhtml), getTabPids empty-array-for-lazy-tabs
+  semantics (Tabbrowser.sys.mjs), and the tabs.css
+  -moz-pref gate pairing for .tab-preview-resources. No measurement
+  or formatting logic changed.
+
 ### v0.1.3 — Header slimmed; history relocated here
 - `@description` reduced to a functional summary.
 

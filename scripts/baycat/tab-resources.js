@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.4
+// @version        0.1.5
 // ==/UserScript==
 
 (() => {
@@ -20,7 +20,11 @@
         const I = window.BaycatI18n;
         if (!I) return key;
         const out = I.format(key, vars);
-        if (out === key) console.warn(TAG, "Unresolved i18n key:", key);
+        if (out === key) {
+            if (window.BaycatDebug?.()) {
+                console.warn(TAG, "Unresolved i18n key:", key);
+            }
+        }
         return out;
     };
 
@@ -31,8 +35,14 @@
     const BYTES = 1048576; // per MB
     const GIB = 1073741824;
 
-    const enabled = () =>
-        Services.prefs.getBoolPref(ENABLED_PREF, false);
+    const enabled = () => {
+        try {
+            return Services.prefs.getBoolPref(ENABLED_PREF, false);
+        } catch (e) {
+            // Wrong-typed pref: treat as disabled rather than throwing in row builds.
+            return false;
+        }
+    };
 
     // ---------------- sampler ----------------
 
@@ -256,6 +266,10 @@
     const boot = () => {
         Services.prefs.addObserver(ENABLED_PREF, onEnabledChange);
         if (enabled()) start();
+        // Strong-ref pref observer: unregistered explicitly on window close.
+        window.addEventListener("unload", () => {
+            Services.prefs.removeObserver(ENABLED_PREF, onEnabledChange);
+        }, { once: true });
         log("Ready. Enabled:", enabled());
     };
 
