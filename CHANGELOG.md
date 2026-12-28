@@ -4578,6 +4578,33 @@ not a blank slate.
 
 ## quick-notes.js (Baycat Quick Notes)
 
+### v0.1.6 — Event-driven attach; v0.1.5 guards (combined entry)
+
+- v0.1.5 (shipped, owner-verified with this entry's changes):
+  readNotes/writeNotes guarded (wrong-typed baycat.quickNotes reads
+  as empty notes / logs failed writes instead of breaking attach or
+  saving); msg() unresolved-key warn debug-gated, matching
+  tab-resources v0.1.5 and the other review fixes this session.
+- v0.1.6: the attach poller (300 ms setInterval for the window's
+  life, steady-state pure no-op ticks) replaced by ONE
+  MutationObserver on #baycat-sidepanel-box, watching its
+  hidden/data-active-panel attributes and childList subtree.
+  showPanel announces every open, switch and hide through those
+  attributes, and browser rebuilds mutate the child list - so all
+  attach-triggering transitions arrive as events. Mutations inside
+  the panel's inner document do not report, so page content cannot
+  chatter it. Each event arms a BOUNDED retry pass
+  (150 ms x 16 ~= 2.4 s) calling attach(openPanelElement); retries
+  exhaust harmlessly when the panel switches away mid-build, and the
+  next real event re-arms. Idle cost between transitions: zero.
+  Boot: observer armed (bounded wait for the box if absent), plus
+  one attach pass in case a panel is already open.
+- The dim poller in side-panel-manager stays parked separately: it
+  samples continuously-changing brightness state, a different
+  problem shape; this fix does not transfer.
+- OWNER-VERIFIED: notes typing/preview/export/clear, panel switch
+  re-attach, and rebuild recovery all live.
+
 ### v0.1.4 — Markdown preview: nested lists, ordered lists, blockquotes, fenced code, hr, h4-h6; Tab indents
 
 - ORIGIN: owner picked up the handoff's watch-item — the preview

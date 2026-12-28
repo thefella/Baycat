@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.4
+// @version        0.1.6
 // ==/UserScript==
 
 (() => {
@@ -23,7 +23,11 @@
         const I = window.BaycatI18n;
         if (!I) return key;
         const out = I.format(key, vars);
-        if (out === key) console.warn(TAG, "Unresolved i18n key:", key);
+        if (out === key) {
+            if (window.BaycatDebug?.()) {
+                console.warn(TAG, "Unresolved i18n key:", key);
+            }
+        }
         return out;
     };
 
@@ -31,14 +35,31 @@
     const PANEL_ID = "quick-notes";
     const MAX_CHARS = 4000;
     const SAVE_DEBOUNCE_MS = 400;
-    const POLL_MS = 300;
+
+    // Attach trigger tuning: the panel's document builds asynchronously
+    // after a show/rebuild transition, so attach attempts retry briefly.
+    const ATTACH_RETRY_MS = 150;
+    const ATTACH_RETRIES = 16; // ~2.4s ceiling for a cold doc build
 
     const ICON_PREVIEW = "chrome://global/skin/icons/eye.svg";
     const ICON_EXPORT = "chrome://browser/skin/downloads/downloads.svg";
     const ICON_CLEAR = "chrome://browser/skin/forget.svg";
 
-    const readNotes = () => Services.prefs.getStringPref(NOTES_PREF, "");
-    const writeNotes = text => Services.prefs.setStringPref(NOTES_PREF, text);
+    const readNotes = () => {
+        try {
+            return Services.prefs.getStringPref(NOTES_PREF, "");
+        } catch (e) {
+            // Wrong-typed pref: empty notes, not a broken panel page.
+            return "";
+        }
+    };
+    const writeNotes = text => {
+        try {
+            Services.prefs.setStringPref(NOTES_PREF, text);
+        } catch (e) {
+            log("notes write failed:", e.message || e);
+        }
+    };
 
     let saveTimer = null;
     const scheduleSave = text => {
@@ -292,25 +313,63 @@
 
     // ---------------- lifecycle ----------------
 
-    let poll = null;
-    const startPoll = () => {
-        if (poll) return;
-        poll = setInterval(() => {
-            const api = window.BaycatSidePanels;
-            if (!api) return;
-            const doc = api.openPanelElement;
-            if (doc && !doc.__baycatQuickNotesAttached) attach(doc);
-        }, POLL_MS);
+    // Event-driven attach (v0.1.6): showPanel announces every open,
+    // switch and hide through the panel box's own hidden/data-active-panel
+    // attributes, and browser rebuilds mutate its child list - one
+    // MutationObserver on the box replaces the old forever-poll. Mutations
+    // inside the panel's INNER document do not report here, so page
+    // content cannot chatter the observer.
+    let observer = null;
+    let retryTimer = null;
+    let retriesLeft = 0;
+
+    const tryAttachSoon = () => {
+        if (retryTimer) return;
+        retriesLeft = ATTACH_RETRIES;
+        const tick = () => {
+            retryTimer = null;
+            const doc = window.BaycatSidePanels?.openPanelElement || null;
+            if (doc && attach(doc)) return;
+            if (retriesLeft-- > 0) {
+                retryTimer = setTimeout(tick, ATTACH_RETRY_MS);
+            }
+        };
+        tick();
+    };
+
+    const startObserver = () => {
+        if (observer) return true;
+        const box = window.document.getElementById("baycat-sidepanel-box");
+        if (!box) return false;
+        observer = new MutationObserver(tryAttachSoon);
+        observer.observe(box, {
+            attributes: true,
+            attributeFilter: ["hidden", "data-active-panel"],
+            childList: true,
+            subtree: true,
+        });
+        return true;
     };
 
     const boot = () => {
         registerActions();
-        startPoll();
+        if (!startObserver()) {
+            // Box absent at boot (ordering): bounded wait for it rather
+            // than a permanent interval; the suite's load order makes
+            // this path theoretical.
+            let tries = ATTACH_RETRIES;
+            const t = setInterval(() => {
+                if (startObserver() || tries-- <= 0) clearInterval(t);
+            }, ATTACH_RETRY_MS);
+        }
+        // A panel may already be open at boot: one bounded attach pass.
+        tryAttachSoon();
         log("Ready.");
     };
 
     window.addEventListener("unload", () => {
-        if (poll) clearInterval(poll);
+        observer?.disconnect();
+        if (retryTimer) clearTimeout(retryTimer);
         if (saveTimer) clearTimeout(saveTimer);
     }, { once: true });
 
