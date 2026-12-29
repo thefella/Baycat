@@ -6,7 +6,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.2
+// @version        0.1.3
 // ==/UserScript==
 
 (() => {
@@ -35,6 +35,12 @@
         const menu = win.document.getElementById("contentAreaContextMenu");
         if (!menu || win.BaycatLinkNoContainer) return;
         menu.addEventListener("popupshowing", onPopupShowing);
+        // Native order puts the new-tab item after the container-tab item;
+        // in a container tab that makes the unhidden item read second.
+        // before() is idempotent, so re-running install is harmless.
+        const newTabItem = menu.querySelector("#context-openlinkintab");
+        const containerItem = menu.querySelector("#context-openlinkincontainertab");
+        if (newTabItem && containerItem) containerItem.before(newTabItem);
     };
 
     // The loader runs this module in every chrome window, so the

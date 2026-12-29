@@ -450,6 +450,12 @@ not a blank slate.
 
 ## link-no-container.js (Baycat Link No-Container Tab)
 
+### v0.1.3 — Reorder: new-tab item moves above the container-tab item
+
+- ORIGIN: owner request — in a container tab the unhidden "Open Link in New Tab" item appeared second (the stock markup places context-openlinkintab after context-openlinkincontainertab, and only the container item is shown natively in a container tab).
+- FIX: install() moves context-openlinkintab before context-openlinkincontainertab with Node.before() (idempotent). In non-container tabs the container item is hidden, so the menu there is unchanged.
+- OWNER-VERIFIED: works; container-tab menu shows the new-tab item first.
+
 ### v0.1.2 — Dead observer removed (browser-window-ready is never dispatched)
 
 - Code review found the module observes "browser-window-ready" via
