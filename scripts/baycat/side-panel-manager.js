@@ -42,7 +42,7 @@
     const DYN_PREF = "baycat.sidePanel.quickPanel";
     const QN_PREF = "baycat.sidePanel.quickNotes";
     const QUICK_NOTES_ID = "quick-notes";
-    const QUICK_NOTES_ICON = "chrome://userChrome/content/baycat/icons/file-text-bolt.svg";
+    const QUICK_NOTES_ICON = "chrome://userChrome/content/baycat/icons/news.svg";
     const DYNAMIC_ID = "dynamic";
     const DYNAMIC_ICON = "chrome://userChrome/content/baycat/icons/layout-columns.svg";
     const DYNAMIC_PLACEHOLDER_BASE = "chrome://userscripts/content/baycat/panels/quick-panel.html";
