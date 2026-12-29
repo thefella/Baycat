@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.9
+// @version        0.1.10
 // ==/UserScript==
 
 (() => {
@@ -52,6 +52,19 @@
     const enabled = () => boolPref(PREF, true) && boolPref(SP_PREF, true);
 
     const isWebURL = spec => /^https?:/.test(spec || "");
+
+    // Shortcut suffix for the urlbar tooltip, manager keySuffix shape.
+    // Key code mirrors keyboard-shortcuts.js KEYS.quickPanelSend.
+    const shortcutSuffix = code => {
+        const K = window.BaycatShortcutKeys;
+        if (!K || !code) return "";
+        try {
+            const label = K.shortcutLabel(code);
+            return label ? ` (${label})` : "";
+        } catch (e) {
+            return "";
+        }
+    };
 
     const currentSpec = tab => {
         try { return tab?.linkedBrowser?.currentURI?.spec || ""; } catch (e) { return ""; }
@@ -108,7 +121,7 @@
                 action = new PageActions.Action({
                     id: ACTION_ID,
                     title: msg("sendToPanelLabel"),
-                    tooltip: msg("sendToPanelLabel"),
+                    tooltip: msg("sendToPanelLabel") + shortcutSuffix("KeyQ"),
                     iconURL: ICON_URLBAR,
                     pinnedToUrlbar: true,
                     // v0.1.2: NO onBeforePlacedInWindow. Placement fires it, and a

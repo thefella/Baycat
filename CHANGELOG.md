@@ -4408,6 +4408,14 @@ not a blank slate.
 
 ## quick-panel.js (Baycat Quick Panel Entrypoints)
 
+### v0.1.10 — Shortcut suffix on the urlbar tooltip
+
+- ORIGIN: owner request — show the send-to-Quick-Panel chord in the urlbar page-action tooltip.
+- shortcutSuffix(code) mirrors side-panel-manager's keySuffix: reads window.BaycatShortcutKeys.shortcutLabel (empty string when keyboard-shortcuts.js is absent or keys are disabled), returns " (label)". Key code "KeyQ" is the duplicated cross-file contract for KEYS.quickPanelSend in keyboard-shortcuts.js (same pattern as the manager's keySuffix("KeyO") for the dynamic panel button).
+- Appended to the PageActions tooltip only; the action title (which is the button's aria-label via browser-pageActions' _updateActionLabeling) stays the clean "Send to Quick Panel" label.
+- Boundaries: boot-time snapshot like the manager's rail tooltips (chord pref + keys.enabled as loaded, not live); empty suffix when keys are off; if BaycatI18n is absent, boot runs before keyboard-shortcuts.js loads and the suffix is empty that session.
+- OWNER-VERIFIED: tooltip shows the chord.
+
 ### v0.1.9 — Review fixes: guarded gate reads, debug-gated warn
 
 - Review findings, both established classes. OWNER-VERIFIED: entry
