@@ -1785,7 +1785,7 @@ not a blank slate.
 - METHOD: same as the earlier sweep — candidate families probed live, diffed against the on-disk Meta block (32 hosts), collision-checked across all containers.
 - Meta (+42): Facebook dev/graph/business surfaces (developers.facebook.com, developers.facebook.net, graph.facebook.com, api.facebook.com, connect.facebook.net, business.facebook.com, adsmanager.facebook.com, pixel.facebook.com, secure.facebook.com, mtouch.facebook.com, mbasic.facebook.com, upload.facebook.com, free.facebook.com, l.facebook.com, lm.facebook.com, x.facebook.com, fb.gg, fbwat.ch, fburl.com); WhatsApp (wa.me, api.whatsapp.com, web.whatsapp.com, chat.whatsapp.com, faq.whatsapp.com, help.whatsapp.com, business.whatsapp.com, whatsappbusiness.com); Instagram/Threads (about.instagram.com, help.instagram.com, instagr.am, m.me); Meta/Oculus (ai.meta.com, about.meta.com, help.meta.com, support.meta.com, store.meta.com, horizon.meta.com, portal.facebook.com, oculusvr.com, www.oculusvr.com); CDN (scontent.xx.fbcdn.net, video.xx.fbcdn.net).
 - EXCLUDED: igram.com (parked-domain lander, not Meta); facebook.org, metaquest.com, realitylabs.com, scontent.facebook.com, video.facebook.com, help.facebook.com, fbcdn.com, lst.facebook.com, forbusiness.facebook.com (no DNS response); static.facebook.com (404, not a served host).
-- VERIFIED (disk): Meta 74, everything unique, no cross-container collisions, JSON parses. PASTED (owner); live browsing not separately confirmed.
+- VERIFIED (disk): Meta 74, everything unique, no cross-container collisions, JSON parses. OWNER-VERIFIED: pasted and working.
 
 ### containers.json — Developer/tech host sweep: Google, Amazon, Microsoft
 
@@ -1796,7 +1796,7 @@ not a blank slate.
 - Microsoft (+35): developer/learn/docs/support/devblogs/msdn/technet.microsoft.com, azure.microsoft.com, dev.azure.com, portal.azure.com, visualstudio/marketplace.visualstudio/code.visualstudio.microsoft.com, vscode.dev, dotnet.microsoft.com, dotnetfoundation.org, nuget.org, powershellgallery.com, typescriptlang.org, aka.ms, msft.it, teams.microsoft.com, teams.live.com, outlook.office.com, officeapps.live.com, onedrive.live.com, sharepoint.com, store.microsoft.com, login.microsoftonline.us, copilot.microsoft.com, copilot.github.com, learning.linkedin.com, blizzard.com, battle.net, bethesda.net.
 - EXCLUDED: ea.com (not a Microsoft property); windowslive.com and activision.com (no HTTP response from here — unverified, not proposed).
 - DEDUPE: the Amazon anchor pair (amazon.ca/www.amazon.ca) was duplicated by the paste; removed the next turn — Amazon 132, all unique, no cross-container collisions (validated by JSON parse).
-- PASTED (owner); catalogue validated by JSON parse: 132/102/139, no intra-container duplicates, no cross-container collisions. Live browsing not yet confirmed.
+- OWNER-VERIFIED: pasted and working.
 
 ### v0.2.4 — Unresolved-key warn debug-gated; legacy host adjudication closed
 
