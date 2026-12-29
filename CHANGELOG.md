@@ -1779,6 +1779,25 @@ not a blank slate.
 
 ## containers.js (Baycat Containers)
 
+### containers.json — Meta host sweep (Facebook, WhatsApp, Instagram)
+
+- ORIGIN: owner follow-up after the Google/Amazon/Microsoft sweep — "did you check for any other facebook ones?" Meta had not been in scope.
+- METHOD: same as the earlier sweep — candidate families probed live, diffed against the on-disk Meta block (32 hosts), collision-checked across all containers.
+- Meta (+42): Facebook dev/graph/business surfaces (developers.facebook.com, developers.facebook.net, graph.facebook.com, api.facebook.com, connect.facebook.net, business.facebook.com, adsmanager.facebook.com, pixel.facebook.com, secure.facebook.com, mtouch.facebook.com, mbasic.facebook.com, upload.facebook.com, free.facebook.com, l.facebook.com, lm.facebook.com, x.facebook.com, fb.gg, fbwat.ch, fburl.com); WhatsApp (wa.me, api.whatsapp.com, web.whatsapp.com, chat.whatsapp.com, faq.whatsapp.com, help.whatsapp.com, business.whatsapp.com, whatsappbusiness.com); Instagram/Threads (about.instagram.com, help.instagram.com, instagr.am, m.me); Meta/Oculus (ai.meta.com, about.meta.com, help.meta.com, support.meta.com, store.meta.com, horizon.meta.com, portal.facebook.com, oculusvr.com, www.oculusvr.com); CDN (scontent.xx.fbcdn.net, video.xx.fbcdn.net).
+- EXCLUDED: igram.com (parked-domain lander, not Meta); facebook.org, metaquest.com, realitylabs.com, scontent.facebook.com, video.facebook.com, help.facebook.com, fbcdn.com, lst.facebook.com, forbusiness.facebook.com (no DNS response); static.facebook.com (404, not a served host).
+- VERIFIED (disk): Meta 74, everything unique, no cross-container collisions, JSON parses. PASTED (owner); live browsing not separately confirmed.
+
+### containers.json — Developer/tech host sweep: Google, Amazon, Microsoft
+
+- ORIGIN: owner report — developer.chrome.com, chrome.com and similar Google developer hosts prompted/failed to land in the Google container (exact-host matching, v0.1.0). Follow-up owner question about developer.android.com widened the brief to a sweep of Google, Amazon and Microsoft families.
+- METHOD: candidate lists assembled per company (developer/tech subdomains, sibling products, ccTLDs), every candidate probed live (curl, HEAD + redirect target where a 3xx answered), then diffed against the on-disk catalogue. Still a hand-assembled candidate list, not an enumeration — named products go in the same way.
+- Google (+15): chrome.com/www, developer.chrome.com, chrome.google.com, chromewebstore.google.com, chromium.org/www, web.dev, developer.android.com, developer.android.google.cn, developers.google.com, developers.googleblog.com, firebase.google.com, console.firebase.google.com, console.cloud.google.com.
+- Amazon (+58): developer/advertising/sellercentral (com + co.uk)/kdp/music (com + co.uk)/read (com + co.uk)/alexa/luna/business.amazon.com, aboutamazon.com/co.uk, primevideo.co.uk, amazon.jobs, amzn.to, amzn.eu, chime.aws, s3.amazonaws.com; ccTLDs .in/.co.jp/.nl/.se/.pl/.sg/.ae/.com.br/.com.mx/.com.tr/.com.be/.sa (with www); Audible .de/.fr/.in/.ca/.com.au/.co.jp/.it (with www).
+- Microsoft (+35): developer/learn/docs/support/devblogs/msdn/technet.microsoft.com, azure.microsoft.com, dev.azure.com, portal.azure.com, visualstudio/marketplace.visualstudio/code.visualstudio.microsoft.com, vscode.dev, dotnet.microsoft.com, dotnetfoundation.org, nuget.org, powershellgallery.com, typescriptlang.org, aka.ms, msft.it, teams.microsoft.com, teams.live.com, outlook.office.com, officeapps.live.com, onedrive.live.com, sharepoint.com, store.microsoft.com, login.microsoftonline.us, copilot.microsoft.com, copilot.github.com, learning.linkedin.com, blizzard.com, battle.net, bethesda.net.
+- EXCLUDED: ea.com (not a Microsoft property); windowslive.com and activision.com (no HTTP response from here — unverified, not proposed).
+- DEDUPE: the Amazon anchor pair (amazon.ca/www.amazon.ca) was duplicated by the paste; removed the next turn — Amazon 132, all unique, no cross-container collisions (validated by JSON parse).
+- PASTED (owner); catalogue validated by JSON parse: 132/102/139, no intra-container duplicates, no cross-container collisions. Live browsing not yet confirmed.
+
 ### v0.2.4 — Unresolved-key warn debug-gated; legacy host adjudication closed
 
 - msg() warned on every unresolved i18n key unconditionally; now gated on BaycatDebug like the side-panel-manager v0.15.1 treatment. No behaviour change otherwise.
