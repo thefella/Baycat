@@ -864,6 +864,12 @@ not a blank slate.
 
 ## settings.js (Baycat Settings Pane)
 
+### v0.7.4 — Accessibility pass: number-input bounds, live-region backup status
+
+- NUMBER-INPUT BOUNDS: the default-width moz-input-number announced no limits (clamp lived only in the change handler — typed overflow silently coerced, invisible to AT). min=200/max=800 set on the inner input via the component's inputEl seam (the widget's template forwards no min/max attributes — verified in-tree, MozInputText subclass); the spinner enforces and the bounds are announced. Set after first render via updateComplete so lit does not clobber them. Typed overflow now snaps to the bound at blur (owner-verified 5000 → 800).
+- LIVE REGIONS: the workspace and panel backup status lines (rewritten by textContent on button click) gain aria-live="polite" — the rewrite is announced. Initial build-time fills predate the live pass, so no boot-time chatter. Screen reader unverified (none to hand this arc); announcement is structural.
+- OWNER-VERIFIED: live pass items 5–6 of the accessibility arc.
+
 ### v0.7.3 — Code review fixes; nav-button icon: paw replaces the wrench
 
 - GLOBAL OBSERVER REMOVED ON UNLOAD: Services.obs.addObserver(chrome-document-global-created) held a strong ref to the browser window's closure past close (unremoved-observer class). Named handler, try/catch removal on window unload, { once: true }.
@@ -2847,6 +2853,18 @@ not a blank slate.
 
 ## side-panel-manager.js (Baycat Side Panel Manager)
 
+### v0.15.2 — Accessibility pass: labels, native button state, ARIA-valued progress bars
+
+- ORIGIN: owner-directed accessibility pass over the side panel surfaces (session-3 review's scoped follow-up).
+- HEADER + PICKER LABELS: the header buttons (back/forward/reload/home/close/clear, UA toggle, stock extras, Quick Notes' registered actions) and the workspace-picker icon buttons carried only tooltiptext — not a guaranteed accessible name. Label set alongside every tooltip from the same i18n strings; no new keys except the one below. Rail buttons already carried labels.
+- NATIVE BUTTON STATE: baycat-dim on back/forward replaced with native disabled (out of Tab order with no history; AT announces unavailable; dim styling rides the existing [disabled] rule). Quick Notes' preview toggle baycat-active replaced with native checked (see quick-notes 0.1.7); the header [checked] accent rule converted alongside.
+- COUNTDOWN BARS: the track+fill hbox pairs replaced with native <progress> elements (class baycat-reload-bar), same wrapper slot, implicit progressbar semantics. Value is 0–100, rounded at paint and build-time seed; the downloads fill converts with it, keeping the hidden-at-0% discipline. Owner takes the CSS restyle of .baycat-reload-bar / ::-moz-progress-bar; the old track/fill rules are dead and commented out.
+- ARIA TRIO EXPLICIT: aria-valuemin/max set at creation; aria-valuenow written in lockstep with value at all four write sites via setBar (both painters + both build seeds). FIX DURING ARC (owner symptom: 1-minute bar barely moved): max="100" was missing — native <progress> defaults max to 1.0, so values clamped into 0–1 pixels while aria-valuenow stayed correct. Paint contract verified per element from here on, not recalled.
+- ACCESSIBLE NAMES: auto-reload bar named "PanelName Refreshes every N min" (labelFor + new suffix); downloads bar named with its stock label.
+- DELIVERY FAULT: the arc's three-generation layered pair delivery let the downloads seed receive the auto-reload replacement text (ReferenceError at first stock-panel rebuild); repaired with a net-final set re-anchored from disk. Layered generations are retired as a form — one net-final delivery per change.
+- Boundaries: bar values are not announced spontaneously by screen readers (deliberate — no tick chatter; value is there when browsed). UA-toggle label mirrors its existing tooltip refresh behaviour.
+- OWNER-VERIFIED: boot/rebuild clean (incl. the formerly-broken downloads seed), 1-minute countdown drains smoothly, aria-value trio tracks in DevTools, historyless nav buttons tab-skip, preview checked-state paints. No screen reader to hand this arc — announcements are structural, unverified by SR.
+
 ### v0.15.1 — Audit pass: fetch guard, listener teardown, unload timers, store parse
 
 - `iconSpecFromPage` now bounds the remote HTML read: AbortController with an 8 s timeout, a 256 KB `content-length` check, and `resp.text()` sliced to the cap — a hostile or unbounded response can no longer stream into the parent process.
@@ -4578,6 +4596,11 @@ not a blank slate.
 
 ## quick-notes.js (Baycat Quick Notes)
 
+### v0.1.7 — Preview toggle: native checked state (accessibility pass)
+
+- baycat-active (visually-only engaged state, styled by the manager's CSS) replaced with the native checked property on the preview header button: AT announces pressed/unpressed, focus and activation semantics are the platform's own, and the manager's converted [checked] accent rule paints identically. Part of the side-panel accessibility arc; see side-panel-manager 0.15.2 for the batch.
+- OWNER-VERIFIED: toggle paints checked/unchecked correctly (no screen reader to hand — announcement structural, unverified by SR).
+
 ### v0.1.6 — Event-driven attach; v0.1.5 guards (combined entry)
 
 - v0.1.5 (shipped, owner-verified with this entry's changes):
@@ -5279,6 +5302,10 @@ not a blank slate.
 - load() had no retry: a transient chrome:// fetch failure at boot left loadPromise resolved with resolved === null for the life of the window, and every ready.then(boot) caller booted against raw keys until reload. Now up to 3 attempt passes over the candidate chain, 500 ms apart, all inside the one loadPromise — ready callers still wait until the retries settle (worst case ~1 s extra boot delay when a pack genuinely fails; attempt 1 succeeds with no delay). Same shape as the containers.js seed fetch. Owner ruling: never failed in practice, but cheap enough to add.
 - format() now does interpolate(String(api.t(key)), vars) — identical for the string keys every caller passes; a non-string reaching format() coerces instead of throwing.
 - OWNER-VERIFIED: boots normally, no i18n problems.
+
+### sidePanelRefreshesEvery (side-panel-manager 0.15.2)
+
+- sidePanelRefreshesEvery: "Refreshes every {{minutes}} min" — the accessible-name suffix for auto-reload countdown bars (and the aria-label of the bars themselves, with the panel name). No i18n.js code change.
 
 ### sidePanelResetWidth (side-panel-manager 0.14.0)
 

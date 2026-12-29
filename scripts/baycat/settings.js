@@ -9,7 +9,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.7.3
+// @version        0.7.4
 // ==/UserScript==
 
 (() => {
@@ -461,6 +461,18 @@
         inp.style.setProperty("--input-text-max-width", "var(--select-max-width, 20rem)");
         inp.value = String(getVal(item.pref, item.def, item.kind));
 
+        // Native min/max on the inner input: the spinner enforces the
+        // bounds and AT announces them. Set after first render so lit
+        // does not clobber them.
+        const setBounds = () => {
+            const inner = inp.inputEl;
+            if (inner) {
+                inner.min = NUM_MIN;
+                inner.max = NUM_MAX;
+            }
+        };
+        (inp.updateComplete || Promise.resolve()).then(setBounds);
+
         if (item.descKey) {
             const d = doc.createElementNS(HTML_NS, "div");
             d.slot = "description";
@@ -635,6 +647,8 @@
         const wsStatus = doc.createElementNS(HTML_NS, "div");
         wsStatus.id = "baycat-backup-status";
         wsStatus.className = "description text-deemphasized";
+        // Live region: the rewritten status line is announced on change.
+        wsStatus.setAttribute("aria-live", "polite");
         const meta = readBackupMeta();
         wsStatus.textContent = meta?.ts ?
             msg("backupStatusLast", { time: fmtBackupTs(meta.ts) }) :
@@ -725,6 +739,8 @@
         const pStatus = doc.createElementNS(HTML_NS, "div");
         pStatus.id = "baycat-panelbackup-status";
         pStatus.className = "description text-deemphasized";
+        // Live region: the rewritten status line is announced on change.
+        pStatus.setAttribute("aria-live", "polite");
         const pMeta = readPanelBackupMeta();
         pStatus.textContent = pMeta?.ts ?
             msg("backupStatusLast", { time: fmtBackupTs(pMeta.ts) }) :

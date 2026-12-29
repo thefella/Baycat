@@ -171,6 +171,7 @@
     "searchEngineMojeek": "Mojeek",
     "sidePanelAutoReload": "Auto-Reload…",
     "sidePanelAutoReloadMinutes": "Reload every {{minutes}} min",
+    "sidePanelRefreshesEvery": "Refreshes every {{minutes}} min",
     "sidePanelAutoReloadDisable": "Disable",
     "sidePanelAutoReloadDisableAll": "Disable All",
     "limitFontsLabel": "Limit fonts visible to websites",

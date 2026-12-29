@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.1.6
+// @version        0.1.7
 // ==/UserScript==
 
 (() => {
@@ -281,8 +281,7 @@
     const refreshActive = active => {
         if (!actionButtons) return;
         const bPreview = actionButtons[0];
-        if (active) bPreview.setAttribute("baycat-active", "true");
-        else bPreview.removeAttribute("baycat-active");
+        bPreview.checked = !!active;
     };
 
     const registerActions = () => {

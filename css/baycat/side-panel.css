@@ -21,6 +21,7 @@
     --baycat-header-gap: 2px;
     --baycat-picker-icon-size: calc(var(--baycat-rail-button-size) - 8px);
     --baycat-picker-icon-pad: calc(var(--toolbarbutton-padding-inner, 8px) / 2);
+    --baycat-progress-offset: 4px;
 }
 
 /* COMPACT */
@@ -34,6 +35,7 @@
     --baycat-header-icon-pad: 4px;
     --baycat-picker-icon-size: 20px;
     --baycat-picker-icon-pad: 2px;
+    --baycat-progress-offset: 2px;
 }
 
 /* TOUCH */
@@ -48,6 +50,7 @@
     --baycat-header-pad: 6px 6px 6px 10px;
     --baycat-picker-icon-size: 28px;
     --baycat-picker-icon-pad: 6px;
+    --baycat-progress-offset: 8px;
 }
 
 /* Hide Baycat Side Panel */
@@ -151,11 +154,11 @@ toolbarbutton.baycat-header-button:not([disabled])[checked="true"]>.toolbarbutto
     background-color: rgb(from var(--toolbarbutton-background-color-active) r g b / calc(alpha / 2.5)) !important;
 }
 
-toolbarbutton.baycat-header-button[baycat-dim="true"]>.toolbarbutton-icon {
+/* toolbarbutton.baycat-header-button[baycat-dim="true"]>.toolbarbutton-icon {
     opacity: var(--toolbarbutton-opacity-disabled, 0.4);
-}
+} */
 
-toolbarbutton.baycat-header-button[baycat-active="true"]>.toolbarbutton-icon {
+toolbarbutton.baycat-header-button[checked]>.toolbarbutton-icon {
     fill: var(--color-accent-primary, currentColor) !important;
     color: var(--color-accent-primary, currentColor) !important;
     /* background-color: var(--toolbarbutton-background-color-active) !important; */
@@ -183,28 +186,24 @@ toolbarbutton.baycat-rail-button {
     position: relative;
 }
 
-/* Countdown bar: track + fill, positioned against the wrapper. */
-#baycat-rail-panels .baycat-reload-track {
+#baycat-rail-panels progress.baycat-reload-bar {
     position: absolute;
-    inset-inline: 20%;
-    bottom: 3px;
-    height: .33em;
-    border-radius: .33em;
+    inset-inline: 19%;
+    bottom: var(--baycat-progress-offset);
+    height: .275em;
     overflow: hidden;
+    display: inline-block;
     clip-path: border-box;
     pointer-events: none;
-    background: var(--background-color-list-item-hover);
-    box-shadow: inset 0 0 .2em .05em rgb(from var(--background-color-overlay) r g b / 0.1);
+    border: none;
+    box-shadow: inset 0 0 .15em .025em rgb(from var(--background-color-overlay) r g b / 0.151);
+    opacity: .94;
 }
 
-#baycat-rail-panels .baycat-reload-fill {
-    height: 100%;
+#baycat-rail-panels progress.baycat-reload-bar::-moz-progress-bar {
     background: var(--border-color-selected);
-    border-right: solid 1px rgb(from var(--border-color) r g b / 0.15);
-    width: 100%;
-    transition: width 0.5s linear;
+    transition: inline-size 0.2s;
 }
-
 
 /* ---- panel box ---- */
 #baycat-sidepanel-box {

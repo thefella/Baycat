@@ -8,7 +8,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.15.1
+// @version        0.15.2
 // ==/UserScript==
 
 (() => {
@@ -462,6 +462,11 @@
     const tooltipFor = p =>
         labelFor(p) + " - " + (p.currentURL || p.homeURL);
 
+    // Auto-reload cadence rides the accessible name; empty when off.
+    const reloadSuffix = p =>
+        p.autoReload > 0 ?
+            " " + msg("sidePanelRefreshesEvery", { minutes: p.autoReload }) : "";
+
     // Shortcut suffix for tooltip surfaces, workspace-style. Empty when
     // keyboard-shortcuts.js is absent or keys are disabled.
     const keySuffix = code => {
@@ -530,6 +535,25 @@
         const node = doc.createXULElement(name);
         for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
         return node;
+    };
+
+    // Countdown bars are native <progress> elements: implicit progressbar
+    // semantics with a real value, replacing the track+fill hbox pair.
+    // Styling lives in side-panel.css.
+    const bar = () => {
+        const p = doc.createElementNS(
+            "http://www.w3.org/1999/xhtml", "progress");
+        p.setAttribute("class", "baycat-reload-bar");
+        p.setAttribute("max", "100");
+        p.setAttribute("aria-valuemin", "0");
+        p.setAttribute("aria-valuemax", "100");
+        return p;
+    };
+
+    // Value and its ARIA mirror in lockstep at every write site.
+    const setBar = (p, pct) => {
+        p.value = pct;
+        p.setAttribute("aria-valuenow", String(Math.round(pct)));
     };
 
     const mainBox = doc.getElementById("browser");
@@ -693,6 +717,7 @@
                 () => def.onCommand?.());
             b.setAttribute("image", def.icon);
             b.setAttribute("tooltiptext", msg(def.tooltipKey));
+            b.setAttribute("label", msg(def.tooltipKey));
             b.setAttribute("hidden", "true");
             header.insertBefore(b, closeBtn);
             buttons.push(b);
@@ -706,8 +731,10 @@
             panel.id === DYNAMIC_ID) return;
         const desktop = wantsDesktop(panel);
         btnUA.setAttribute("data-ua", desktop ? UA_DESKTOP : UA_MOBILE);
-        btnUA.setAttribute("tooltiptext", desktop ?
-            msg("sidePanelRequestMobile") : msg("sidePanelRequestDesktop"));
+        const uaTip = desktop ?
+            msg("sidePanelRequestMobile") : msg("sidePanelRequestDesktop");
+        btnUA.setAttribute("tooltiptext", uaTip);
+        btnUA.setAttribute("label", uaTip);
     };
 
     // ---------------- header buttons ----------------
@@ -759,8 +786,10 @@
                 } catch (e) {}
             }
         }
-        btnBack.setAttribute("baycat-dim", back ? "false" : "true");
-        btnForward.setAttribute("baycat-dim", fwd ? "false" : "true");
+        // Native disabled: skipped by focus order and announced as
+        // unavailable; the dim styling rides the existing [disabled] rule.
+        btnBack.disabled = !back;
+        btnForward.disabled = !fwd;
     };
 
     let dimTimer = null;
@@ -938,6 +967,7 @@
                 const btn = el("toolbarbutton", {
                     class: "baycat-rail-button baycat-picker-icon",
                     image: icon.url,
+                    label: icon.label,
                     tooltiptext: icon.label,
                     ...(currentIcon === icon.id ? { checked: "true" } : {}),
                 });
@@ -1473,15 +1503,12 @@
     const dlProgress = { view: null, last: 0 };
 
     const paintDlFill = pct => {
-        for (const track of panelSection.querySelectorAll(
-            '.baycat-reload-track[data-baycat-panel="downloads"]')) {
+        for (const p of panelSection.querySelectorAll(
+            '.baycat-reload-bar[data-baycat-panel="downloads"]')) {
             // Native hidden discipline: attribute on at 0%, off above it.
-            if (pct) track.removeAttribute("hidden");
-            else track.setAttribute("hidden", "true");
-        }
-        for (const fill of panelSection.querySelectorAll(
-            '.baycat-reload-fill[data-baycat-panel="downloads"]')) {
-            fill.style.width = pct + "%";
+            if (pct) p.removeAttribute("hidden");
+            else p.setAttribute("hidden", "true");
+            setBar(p, pct);
         }
     };
 
@@ -1560,15 +1587,15 @@
 
     const paintReloadBars = now => {
         if (!nextFire.size) return;
-        for (const wrap of panelSection.querySelectorAll(".baycat-reload-fill")) {
-            const id = wrap.getAttribute("data-baycat-panel");
+        for (const p of panelSection.querySelectorAll(".baycat-reload-bar")) {
+            const id = p.getAttribute("data-baycat-panel");
             const fire = nextFire.get(id);
             if (fire === undefined) continue;
             const start = lastFire.get(id) ?? fire;
             const total = fire - start;
             const frac = total > 0 ?
                 Math.min(1, Math.max(0, (fire - now) / total)) : 0;
-            wrap.style.width = Math.round(frac * 100) + "%";
+            setBar(p, Math.round(frac * 100));
         }
     };
 
@@ -1937,20 +1964,13 @@
             const wrap = el("hbox", { class: "baycat-rail-button-wrap" });
             wrap.appendChild(btn);
             if (stock.id === "downloads") {
-                const track = el("hbox", {
-                    class: "baycat-reload-track",
-                    "data-baycat-panel": stock.id,
-                });
-                const fill = el("hbox", {
-                    class: "baycat-reload-fill",
-                    "data-baycat-panel": stock.id,
-                });
-                fill.style.width = dlProgress.last + "%";
-                // Idle (0%): the empty track still paints its background,
-                // so hide it natively until there is progress to show.
-                if (!dlProgress.last) track.setAttribute("hidden", "true");
-                track.appendChild(fill);
-                wrap.appendChild(track);
+                // Idle (0%): hidden until progress exists to show.
+                const p = bar();
+                p.setAttribute("data-baycat-panel", stock.id);
+                p.setAttribute("aria-label", msg(stock.labelKey));
+                setBar(p, dlProgress.last);
+                if (!dlProgress.last) p.setAttribute("hidden", "true");
+                wrap.appendChild(p);
             }
             panelSection.appendChild(wrap);
         }
@@ -2002,7 +2022,7 @@
             if (panel.id === DYNAMIC_ID) continue; // dedicated button above
             const btn = el("toolbarbutton", {
                 class: "baycat-rail-button",
-                label: labelFor(panel),
+                label: labelFor(panel) + reloadSuffix(panel),
                 image: panel.favicon || "page-icon:" + panel.homeURL,
                 tooltiptext: tooltipFor(panel),
                 "data-baycat-panel": panel.id,
@@ -2019,27 +2039,21 @@
             wrap.appendChild(btn);
 
             if (panel.autoReload > 0) {
-                const track = el("hbox", {
-                    class: "baycat-reload-track",
-                    "data-baycat-panel": panel.id,
-                });
-                const fill = el("hbox", {
-                    class: "baycat-reload-fill",
-                    "data-baycat-panel": panel.id,
-                });
                 // Born with the true remaining fraction: mid-cycle
-                // rebuilds must not flash at the CSS 100% baseline
+                // rebuilds must not flash at the 0% baseline
                 // (the anti-flash fix covers fresh arms only).
+                const p = bar();
+                p.setAttribute("data-baycat-panel", panel.id);
+                p.setAttribute("aria-label", labelFor(panel) + reloadSuffix(panel));
                 const fire = nextFire.get(panel.id);
                 if (fire !== undefined) {
                     const start = lastFire.get(panel.id) ?? fire;
                     const total = fire - start;
                     const frac = total > 0 ?
                         Math.min(1, Math.max(0, (fire - now) / total)) : 0;
-                    fill.style.width = Math.round(frac * 100) + "%";
+                    setBar(p, Math.round(frac * 100));
                 }
-                track.appendChild(fill);
-                wrap.appendChild(track);
+                wrap.appendChild(p);
             }
             panelSection.appendChild(wrap);
         }
@@ -2810,16 +2824,26 @@
         buildPanelSection();
         buildBottomSection();
 
+        btnBack.setAttribute("label", msg("sidePanelBack"));
         btnBack.setAttribute("tooltiptext", msg("sidePanelBack"));
+        btnForward.setAttribute("label", msg("sidePanelForward"));
         btnForward.setAttribute("tooltiptext", msg("sidePanelForward"));
+        btnReload.setAttribute("label", msg("sidePanelReload"));
         btnReload.setAttribute("tooltiptext", msg("sidePanelReload"));
+        btnHome.setAttribute("label", msg("sidePanelHome"));
         btnHome.setAttribute("tooltiptext", msg("sidePanelHome"));
+        btnClose.setAttribute("label", msg("sidePanelClose"));
         btnClose.setAttribute("tooltiptext", msg("sidePanelClose"));
+        btnClear.setAttribute("label", msg("sidePanelClearPanel"));
         btnClear.setAttribute("tooltiptext", msg("sidePanelClearPanel"));
         for (const stock of STOCK_PANELS) {
             const def = stock.extraButton;
             const b = stockExtraButtons[stock.id];
-            if (def && b) b.setAttribute("tooltiptext", msg(def.tooltipKey));
+            if (def && b) {
+                const tip = msg(def.tooltipKey);
+                b.setAttribute("label", tip);
+                b.setAttribute("tooltiptext", tip);
+            }
         }
 
         refreshDim();
