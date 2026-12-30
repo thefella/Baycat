@@ -300,6 +300,7 @@ Notes:
 | *baycat.workspaces.store*                              | `{"workspaces":[…],"defaultID":…}` | List of workspaces *(JSON)*                                                   |
 | *baycat.workspaces.active*                             | ""                                 | The active workspace                                                          |
 | *baycat.workspaceBackup*                               | ""                                 | Backed-up workspaces and pinned tabs                                          |
+| *baycat.firstRun.done*                                 | false                              | Show pages on first run                                                       |
 | *services.sync.prefs.sync<wbr>.baycat.workspaceBackup* | false                              | Sync workspaces backup                                                        |
 | *baycat.panelBackup*                                   | ""                                 | Backed-up web panels                                                          |
 | *services.sync.prefs.sync<wbr>.baycat.panelBackup*     | false                              | Sync web panels backup                                                        |

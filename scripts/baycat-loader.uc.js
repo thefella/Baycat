@@ -5,7 +5,7 @@
 // @author         Conor
 // @license        MPL-2.0
 // @include        main
-// @version        0.2.20
+// @version        0.2.21
 // ==/UserScript==
 
 (() => {
@@ -55,6 +55,81 @@
         "backup.js",
     ]);
 
+    // ---------------- first-run welcome pages ----------------
+    // One-shot: baycat.firstRun.done is claimed synchronously before any
+    // tab opens, so only the first window's notification does the work.
+    const FIRST_RUN_DONE_PREF = "baycat.firstRun.done";
+    const FIRST_RUN_PAGES_PREF = "baycat.firstRun.pages";
+
+    const firstRunDone = () => {
+        try {
+            return Services.prefs.getBoolPref(FIRST_RUN_DONE_PREF, false);
+        } catch (e) {
+            return false; // wrong-typed reads as not-done: welcome shows once
+        }
+    };
+
+    const claimFirstRunAndOpen = () => {
+        if (firstRunDone()) return; // another window already claimed it
+        let urls = [];
+        try {
+            const parsed = JSON.parse(
+                Services.prefs.getStringPref(FIRST_RUN_PAGES_PREF, "[]"));
+            if (Array.isArray(parsed)) {
+                urls = parsed.filter(u =>
+                    typeof u === "string" && /^https?:\/\//.test(u));
+            }
+        } catch (e) {
+            console.error(TAG, "first-run pages: bad JSON in",
+                FIRST_RUN_PAGES_PREF, e);
+        }
+        // Empty list: leave the claim unspent so a later boot can run it.
+        if (!urls.length) return;
+        try {
+            Services.prefs.setBoolPref(FIRST_RUN_DONE_PREF, true);
+        } catch (e) {
+            if (window.BaycatDebug()) {
+                console.warn(TAG, "first-run claim failed:", e);
+            }
+            return; // unclaimable (locked pref): don't reopen pages every boot
+        }
+        // Delayed startup can fire before session restore finishes, and
+        // restore replaces the tab list — tabs added before it are wiped.
+        const open = () => {
+            urls.forEach((url, i) => {
+                try {
+                    window.gBrowser.addTrustedTab(url, { inBackground: i > 0 });
+                } catch (e) {
+                    console.error(TAG, "first-run page failed:", url, e);
+                }
+            });
+            console.log(TAG, "Opened first-run page(s):", urls.length);
+        };
+        const restore = window.SessionStore?.promiseAllWindowsRestored;
+        if (restore && typeof restore.then === "function") restore.then(open);
+        else open();
+    };
+
+    const scheduleFirstRun = () => {
+        if (firstRunDone()) return;
+        if (window.gBrowserInit?.delayedStartupFinished) {
+            claimFirstRunAndOpen();
+            return;
+        }
+        const onDelayed = subject => {
+            if (subject !== window) return;
+            Services.obs.removeObserver(onDelayed, "browser-delayed-startup-finished");
+            claimFirstRunAndOpen();
+        };
+        Services.obs.addObserver(onDelayed, "browser-delayed-startup-finished");
+        window.addEventListener("unload", () => {
+            try {
+                Services.obs.removeObserver(onDelayed,
+                    "browser-delayed-startup-finished");
+            } catch (e) {}
+        }, { once: true });
+    };
+
     try {
         let loaded = 0,
             failed = 0,
@@ -90,6 +165,7 @@
             (failed ? `, ${failed} FAILED` : "") +
             (skipped ? `, ${skipped} SKIPPED (workspace-manager failed)` : "")
         );
+        scheduleFirstRun();
     } catch (e) {
         console.error(TAG, "Loader failed:", e);
     }

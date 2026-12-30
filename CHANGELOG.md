@@ -207,6 +207,17 @@ not measured runtime cost — nothing here was profiled.
 
 ## baycat-loader.uc.js (Baycat Suite Loader)
 
+### v0.2.21 — First-run welcome pages (post-delayed-startup, one-shot)
+
+- ORIGIN: owner request — open a page or set of pages on first install.
+- One-shot bool baycat.firstRun.done (default false); JSON array baycat.firstRun.pages holds the URLs (default: docs/extensions.md and docs/search-engines.md on GitHub main). Both prefs are defaultPref in baycat.cfg; a value set in about:config overrides the default.
+- Fires on browser-delayed-startup-finished (observer per window, subject checked against the window) and claims baycat.firstRun.done synchronously before any tab opens, so only the first window's notification does the work.
+- FIX DURING ARC (owner: "no pages opened"): the claim was being written even when the URL list was empty (early boots before the pages pref existed), burning the one-shot with zero tabs. The claim now happens only after a non-empty, http(s)-filtered list is parsed.
+- FIX DURING ARC (owner: "still no pages"): delayed startup can fire before SessionStore.promiseAllWindowsRestored resolves, and session restore replaces the tab list — tabs added before it are wiped. The open now gates on promiseAllWindowsRestored when present, opens immediately otherwise.
+- Tabs: first URL opens foreground, later URLs in the background (inBackground: i > 0). addTrustedTab per URL inside try/catch.
+- PROCESS FAULT: the arc included asking the owner twice to re-check prefs that had already been verified, and a trawl through workspace-manager.js (irrelevant to the failure) before the real cause — the restore-ordering race — was checked in browser-init.js.
+- OWNER-VERIFIED: pages open on restart after baycat.firstRun.done is set back to false.
+
 ### v0.2.19 — Manager-dependency set; pref-read guard; debug-gated "Loaded"
 
 - A `MANAGER_DEPENDENTS` set (workspace-pins, workspace-ui, backup) replaces the `i > managerIndex` comparison: a workspace-manager failure now skips only the three hard dependents. Every standalone script after the manager — i18n, icon-pack, tab-resources, history-expiry, containers, third-party-signin, search-engines, font-whitelist, link-no-container and the side-panel family — loads regardless.
