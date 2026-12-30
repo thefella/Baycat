@@ -363,7 +363,14 @@
                 "learning.linkedin.com",
                 "blizzard.com",
                 "battle.net",
-                "bethesda.net"
+                "bethesda.net",
+                "raw.githubusercontent.com",
+                "api.github.com",
+                "codeload.github.com",
+                "gist.githubusercontent.com",
+                "avatars.githubusercontent.com",
+                "objects.githubusercontent.com",
+                "web.githubusercontent.com"
             ]
         },
         {
