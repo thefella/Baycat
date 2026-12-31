@@ -4,7 +4,7 @@
 
 <div align="center">
 
-![Angular SVG image of a feline head looking directly at you, with a circle going around its head.](/img/baycat.svg)
+![Angular SVG image of a feline head looking directly at you, with a circle going around it.](/img/baycat.svg)
 
 </div>
 
